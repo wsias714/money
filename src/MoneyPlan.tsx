@@ -194,11 +194,7 @@ function Mix({ m, plan, setPlan }: P) {
     if (v == null) delete next[name]; else next[name] = Math.max(0, Math.min(100, v));
     setPlan({ ...plan, mix_targets: next });
   };
-  return <>
-    <h2>Off base ({fl.length} to check)</h2>
-    <div className="card">{fl.length ? fl.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>) : <div className="meta">Nothing off base.</div>}</div>
-    <h2>Mix against target</h2>
-    <div className="card">{cls.map((c) => {
+  const row = (c: { name: string; value: number }) => {
       const a = tot > 0 ? (c.value / tot) * 100 : 0, t = plan.mix_targets[c.name];
       const off = t != null && Math.abs(a - t) >= assume(m, plan).drift;
       return <div className="mo-step" key={c.name}>
@@ -206,7 +202,15 @@ function Mix({ m, plan, setPlan }: P) {
         <Bar value={a} max={100} tone={off ? "warn" : ""} ticks={t != null ? [t] : []} label={`${c.name}: ${a.toFixed(0)}%${t != null ? `, target ${t}%` : ""}`} />
         <label className="mp-tgt">Target %<input className="ans" type="number" inputMode="numeric" aria-label={`${c.name} target percent`} value={t ?? ""} placeholder="none" onChange={(e) => setT(c.name, e.target.value)} /></label>
       </div>;
-    })}</div>
+  };
+  return <>
+    <h2>Off base ({fl.length} to check)</h2>
+    <div className="card">{fl.length ? fl.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>) : <div className="meta">Nothing off base.</div>}</div>
+    <h2>Mix against target</h2>
+    <div className="card">{cls.slice(0, 8).map(row)}</div>
+    {cls.length > 8 && <details className="more"><summary>More classes ({cls.length - 8})</summary>
+      <div className="card">{cls.slice(8).map(row)}</div>
+    </details>}
     <p className="note">Flags: {assume(m, plan).drift} points off target, or {assume(m, plan).cash}% or more of an account in cash (change them in the Money app’s Settings). The mark is the target.</p>
   </>;
 }
@@ -249,9 +253,6 @@ function Outlook({ m, plan }: P) {
       <thead><tr><th>Line</th><th>Now</th><th>Dec</th><th>Next Dec</th></tr></thead>
       <tbody>{keys.map((k) => <tr key={k}><th scope="row">{k}</th><td>{fmtK(bs.now[k] ?? 0)}</td><td>{fmtK((bs.dec_this[k] ?? 0) + planHit(k, 0))}</td><td>{fmtK((bs.dec_next[k] ?? 0) + planHit(k, 1))}</td></tr>)}</tbody>
     </table></div>
-    <h2>NCPT and AWT</h2>
-    <div className="card">{m.businesses.map((b) => <div className="mp-line" key={b.name}><span>{b.name}<br /><small className="meta">year to date net {fmtK(b.ytd_net)}</small></span><b>{fmtK(b.net_cash_flow_12m)} <small className="meta">12 mo</small></b></div>)}
-      {m.businesses.length === 0 && <div className="meta">No business totals in the file.</div>}</div>
     <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.</p>
   </>;
 }

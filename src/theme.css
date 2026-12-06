@@ -51,7 +51,7 @@ button.icon { min-width: 36px; min-height: 36px; padding: 0; border: 0; backgrou
 .mo-tile.bad b { color: var(--bad); }
 .mo-tile.good b { color: var(--ok); }
 .mo-head, .stats { display: none; }
-.status { margin: 8px 16px 0; font-size: 12.5px; color: var(--muted); }
+.status { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
 .status.err { color: var(--bad); }
 
 /* insights: a pill over a bold title over a grey explanation */
@@ -116,3 +116,5 @@ details.more[open] > .card { margin-top: 8px; }
 .btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 650; text-align: center; padding: 0 8px; }
 .btn.p { background: var(--navy); border-color: var(--navy); color: #fff; }
 .search { width: 100%; min-height: 46px; border-radius: 13px; border: 1px solid var(--line); background: var(--card); padding: 0 14px; font-size: 16px; margin: 10px 0 8px; }
+
+.mo-seg + .card, .mo-seg + .card.flush { margin-top: 8px; }
