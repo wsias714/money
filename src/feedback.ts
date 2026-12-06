@@ -17,13 +17,13 @@ export const openFeedback = () => handle?.open();
 
 export function startFeedback() {
   handle = initFeedback({
-    app: "bench-mirror",
+    app: "money",
     fab: false,
     upload: async (item) => {
       if (!isConnected()) throw new Error("not connected to Dropbox");
       try {
         await sendToInbox(dropboxRemote(), {
-          v: 1, id: toUuid(item.id), kind: "feedback", created: item.ts, app: "bench-mirror",
+          v: 1, id: toUuid(item.id), kind: "feedback", created: item.ts, app: "money",
           fkind: item.kind, fversion: item.version, text: item.text,
         });
       } catch (e) {
