@@ -16,7 +16,7 @@ export default defineConfig({
         name: "Money",
         short_name: "Money",
         description: "Overview, spending and the plan, from the CFO desk.",
-        theme_color: "#1e5a43",
+        theme_color: "#22345a",
         background_color: "#f4f3ef",
         display: "standalone",
         orientation: "portrait",

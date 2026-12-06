@@ -1,6 +1,6 @@
 # Design parity plan: make the built app look and feel like the original mock-up
 
-Status: 2026-12-06. P0, P1 and P2 built and deployed; P3 is mostly done by P0's restyle (re-check); P4 and P5 remain (each needs a desk-side change first). Reference: `design/money-app-prototype.html` (the original mock, invented data; the
+Status: 2026-12-06. P0, P1, P2, P4 and P5 built and deployed; P3 (Plan) got P0's restyle and still needs a screen-by-screen check against the mock; P6 polish remains. Reference: `design/money-app-prototype.html` (the original mock, invented data; the
 design doc is `tiller-cashflow/docs/MONEY-PHONE-APP-DESIGN-2026-12.md`). Screenshots at 390 px of the mock's five tabs are in `design/mock/`.
 Screenshots of the built app hold real figures, so they live only in the git-ignored `.local/built-2026-12-06/`. Re-shoot with
 `tools/shoot-mock.mjs` and `tools/shoot-built.mjs` (headless Chromium over CDP; the built one needs `npx vite preview --port 4181` and a
@@ -96,7 +96,14 @@ desk-side change first. For the autoship pipeline: one branch per phase, before 
   Activity > Bills in P4).
 - **P2 Spending:** two tiles, series-colour bars, the short-term table, spending per month, categories collapsed under "All categories".
   Still open: the 401(k)/HSA row (needs payslip settings).
-- **Not yet:** P4 Activity review cards and the Looks-fine write path; P5 Invest tab and its `investments` block; navy icon.
+- **P4 Activity:** Review (n) / All charges / Bills, as the mock draws it. Review cards come from the desk's existing "what changed" rows
+  (`snapshot.money.today`: new merchant, large charge, ...); **Looks fine is remembered on the device only** (no write path, so no desk change);
+  Change category jumps to All charges with the merchant searched; the tab badge counts what is left. Bills moved here from Overview.
+- **P5 Invest:** the desk adds an `investments` block (totals, 13-month trend; Bench's `money_file` SPEC allows it); four tiles, balance trend
+  chart, holdings by asset class (top 8 plus Other) and by account type.
+- **Icon and theme colour:** navy.
+- **Not yet:** the 401(k)/HSA row; a "Same amount on Dec 15 and Dec 16" explanation for possible duplicates (needs the desk to send the
+  matching date); P3 and P6 checks.
 
 ## Resolved questions (kept for the record)
 - Colour identity: the mock is navy; the standalone app's icon and manifest are green (chosen to tell it apart from Bench Mirror, also navy).
