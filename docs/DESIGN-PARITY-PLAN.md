@@ -1,6 +1,6 @@
 # Design parity plan: make the built app look and feel like the original mock-up
 
-Status: plan, 2026-12-06. Nothing here is built yet. Reference: `design/money-app-prototype.html` (the original mock, invented data; the
+Status: 2026-12-06. P0, P1 and P2 built and deployed; P3 is mostly done by P0's restyle (re-check); P4 and P5 remain (each needs a desk-side change first). Reference: `design/money-app-prototype.html` (the original mock, invented data; the
 design doc is `tiller-cashflow/docs/MONEY-PHONE-APP-DESIGN-2026-12.md`). Screenshots at 390 px of the mock's five tabs are in `design/mock/`.
 Screenshots of the built app hold real figures, so they live only in the git-ignored `.local/built-2026-12-06/`. Re-shoot with
 `tools/shoot-mock.mjs` and `tools/shoot-built.mjs` (headless Chromium over CDP; the built one needs `npx vite preview --port 4181` and a
@@ -81,7 +81,24 @@ and error states, and a final screenshot diff of every mock screen against the b
 P0 (about a day) carries most of the "looks like the mock" effect; P1 and P2 follow as the home screens; P3 is cosmetic; P4 and P5 each need a
 desk-side change first. For the autoship pipeline: one branch per phase, before and after screenshots with each (kept local, never committed).
 
-## To confirm with Wade before building
+## Decisions (Wade, 2026-12-06)
+- **Follow the mock** (navy hero, blue/orange/teal series). The green icon and manifest colour should move to navy too: still to do.
+- **Business totals stay, as an overview.** They sit on Overview under Insights ("Businesses, totals only"). Revisit placement after P4.
+- **Insights must stay active.** Today they are fixed rules in `tiller-cashflow/src/phone_export.py` (`insights()`), each with a `title` and `text`.
+  Next: Bench's weekly housekeeping run reviews which rules fire and proposes new or retired rules, and the daily haiku pass can write the
+  insight text eventually. Those are Bench-side jobs; the app only displays what the file carries.
+
+## Built so far (2026-12-06)
+- **P0 shell and look:** `src/theme.css` (the mock's tokens and component styles, light and dark), `src/Chrome.tsx` (title row, bottom tab bar,
+  icons), settings as a bottom sheet from the gear.
+- **P1 Overview:** navy hero with net worth, 12-month change and sparkline (desk adds `net_worth` to `money.json`; Bench's `money_file` SPEC
+  allows it), tiles, grouped insights with pill, bold title and explanation (desk adds `title`), Businesses totals, Upcoming bills (to move to
+  Activity > Bills in P4).
+- **P2 Spending:** two tiles, series-colour bars, the short-term table, spending per month, categories collapsed under "All categories".
+  Still open: the 401(k)/HSA row (needs payslip settings).
+- **Not yet:** P4 Activity review cards and the Looks-fine write path; P5 Invest tab and its `investments` block; navy icon.
+
+## Resolved questions (kept for the record)
 - Colour identity: the mock is navy; the standalone app's icon and manifest are green (chosen to tell it apart from Bench Mirror, also navy).
   Recommendation: follow the mock (navy hero, blue series); keep the green icon only if the two apps must be distinguishable on the home screen.
 - Businesses totals (NCPT, AWT): under Plan > Balance, or dropped from the phone (they are on the desk dashboard)?
