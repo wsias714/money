@@ -100,3 +100,10 @@ details.more > summary::-webkit-details-marker { display: none; }
 details.more > summary::after { content: "\203A"; font-size: 20px; color: var(--muted); transform: rotate(90deg); }
 details.more[open] > summary::after { transform: rotate(-90deg); }
 details.more[open] > .card { margin-top: 8px; }
+
+/* invest trend chart */
+.mo-chart.trend { max-width: none; }
+.mo-chart.trend .grid { stroke: var(--grid); }
+.mo-chart.trend .area { fill: var(--soft); opacity: .45; stroke: none; }
+.mo-chart.trend .all { fill: none; stroke: var(--s1); stroke-width: 2; }
+.card.flush > .mo-split.meta { padding: 0 14px 12px; }

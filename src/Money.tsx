@@ -11,6 +11,7 @@ import { shortDate } from "./lib/moneyFormat.ts";
 import { MoneyOverview, MoneyOverviewBody } from "./MoneyOverview.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
+import { MoneyInvest } from "./MoneyInvest.tsx";
 import MoneyActivity from "./MoneyActivity.tsx";
 
 const savedSub = (): Tab => {
@@ -37,6 +38,7 @@ export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d:
       {error && <div className="status err">{error}</div>}
       {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending m={view} />}
+        {sub === "invest" && <MoneyInvest m={view} />}
         {sub === "plan" && plan && <>
           <MoneyPlan m={file} plan={plan} setPlan={d.setPlan} />
           <div className="card mp-send">

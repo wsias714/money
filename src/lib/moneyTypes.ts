@@ -54,6 +54,8 @@ export interface MoneyFile {
   allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number | null };
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
   // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
+  // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
+  investments?: { total: number; change_12m: number; change_pct: number; tax_advantaged_ytd: number; dividends_ytd: number; trend_labels: string[]; trend: number[] };
   net_worth?: { change_12m: number; trend: number[] };
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
   businesses: Business[];    // NCPT and AWT totals only
