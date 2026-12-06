@@ -1,0 +1,53 @@
+/* Money Overview and Spending screens. Colours come from the shared tokens so light and dark both work. */
+.mo-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.mo-offline { border-color: var(--warn); color: var(--warn); }
+.mo-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.mo-tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; min-height: 44px; min-width: 0; }
+.mo-tile span { display: block; font-size: 12px; color: var(--muted); }
+.mo-tile b { display: block; font: 700 21px/1.25 Georgia, serif; margin-top: 2px; color: var(--ink); }
+.mo-tile em { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
+.mo-tile.bad b { color: var(--bad); }
+.mo-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.mo-row:first-child { border-top: 0; }
+.mo-row > span:first-child { min-width: 0; }
+.mo-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mo-ins { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.mo-ins:first-child { border-top: 0; }
+.mo-ins .chip { flex: none; margin-top: 1px; }
+.chip.info { border-color: var(--accent); color: var(--accent); }
+.mo-bar { display: block; width: 100%; height: 12px; margin: 6px 0 2px; }
+.mo-bar .track { fill: var(--line); }
+.mo-bar .fill { fill: var(--accent); }
+.mo-bar .fill.warn { fill: var(--warn); }
+.mo-bar .fill.bad { fill: var(--bad); }
+.mo-bar .fill.ok { fill: var(--ok); }
+.mo-bar .fill.muted { fill: var(--muted); }
+.mo-bar .tick { stroke: var(--ink); stroke-width: 1.5; }
+.mo-bar.tall { height: 18px; }
+.mo-seg { display: flex; gap: 6px; margin: 0 0 8px; }
+.mo-seg button { flex: 1 1 0; font-size: 13px; padding: 0 8px; }
+.mo-seg button[aria-pressed="true"] { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+.mo-step { padding: 6px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.mo-step:first-child { border-top: 0; }
+.mo-split { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.mo-split small { color: var(--muted); }
+.mo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mo-table th { text-align: right; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 4px 6px; }
+.mo-table th:first-child, .mo-table td:first-child { text-align: left; }
+.mo-table td { text-align: right; padding: 8px 4px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; height: 44px; }
+.mo-table tbody th { font-size: 14px; color: var(--ink); text-align: left; padding: 8px 4px; border-top: 1px solid var(--line); }
+.mo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mo-table td.flag { color: var(--warn); font-weight: 600; }
+.mo-chart { display: block; width: 100%; max-width: 480px; margin: 4px auto 0; color: var(--ink); }
+.mo-chart text { font-size: 11px; fill: currentColor; }
+.mo-chart .axis { stroke: var(--line); }
+.mo-chart .all { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.mo-chart .need { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.mo-chart .usual { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 3; }
+.mo-chart .pt { fill: var(--accent); } .mo-chart .pt.need { fill: var(--muted); stroke: none; }
+.chip.layer-need { border-color: var(--muted); }
+.chip.layer-up { border-color: var(--accent); color: var(--accent); }
+.chip.layer-rich { border-color: var(--ok); color: var(--ok); }
+.chip.layer-fun { border-color: var(--warn); color: var(--warn); }
+.mo-line { padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.mo-line:first-child { border-top: 0; }

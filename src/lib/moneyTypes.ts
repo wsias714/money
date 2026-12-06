@@ -1,0 +1,95 @@
+// Contract for money.json (built in tiller-cashflow src/phone_export.py, copied to the private Dropbox
+// folder by Bench, read here) and for the editable plan state. Version 1. Never put real figures in
+// tests or fixtures: every sample is made up.
+//
+// Rules the exporter keeps: named fields only (no pass-through), no NCPT transaction text and no patient
+// list (NCPT shows as totals), account labels are kinds ("Taxable", "401(k)") not names or numbers, no model text.
+
+export type Layer = 'need' | 'up' | 'rich' | 'fun';
+export type LineKind = 'habit' | 'health' | 'memory' | 'time';
+
+export interface SpendLine {
+  key: string;            // stable id, e.g. "clothing"
+  name: string;           // "Clothing"
+  layer: Layer;           // need lines are not scored; up, rich, fun are
+  kind: LineKind;
+  n12: number;            // last 12 full months, total
+  n3: number;             // last 3 full months, monthly average
+  n30: number;            // last 30 days, total
+  usual30: number;        // mean of the six prior 30-day periods (money_pack.spend_vs_baseline)
+}
+
+export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
+export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; needs: number; discretionary: number; left: number }
+export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string }
+export interface Bill { date: string; name: string; amount: number; kind: string }
+export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
+export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
+export interface AllocClass { name: string; value: number }
+export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
+export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
+export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
+
+export interface MoneyFile {
+  v: 1;
+  built_at: string;          // ISO
+  data_through: string;      // YYYY-MM-DD, the newest bank row
+  floor: number;             // cash floor the dashboard holds
+  ceiling: number;
+  cash_now: number;
+  income: {
+    take_monthly: number;    // regular after-tax pay per month, no bonus or LTIP
+    arrivals: Arrival[];     // next 24 months, from the forecast drivers
+    match_january: number;   // 401(k) match invested each January
+  };
+  year: {                    // the plan year (next calendar year, or this one until it ends)
+    label: string; income_net: number; usual_spend: number; saved_base: number; rate_base: number;
+  };
+  tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[] };
+  spend: { usual_year: number; needs_12m: number; lines: SpendLine[] };
+  trends: TrendRow[];
+  top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;
+  insights: Insight[];
+  bills: Bill[];
+  allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number | null };
+  forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
+  balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
+  businesses: Business[];    // NCPT and AWT totals only
+  plan: PlanState;           // saved plan; the editable part
+  // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
+  // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
+  current?: { month: string; income_net: number; spend: number };
+}
+
+// m = index into forecast.months (0-23) when the item was set; ym = its calendar month. `m` shifts as the forecast rolls
+// forward a month, so the month a plan item sits in is `ym` whenever it has one (items from before ym only have m).
+export interface PlanItem { id: number; name: string; amt: number; m: number; on: boolean; ym?: string }
+
+export interface PlanState {
+  version: number;                     // bumped by every save; an edit based on an older one is refused
+  updated_at: string;
+  target: number;                      // savings-rate target, percent of after-tax income
+  plans: PlanItem[];
+  next_id: number;
+  names: [string, string];             // the two raters, display only
+  ratings: Record<string, [number, number]>;   // line key -> [a, b], 0 to 5
+  later: [number, number];             // security and freedom later, 0 to 5
+  now: Record<string, number>;         // typed "spent now" overrides per line key; absent = from the data
+  budgets: Record<string, number>;     // typed budgets per line key; absent = the fair middle
+  min_save: number;                    // never save less than, percent
+  lens: boolean;                       // long-term habit lens
+  use: boolean;                        // feed the budgets into Spend, Overview and Outlook
+  mix_targets: Record<string, number>; // asset class name -> target percent
+  deferral_pct: 0 | 10 | 25 | 50;      // deferred comp what-if on bonus
+  // Assumptions added 12-06. Optional: an older file or build does not carry them; see assume() in moneyEngine.ts.
+  drift_pts?: number;                  // points an asset class may sit off its target before it is flagged (1-50)
+  cash_pct?: number;                   // percent of an account in cash before it is flagged as idle (1-100)
+  floor_pct?: number;                  // Balance never takes a line below this percent of what it is now (0-100)
+  usual_pct?: number;                  // percent over or under usual before 30-day spending is called out (5-100)
+}
+
+// ---- engine (src/lib/moneyEngine.ts, pure functions, no DOM) ----
+export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number; free: number }
+export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number }
+export interface BalanceResult { solo: [number[], number[]]; mid: number[]; share: [number, number]; income: number; short: boolean }
+export interface AllocFlag { id: string; text: string }

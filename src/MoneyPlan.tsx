@@ -1,0 +1,269 @@
+/* Plan: Spend, Balance, Tax room, Mix and Outlook, ported from the Money prototype. All maths is in
+   lib/moneyEngine.ts; this file only draws and edits the plan state (held by the Money shell until sent). */
+import { useState } from "react";
+import "./MoneyPlan.css";
+import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
+import {
+  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+} from "./lib/moneyEngine.ts";
+import { Bar } from "./MoneyOverview.tsx";
+
+type View = "spend" | "bal" | "tax" | "mix" | "out";
+const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"]];
+type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void };
+
+const numIn = (s: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
+const sumOf = (a: number[]) => a.reduce((s, v) => s + v, 0);
+
+function Seg<T extends string | number>({ value, opts, set, label }: { value: T; opts: [T, string][]; set: (v: T) => void; label: string }) {
+  return <div className="mo-seg" role="group" aria-label={label}>
+    {opts.map(([k, l]) => <button key={String(k)} aria-pressed={value === k} onClick={() => set(k)}>{l}</button>)}
+  </div>;
+}
+
+function Spend({ m, plan, setPlan }: P) {
+  const rows = simulate(m, plan), y = yearSummary(m, plan);
+  const months = m.forecast.months.slice(0, 12);
+  const [name, setName] = useState(""), [amt, setAmt] = useState(""), [mon, setMon] = useState(0);   // mon -1 is the month in progress
+  const cur = restOfMonth(m);
+  const upd = (id: number, f: (x: PlanState["plans"][number]) => PlanState["plans"][number] | null) =>
+    setPlan({ ...plan, plans: plan.plans.map((x) => (x.id === id ? f(x) : x)).filter((x): x is PlanState["plans"][number] => x != null) });
+  const add = () => {
+    const a = numIn(amt);
+    if (!name.trim() || a == null || a <= 0) return;
+    setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: Math.max(0, mon), ym: mon < 0 ? cur.month : m.forecast.months[mon]?.month, on: true }], next_id: plan.next_id + 1 });
+    setName(""); setAmt("");
+  };
+  const over = rows.findIndex((r) => r.cash > m.ceiling);
+  const lastM = Math.max(0, rows.length - 1);
+  return <>
+    <div className="card">
+      <div className="meta">Left to spend on extras in {m.year.label}</div>
+      <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(y.left)}</div>
+      <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
+      <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
+      {(cur.income > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income)} of pay in (the bonus lands at month end) and {fmtK(cur.spend)} out, in the year and in cash.</div>}
+    </div>
+    <div className="card">
+      <div className="mp-line"><span>Savings rate target</span><span className="mp-ctl">
+        <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
+        <b>{plan.target}%</b>
+        <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
+      <div className="mp-line"><span>{m.year.label} savings rate, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
+      <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
+      <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
+    </div>
+    <h2>Your plans</h2>
+    <div className="card">
+      {plan.plans.length === 0 && <div className="meta">No plans yet.</div>}
+      {plan.plans.map((x) => {
+        const at = itemIndex(m, x);   // -1: before the forecast starts (the month in progress, or already past), or beyond it
+        const now = isThisMonth(m, x);
+        const ok = at < 0 ? (!now || rows.every((r) => r.cash >= m.floor)) : rows.slice(at).every((r) => r.cash >= m.floor);
+        const go = (i: number) => upd(x.id, (p) => ({ ...p!, m: Math.max(0, i), ym: i < 0 ? cur.month : m.forecast.months[i]?.month ?? p!.ym }));
+        return <div className="mp-plan" key={x.id}>
+          <button className="mp-chk" role="checkbox" aria-checked={x.on} aria-label={`Include ${x.name}`} onClick={() => upd(x.id, (p) => ({ ...p!, on: !p!.on }))}>{x.on ? "✓" : ""}</button>
+          <div className="mp-mid"><b>{x.name} · {fmtK(x.amt)}</b>
+            <div className={`meta${x.on && !ok ? " bad" : ""}`}>{!x.on ? "not counted" : at < 0 && !now ? "outside the forecast months" : ok ? "cash covers it" : "takes cash below your floor"}</div></div>
+          <div className="mp-ctl">
+            <button aria-label={`Move ${x.name} a month earlier`} disabled={at < 0 || (at === 0 && !cur.month)} onClick={() => go(at - 1)}>‹</button>
+            <span className="mp-mon">{monthLabel(itemMonth(m, x))}</span>
+            <button aria-label={`Move ${x.name} a month later`} disabled={(at < 0 && !now) || at >= lastM} onClick={() => go(at + 1)}>›</button>
+            <button aria-label={`Remove ${x.name}`} onClick={() => upd(x.id, () => null)}>✕</button>
+          </div>
+        </div>;
+      })}
+      <div className="mp-add">
+        <input className="ans" type="text" placeholder="What, e.g. kitchen" aria-label="Plan name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="ans" type="number" inputMode="numeric" placeholder="Amount" aria-label="Plan amount" value={amt} onChange={(e) => setAmt(e.target.value)} />
+        <select className="ans" aria-label="Plan month" value={mon} onChange={(e) => setMon(Number(e.target.value))}>
+          {cur.month && <option value={-1}>{monthLabel(cur.month)} (now)</option>}
+          {months.map((r, i) => <option key={r.month} value={i}>{monthLabel(r.month)}</option>)}
+        </select>
+        <button className="primary" onClick={add} aria-label="Add plan">Add</button>
+      </div>
+    </div>
+    <h2>Calendar</h2>
+    <div className="card">
+      {rows.slice(0, 12).map((r) => {
+        const chips: [string, string][] = [];
+        for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
+        if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
+        for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
+        return <div className="mp-cal" key={r.month}>
+          <span className="mp-mon">{monthLabel(r.month)}</span>
+          <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>
+          <b className={r.cash < m.floor ? "bad" : ""}>{fmtK(r.cash)}</b>
+        </div>;
+      })}
+    </div>
+    {over >= 0 && <p className="note">Cash passes your {fmtK(m.ceiling)} ceiling in {monthLabel(rows[over].month)}. The extra is a candidate to invest.</p>}
+  </>;
+}
+
+function Balance({ m, plan, setPlan }: P) {
+  const lines = scoredLines(m), n = lines.length;
+  const r = balanceSolve(m, plan), b = budgetsInForce(m, plan, r), now = spentNow(m, plan);
+  const needs = m.spend.needs_12m, saved = r.income - needs - sumOf(b), savedNow = r.income - needs - sumOf(now), diff = saved - savedNow;
+  const [A, B] = plan.names;
+  const rate = (key: string, p: 0 | 1) => plan.ratings[key]?.[p] ?? DEFAULT_RATING;
+  const setRate = (key: string, p: 0 | 1) => {
+    const cur: [number, number] = [rate(key, 0), rate(key, 1)];
+    cur[p] = (cur[p] + 1) % 6;
+    setPlan({ ...plan, ratings: { ...plan.ratings, [key]: cur } });
+  };
+  const setLater = (p: 0 | 1) => { const l: [number, number] = [...plan.later]; l[p] = (l[p] + 1) % 6; setPlan({ ...plan, later: l }); };
+  const setMap = (field: "now" | "budgets", key: string, s: string) => {
+    const v = numIn(s), next = { ...plan[field] };
+    if (v == null) delete next[key]; else next[key] = Math.max(0, v);
+    setPlan({ ...plan, [field]: next });
+  };
+  const gaps = lines.map((l, k) => [l.name, r.solo[1][k] - r.solo[0][k]] as [string, number])
+    .concat([["Saved for later", r.solo[1][n] - r.solo[0][n]]])
+    .filter((g) => Math.abs(g[1]) >= 500).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3);
+  const reset = () => setPlan({ ...plan, ratings: {}, later: [DEFAULT_RATING, DEFAULT_RATING], now: {}, budgets: {}, min_save: 15, lens: true, use: false });
+  return <>
+    <div className="card">
+      <div className="meta">Saved with these budgets</div>
+      <div className="mp-big">{r.income > 0 ? fmtPct(saved / r.income) : "–"}</div>
+      <div className="meta">{fmtK(saved)} a year, {Math.abs(diff) < 500 ? "about the same as now" : `${fmtK(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than now`}. In the fair middle {A} gets {Math.round(r.share[0] * 100)}% and {B} {Math.round(r.share[1] * 100)}% of what each would choose alone.</div>
+      {r.short && <p className="note bad">Income does not cover needs, minimums and the savings floor.</p>}
+    </div>
+    <h2>What each of you values (tap, 0 to 5)</h2>
+    <div className="card">
+      <div className="mp-rt mp-head"><span /><span>{A}</span><span>{B}</span></div>
+      {lines.map((l) => <div className="mp-rt" key={l.key}><span>{l.name}</span>
+        {([0, 1] as const).map((p) => <button key={p} aria-label={`${l.name}, ${plan.names[p]}: ${rate(l.key, p)} of 5, tap to change`} onClick={() => setRate(l.key, p)}>{rate(l.key, p)}</button>)}</div>)}
+      <div className="mp-rt"><span><b>Security later</b></span>
+        {([0, 1] as const).map((p) => <button key={p} aria-label={`Security later, ${plan.names[p]}: ${plan.later[p]} of 5, tap to change`} onClick={() => setLater(p)}>{plan.later[p]}</button>)}</div>
+    </div>
+    {gaps.length ? <><h2>Where you differ</h2><div className="card">{gaps.map(([nm, g]) => <div className="mp-line" key={nm}><span>{nm}</span><span>{g > 0 ? B : A} +{fmtK(Math.abs(g))}</span></div>)}</div></>
+      : <p className="note">Your ratings match, so there is nothing to settle yet.</p>}
+    <h2>Budgets per year (type over any)</h2>
+    <div className="card">
+      <div className="mp-bt mp-head"><span /><span>Spent now</span><span>Budget</span></div>
+      {lines.map((l, k) => <div className="mp-bt" key={l.key}>
+        <span>{l.name}<small className="meta"> {fmtK(b[k] / 12)} a month</small></span>
+        <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} spent now per year`} placeholder={String(Math.round(l.n12))} value={plan.now[l.key] ?? ""} onChange={(e) => setMap("now", l.key, e.target.value)} />
+        <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} budget per year`} placeholder={String(Math.round(r.mid[k] / 100) * 100)} value={plan.budgets[l.key] ?? ""} onChange={(e) => setMap("budgets", l.key, e.target.value)} />
+      </div>)}
+      <div className="mp-bt"><span>Never save less than, %</span><span />
+        <input className="ans" type="number" inputMode="numeric" aria-label="Minimum savings rate, percent" value={plan.min_save} onChange={(e) => setPlan({ ...plan, min_save: Math.max(0, Math.min(90, numIn(e.target.value) ?? 0)) })} /></div>
+    </div>
+    <p className="note">A grey budget is the fair middle. A number you type replaces it.</p>
+    <div className="card">
+      <button className="mp-switch" role="switch" aria-checked={plan.lens} onClick={() => setPlan({ ...plan, lens: !plan.lens })}>
+        <span className="mp-chk">{plan.lens ? "✓" : ""}</span><span><b>Long-term habit lens</b><br /><small className="meta">Health and memories count a bit more, habits a bit less</small></span></button>
+      <button className="mp-switch" role="switch" aria-checked={plan.use} onClick={() => setPlan({ ...plan, use: !plan.use })}>
+        <span className="mp-chk">{plan.use ? "✓" : ""}</span><span><b>Use these budgets in my plan</b><br /><small className="meta">Spend, Overview and Outlook follow them</small></span></button>
+    </div>
+    <button className="wide" onClick={reset} aria-label="Reset balance to starting values">Back to starting values</button>
+    <p className="note">Ratings are a starting point, not advice.</p>
+  </>;
+}
+
+function Tax({ m, plan, setPlan }: P) {
+  const t = taxRoom(m), d = deferral(m, plan.deferral_pct);
+  return <>
+    <div className="card">
+      <div className="mp-line"><span>Unused room, {m.year.label}</span><b>{fmtK(t.unused)}</b></div>
+      <div className="mp-line"><span>401(k) match, invested in January</span><b>{fmtK(m.income.match_january)}</b></div>
+      <div className="mp-line"><span>Estimated tax this year</span><b>{fmtK(m.tax.estimated_year)}</b></div>
+    </div>
+    <h2>By account</h2>
+    <div className="card">{t.rows.map((r) => <div className="mo-step" key={r.id}>
+      <div className="mo-split"><span>{r.label}</span><span>{fmtK(r.planned)} <small>/ {fmtK(r.limit)}</small></span></div>
+      <Bar value={r.planned} max={r.limit} label={`${r.label}: ${fmtK(r.planned)} of ${fmtK(r.limit)}`} />
+      <div className="meta">{r.note}{r.open > 0 ? ` · ${fmtK(r.open)} open` : ""}</div>
+    </div>)}{t.rows.length === 0 && <div className="meta">No contribution limits in the file.</div>}</div>
+    <h2>Deferred comp on a {fmtK(d.bonus)} bonus{d.month ? ` (${monthLabel(d.month)})` : ""}</h2>
+    <Seg label="Deferral share" value={plan.deferral_pct} opts={[[0, "None"], [10, "10%"], [25, "25%"], [50, "50%"]]} set={(v) => setPlan({ ...plan, deferral_pct: v })} />
+    <div className="card">
+      <div className="mp-line"><span>Pay deferred</span><b>{fmtK(d.deferred)}</b></div>
+      <div className="mp-line"><span>Tax postponed, about</span><b>{fmtK(d.taxPostponed)}</b></div>
+      <div className="mp-line"><span>Less cash that year, about</span><b>{fmtK(d.cashLower)}</b></div>
+    </div>
+    <p className="note">A what-if only: it does not change the forecast. Elections close ahead of the pay.</p>
+  </>;
+}
+
+function Mix({ m, plan, setPlan }: P) {
+  const cls = m.allocation.classes, tot = sumOf(cls.map((c) => c.value)), fl = allocationFlags(m, plan);
+  const setT = (name: string, s: string) => {
+    const v = numIn(s), next = { ...plan.mix_targets };
+    if (v == null) delete next[name]; else next[name] = Math.max(0, Math.min(100, v));
+    setPlan({ ...plan, mix_targets: next });
+  };
+  return <>
+    <h2>Off base ({fl.length} to check)</h2>
+    <div className="card">{fl.length ? fl.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>) : <div className="meta">Nothing off base.</div>}</div>
+    <h2>Mix against target</h2>
+    <div className="card">{cls.map((c) => {
+      const a = tot > 0 ? (c.value / tot) * 100 : 0, t = plan.mix_targets[c.name];
+      const off = t != null && Math.abs(a - t) >= assume(m, plan).drift;
+      return <div className="mo-step" key={c.name}>
+        <div className="mo-split"><span>{c.name}</span><span>{a.toFixed(0)}% · {fmtK(c.value)}</span></div>
+        <Bar value={a} max={100} tone={off ? "warn" : ""} ticks={t != null ? [t] : []} label={`${c.name}: ${a.toFixed(0)}%${t != null ? `, target ${t}%` : ""}`} />
+        <label className="mp-tgt">Target %<input className="ans" type="number" inputMode="numeric" aria-label={`${c.name} target percent`} value={t ?? ""} placeholder="none" onChange={(e) => setT(c.name, e.target.value)} /></label>
+      </div>;
+    })}</div>
+    <p className="note">Flags: {assume(m, plan).drift} points off target, or {assume(m, plan).cash}% or more of an account in cash (change them in the Money app’s Settings). The mark is the target.</p>
+  </>;
+}
+
+function CashChart({ rows, floor, ceiling }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number }) {
+  if (!rows.length) return null;
+  const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0);
+  const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
+  const W = 300, H = 120, y = (v: number) => H - 6 - ((v - lo) / span) * (H - 12), x = (i: number) => (rows.length > 1 ? (i * W) / (rows.length - 1) : 0);
+  const low = rows.reduce((b, r, i) => (r.cash < rows[b].cash ? i : b), 0);
+  return <svg className="mp-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cash runway: lowest ${fmtK(rows[low].cash)} in ${monthLabel(rows[low].month)}, floor ${fmtK(floor)}, ceiling ${fmtK(ceiling)}`}>
+    <line className="floor" x1="0" x2={W} y1={y(floor)} y2={y(floor)} />
+    <line className="ceil" x1="0" x2={W} y1={y(ceiling)} y2={y(ceiling)} />
+    <polyline className="cash" points={rows.map((r, i) => `${x(i)},${y(r.cash)}`).join(" ")} />
+    <circle className="low" cx={x(low)} cy={y(rows[low].cash)} r="4" />
+  </svg>;
+}
+
+function Outlook({ m, plan }: P) {
+  const [hz, setHz] = useState<12 | 24>(12);
+  const rows = simulate(m, plan), shown = rows.slice(0, hz);
+  const below = shown.filter((r) => r.cash < m.floor).length;
+  const bs = m.balance_sheet, keys = Array.from(new Set([...Object.keys(bs.now), ...Object.keys(bs.dec_this), ...Object.keys(bs.dec_next)]));
+  const decThis = rows[11], decNext = rows[23];
+  const planHit = (k: string, i: 0 | 1) => {   // plans and budget changes come out of cash and net worth only
+    const row = i === 0 ? decThis : decNext, base = m.forecast.months[i === 0 ? 11 : 23];
+    if (!row || !base) return 0;
+    return /cash/i.test(k) || /net.?worth/i.test(k) ? row.cash - base.cash : 0;
+  };
+  return <>
+    <Seg label="Horizon" value={hz} opts={[[12, "12 months"], [24, "24 months"]]} set={setHz} />
+    <h2>Cash runway with your plans</h2>
+    <div className="card">
+      <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} />
+      <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
+        {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
+    </div>
+    <h2>Projected balance sheet</h2>
+    <div className="card"><table className="mo-table">
+      <thead><tr><th>Line</th><th>Now</th><th>Dec</th><th>Next Dec</th></tr></thead>
+      <tbody>{keys.map((k) => <tr key={k}><th scope="row">{k}</th><td>{fmtK(bs.now[k] ?? 0)}</td><td>{fmtK((bs.dec_this[k] ?? 0) + planHit(k, 0))}</td><td>{fmtK((bs.dec_next[k] ?? 0) + planHit(k, 1))}</td></tr>)}</tbody>
+    </table></div>
+    <h2>NCPT and AWT</h2>
+    <div className="card">{m.businesses.map((b) => <div className="mp-line" key={b.name}><span>{b.name}<br /><small className="meta">year to date net {fmtK(b.ytd_net)}</small></span><b>{fmtK(b.net_cash_flow_12m)} <small className="meta">12 mo</small></b></div>)}
+      {m.businesses.length === 0 && <div className="meta">No business totals in the file.</div>}</div>
+    <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.</p>
+  </>;
+}
+
+export default function MoneyPlan(props: P) {
+  const [view, setView] = useState<View>("spend");
+  return <div className="mp">
+    <Seg label="Plan views" value={view} opts={VIEWS} set={setView} />
+    {view === "spend" && <Spend {...props} />}
+    {view === "bal" && <Balance {...props} />}
+    {view === "tax" && <Tax {...props} />}
+    {view === "mix" && <Mix {...props} />}
+    {view === "out" && <Outlook {...props} />}
+  </div>;
+}

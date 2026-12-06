@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { afterApplied, nextSendStep, sendStatus } from "./moneySend.ts";
+import type { MoneyFile, PlanState } from "./moneyTypes.ts";
+
+// Every figure here is invented. Only the plan version matters to the send rules.
+const file = (version: number) => ({ plan: { version } }) as unknown as MoneyFile;
+const state = (target: number) => ({ target }) as unknown as PlanState;
+const NOW = 1_000_000_000_000;
+const min = (n: number) => n * 60_000;
+
+test("a held edit goes out when nothing is waiting", () => {
+  const s = nextSendStep({ base: 4, state: state(20) }, null, file(4), false, NOW);
+  assert.deepEqual(s, { action: "send", draft: { base: 4, state: state(20) }, clearMark: false });
+});
+
+test("a second edit waits behind the first instead of sending with the same base", () => {
+  const sentAt = NOW - min(2);
+  const mark = { base: 4, at: sentAt, sig: JSON.stringify(state(20)) };
+  assert.equal(nextSendStep({ base: 4, state: state(25) }, mark, file(4), false, NOW).action, "wait");
+});
+
+test("once the first edit shows in the file, the next goes out rebuilt on the new version", () => {
+  const mark = { base: 4, at: NOW - min(16), sig: JSON.stringify(state(20)) };
+  const s = nextSendStep({ base: 4, state: state(25) }, mark, file(5), false, NOW);
+  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25) }, clearMark: true });
+  assert.equal(afterApplied({ base: 4, state: state(25) }, mark), "resend");
+  assert.equal(afterApplied({ base: 4, state: state(20) }, mark), "drop");
+  assert.equal(afterApplied(null, mark), "none");
+});
+
+test("a waiting edit is rebuilt on the saved plan even after the sent mark is gone", () => {
+  // reload clears the mark when the first edit appears in the file, then sends the draft that waited behind it
+  const s = nextSendStep({ base: 4, state: state(25) }, null, file(5), false, NOW);
+  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25) }, clearMark: false });
+});
+
+test("an edit that never lands is refused only after 30 minutes, and Send now tries again", () => {
+  const mark = { base: 4, at: NOW - min(20), sig: "x" };
+  assert.equal(sendStatus(mark, file(4), NOW), "waiting");                                   // 20 minutes is still inside a slow tick
+  const late = { ...mark, at: NOW - min(31) };
+  assert.equal(sendStatus(late, file(4), NOW), "refused");
+  assert.equal(nextSendStep({ base: 4, state: state(25) }, late, file(4), false, NOW).action, "refused");
+  const forced = nextSendStep({ base: 4, state: state(25) }, late, file(4), true, NOW);     // the person's own retry: same base, mark cleared
+  assert.deepEqual(forced, { action: "send", draft: { base: 4, state: state(25) }, clearMark: true });
+});
+
+test("nothing held, or no file yet, does nothing", () => {
+  assert.deepEqual(nextSendStep(null, null, file(1), true), { action: "idle" });
+  assert.deepEqual(nextSendStep({ base: 1, state: state(1) }, null, null, true), { action: "idle" });
+});
