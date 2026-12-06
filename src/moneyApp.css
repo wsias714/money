@@ -1,8 +1,4 @@
 /* The Money app's own look: green where Bench Mirror is navy, so the two are told apart on the home screen and in use. */
-:root { --navy: #1e5a43; --accent: #1e5a43; }
-@media (prefers-color-scheme: dark) {
-  :root { --navy: #8fd1ae; --accent: #8fd1ae; }
-}
 .money-app h1 { letter-spacing: -.01em; }
 .money-app .mn-welcome { margin-top: 18px; }
 .money-app .mn-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

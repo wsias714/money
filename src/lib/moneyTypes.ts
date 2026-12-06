@@ -21,7 +21,7 @@ export interface SpendLine {
 
 export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
 export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; needs: number; discretionary: number; left: number }
-export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string }
+export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
@@ -53,6 +53,8 @@ export interface MoneyFile {
   bills: Bill[];
   allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number | null };
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
+  // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
+  net_worth?: { change_12m: number; trend: number[] };
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
   businesses: Business[];    // NCPT and AWT totals only
   plan: PlanState;           // saved plan; the editable part

@@ -14,7 +14,7 @@ const money=fs.readFileSync(process.env.MONEY_JSON,"utf8");
 await send("Page.navigate",{url:"http://localhost:4181/"});await sleep(1500);
 await ev(`localStorage.setItem('bm-dbx-appkey','test');localStorage.setItem('bm-dbx-tokens',JSON.stringify({refresh:'x'}));localStorage.setItem('bm-money',${JSON.stringify(money)});1`);
 await send("Page.navigate",{url:"http://localhost:4181/"});await sleep(3000);
-const labels=await ev("[...document.querySelectorAll('.mo-tabs button')].map(b=>b.textContent.trim())");console.log(JSON.stringify(labels));
+const labels=await ev("[...document.querySelectorAll('nav.tabbar button')].map(b=>b.textContent.trim())");console.log(JSON.stringify(labels));
 await full("0-first");
-for(const l of labels){await ev(`[...document.querySelectorAll('.mo-tabs button')].find(b=>b.textContent.trim()==='${l}').click();1`);await sleep(900);await full(l.toLowerCase());}
+for(const l of labels){await ev(`[...document.querySelectorAll('nav.tabbar button')].find(b=>b.textContent.trim()==='${l}').click();1`);await sleep(900);await full(l.toLowerCase());}
 chrome.kill();process.exit(0);

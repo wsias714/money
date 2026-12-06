@@ -5,46 +5,51 @@ import { useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import type { MoneyData } from "./lib/useMoneyData.ts";
-import { MoneyOverview } from "./MoneyOverview.tsx";
+import { TabBar, TABS, Title } from "./Chrome.tsx";
+import type { Tab } from "./Chrome.tsx";
+import { shortDate } from "./lib/moneyFormat.ts";
+import { MoneyOverview, MoneyOverviewBody } from "./MoneyOverview.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
 import MoneyActivity from "./MoneyActivity.tsx";
 
-type Sub = "overview" | "spending" | "plan" | "activity";
-const SUBS: [Sub, string][] = [["overview", "Overview"], ["spending", "Spending"], ["plan", "Plan"], ["activity", "Activity"]];
-
-const savedSub = (): Sub => {
+const savedSub = (): Tab => {
   try {
     const s = localStorage.getItem("bm-money-tab");
-    return SUBS.some(([k]) => k === s) ? (s as Sub) : "overview";
+    return TABS.some(([k]) => k === s) ? (s as Tab) : "overview";
   } catch { return "overview"; }
 };
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
-export function MoneyScreens({ d, data, send, can }: { d: MoneyData; data?: Money; send: Sender; can: boolean }) {
-  const [sub, setSub] = useState<Sub>(savedSub);
-  const pick = (s: Sub) => { setSub(s); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
+export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+  const [sub, setSub] = useState<Tab>(savedSub);
+  const pick = (s: Tab) => { setSub(s); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   const { file, view, plan, draft, status, offline, error } = d;
+  const through = file ? `Through ${shortDate(file.data_through)}` : "";
+  const title = TABS.find(([k]) => k === sub)![1];
 
   return <>
-    <nav className="mo-seg mo-tabs" role="tablist" aria-label="Money sections">
-      {SUBS.map(([k, label]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => pick(k)}>{label}</button>)}
-    </nav>
-    {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} /> : !file || !view ? <div className="empty">{error || "Loading Money…"}</div> : <>
-      <div className="stats">{offline ? "Offline copy · " : ""}Data through {file.data_through} · built {file.built_at.slice(0, 16).replace("T", " ")}</div>
-      {error && <div className="meta err">{error}</div>}
-      {sub === "overview" && <MoneyOverview m={view} offline={offline} />}
-      {sub === "spending" && <MoneySpending m={view} />}
-      {sub === "plan" && plan && <>
-        <MoneyPlan m={file} plan={plan} setPlan={d.setPlan} />
-        <div className="card mp-send">
-          <div className="meta" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
-          {draft && <div className="row">
-            <button className="primary" disabled={!can} onClick={d.sendNow} aria-label="Send plan edits now">Send now</button>
-            <button onClick={d.discard} aria-label="Discard plan edits on this phone">Discard my edits</button>
-          </div>}
-        </div>
+    {sub === "overview" && file && view
+      ? <MoneyOverview m={view} offline={offline} through={through} onRefresh={onRefresh} onSettings={onSettings} />
+      : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
+    <div className="screen">
+      {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
+      {error && <div className="status err">{error}</div>}
+      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending m={view} />}
+        {sub === "plan" && plan && <>
+          <MoneyPlan m={file} plan={plan} setPlan={d.setPlan} />
+          <div className="card mp-send">
+            <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
+            {draft && <div className="row">
+              <button className="primary" disabled={!can} onClick={d.sendNow} aria-label="Send plan edits now">Send now</button>
+              <button onClick={d.discard} aria-label="Discard plan edits on this phone">Discard my edits</button>
+            </div>}
+          </div>
+        </>}
+        {sub === "overview" && <MoneyOverviewBody m={view} />}
       </>}
-    </>}
+    </div>
+    <TabBar tab={sub} onPick={pick} />
   </>;
 }

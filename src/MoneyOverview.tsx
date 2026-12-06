@@ -1,6 +1,7 @@
 import "./moneyScreens.css";
+import { GearIcon, RefreshIcon } from "./Chrome.tsx";
 import type { Insight, MoneyFile } from "./lib/moneyTypes.ts";
-import { cashState, fmtK, freeToPlan, headerLine, investmentsToCheck, savedSpent, shortDate, taxRoomUnused } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, shortDate, taxRoomUnused } from "./lib/moneyFormat.ts";
 
 /** A thin horizontal bar drawn in SVG (no inline style under the CSP). Values are in the same units as max. */
 export function Bar({ from = 0, value, max, tone = "", ticks = [], tall = false, label }: { from?: number; value: number; max: number; tone?: string; ticks?: number[]; tall?: boolean; label?: string }) {
@@ -25,55 +26,67 @@ const Tile = ({ label, value, sub, bad = false }: { label: string; value: string
   </div>
 );
 
-/** Overview: scorecard, insights, upcoming bills, cash against the floor and ceiling, business totals. */
-export function MoneyOverview({ m, offline = false }: { m: MoneyFile; offline?: boolean }) {
+/** The mock's insight shape: a pill, a bold title, a grey explanation. The desk sends `title`; without one, the first clause stands in. */
+const split = (x: Insight): [string, string] => {
+  if (x.title) return [x.title, x.text];
+  const m = x.text.match(/^(.{8,60}?)(?::\s+|\.\s+)(.+)$/s);
+  return m ? [m[1], m[2]] : [x.text, ""];
+};
+
+const sparkPath = (v: number[]) => {
+  const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+  return v.map((y, i) => `${i ? "L" : "M"}${(i / (v.length - 1)) * 100} ${46 - ((y - lo) / span) * 42}`).join(" ");
+};
+
+/** The navy hero: net worth, its 12-month change and a sparkline. */
+export function MoneyOverview({ m, offline = false, through, onRefresh, onSettings }: { m: MoneyFile; offline?: boolean; through: string; onRefresh: () => void; onSettings: () => void }) {
+  const nw = m.balance_sheet.now.net_worth;
+  const trend = m.net_worth?.trend ?? [];
+  const chg = m.net_worth?.change_12m;
+  return <div className="hero" role="group" aria-label={`Net worth ${fmtFull(nw)}`}>
+    <div className="lab"><span>Net worth</span>
+      <span>{offline ? "Offline copy · " : ""}{through}
+        <button className="icon" onClick={onRefresh} aria-label="Refresh"><RefreshIcon /></button>
+        <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button></span></div>
+    <div className="big">{fmtFull(nw)}</div>
+    {chg != null && <div className="chg">{chg >= 0 ? "+" : "−"}{fmtFull(Math.abs(chg))} in 12 months{nw - chg > 0 ? ` (${(Math.abs(chg) / (nw - chg) * 100).toFixed(1)}%)` : ""}</div>}
+    {trend.length > 1 && <svg className="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d={sparkPath(trend)} vectorEffect="non-scaling-stroke" /></svg>}
+  </div>;
+}
+
+/** Overview below the hero: tiles, insights, business totals, upcoming bills (bills move to Activity). */
+export function MoneyOverviewBody({ m }: { m: MoneyFile }) {
   const [saved, spent] = savedSpent(m);
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
-  const cash = cashState(m);
-  const cashMax = Math.max(m.ceiling * 1.2, m.cash_now, 1);
-  const cashText = cash === "below" ? `▼ Below floor by ${fmtK(m.floor - m.cash_now)}` : cash === "above" ? `▲ Above ceiling by ${fmtK(m.cash_now - m.ceiling)}` : "● Between floor and ceiling";
   return <>
-    <div className="mo-head">
-      <span>{headerLine(m.data_through, m.built_at)}</span>
-      {offline && <span className="chip mo-offline">Offline copy</span>}
-    </div>
-
     <div className="mo-tiles">
       <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="saved / spent, after tax, incl. what is due this month" />
-      <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "▼ plans are over budget" : `at a ${m.plan.target}% savings rate`} bad={free < 0} />
+      <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "plans are over budget" : `at a ${m.plan.target}% savings rate`} bad={free < 0} />
       <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} />
       <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} />
     </div>
 
     <h2>Insights</h2>
-    {m.insights.length ? <div className="card">{m.insights.map((x) => {
+    {m.insights.length ? <div className="card flush">{m.insights.map((x) => {
       const t = TONE[x.tone] ?? TONE.info;
-      return <div className="mo-ins" key={x.id}><span className={`chip ${t.cls}`}><span aria-hidden="true">{t.icon} </span>{t.word}</span><span>{x.text}</span></div>;
+      const [title, text] = split(x);
+      return <div className="mo-ins" key={x.id}><span className={`chip ${t.cls}`}><span aria-hidden="true">{t.icon} </span>{t.word}</span>
+        <span className="ti">{title}</span>{text && <span className="tx">{text}</span>}</div>;
     })}</div> : <div className="empty">No insights today.</div>}
 
+    {m.businesses.length > 0 && <>
+      <h2>Businesses<small>totals only</small></h2>
+      <div className="card flush">{m.businesses.map((b) => <div className="mo-row" key={b.name}>
+        <span><span className="t">{b.name}</span><span className="meta"> · year to date {fmtK(b.ytd_net)}</span></span>
+        <span className="mo-num" aria-label={`${b.name} net cash flow, 12 months, ${fmtK(b.net_cash_flow_12m)}`}>{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span>
+      </div>)}</div>
+    </>}
+
     <h2>Upcoming bills</h2>
-    {m.bills.length ? <div className="card">{m.bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
+    {m.bills.length ? <div className="card flush">{m.bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
       <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
       <span className="mo-num">{fmtK(b.amount)}</span>
     </div>)}</div> : <div className="empty">No bills coming up.</div>}
-
-    <h2>Cash</h2>
-    <div className="card">
-      <div className="mo-split"><span className="t">Cash now</span><span className="mo-num t">{fmtK(m.cash_now)}</span></div>
-      <Bar value={m.cash_now} max={cashMax} tone={cash === "below" ? "bad" : cash === "above" ? "warn" : "ok"} ticks={[m.floor, m.ceiling]} tall
-        label={`Cash ${fmtK(m.cash_now)}, floor ${fmtK(m.floor)}, ceiling ${fmtK(m.ceiling)}`} />
-      <div className="mo-split meta"><span>Floor {fmtK(m.floor)}</span><span>Ceiling {fmtK(m.ceiling)}</span></div>
-      <div className={`meta ${cash === "below" ? "bad" : cash === "above" ? "warn" : "ok"}`}>{cashText}</div>
-    </div>
-
-    {m.businesses.length > 0 && <>
-      <h2>Businesses</h2>
-      <div className="card">{m.businesses.map((b) => <div className="mo-row" key={b.name}>
-        <span><span className="t">{b.name}</span><span className="meta"> · year to date net {fmtK(b.ytd_net)}</span></span>
-        <span className="mo-num" aria-label={`${b.name} net cash flow, 12 months, ${fmtK(b.net_cash_flow_12m)}`}>{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span>
-      </div>)}</div>
-      <p className="note">Business figures are totals only.</p>
-    </>}
   </>;
 }

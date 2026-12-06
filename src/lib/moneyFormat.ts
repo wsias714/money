@@ -15,6 +15,8 @@ export function fmtK(n: number | null | undefined): string {
 const trim = (s: string) => s.replace(/\.0$/, "");
 
 /** Signed version for changes: "+$1.2k" / "-$300". */
+/** Whole dollars with thousands separators. */
+export const fmtFull = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
 export const fmtSigned = (n: number) => (n > 0 ? `+${fmtK(n)}` : fmtK(n));
 
 /** A rate that may arrive as a fraction (0.31) or a percent (31), as a whole percent number. */

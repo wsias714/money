@@ -1,0 +1,102 @@
+/* The look of the original mock (design/money-app-prototype.html): navy hero, serif headings, series blue/orange/teal, a bottom tab bar.
+   Loaded after index.css, so these tokens and rules win. Light and dark sets are the mock's. */
+:root {
+  --bg: #f3f3f0; --card: #fff; --ink: #171d2b; --muted: #5f6879; --line: #e5e4df; --grid: #ecebe6;
+  --navy: #22345a; --navy2: #33518c; --accent: #2a78d6;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #008a6e; --soft: #a9c8ee;
+  --ok: #1c7544; --warn: #9a5a0a; --bad: #b3362b; --okbg: #e1f1e7; --warnbg: #fbedd6; --badbg: #f9e0dc; --need: #fbedd6;
+  --head: Georgia, "Times New Roman", serif; --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10141b; --card: #191e28; --ink: #edf0f6; --muted: #9ba5b7; --line: #2a3140; --grid: #232a37;
+    --navy: #253964; --navy2: #38548f; --accent: #3987e5;
+    --s1: #3987e5; --s2: #d95926; --s3: #00a888; --soft: #2c4a73;
+    --ok: #62c98e; --warn: #eead55; --bad: #f08b80; --okbg: #16312a; --warnbg: #392b14; --badbg: #3c201d; --need: #392b14;
+  }
+}
+html, body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.app.money-app { max-width: 640px; padding: 0 0 calc(76px + env(safe-area-inset-bottom)); }
+.pad { padding: 0 14px; }
+.money-app .screen { padding: 0 14px; }
+
+/* title row and section heads */
+.title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: calc(18px + env(safe-area-inset-top)) 14px 0; }
+.title h1 { font: 700 27px var(--head); margin: 0; color: var(--ink); }
+.title .r { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+button.icon { min-width: 36px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 17px; border-radius: 10px; }
+.money-app h2 { font: 700 17px var(--head); letter-spacing: 0; text-transform: none; color: var(--ink); margin: 20px 2px 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.money-app h2 small { font: 400 12.5px system-ui, sans-serif; color: var(--muted); }
+
+/* hero */
+.hero { display: block; width: 100%; background: linear-gradient(160deg, var(--navy), var(--navy2)); color: #fff; padding: calc(16px + env(safe-area-inset-top)) 18px 16px; border-radius: 0 0 24px 24px; text-align: left; border: 0; min-height: 0; }
+.hero .lab { display: flex; justify-content: space-between; align-items: center; font-size: 13px; opacity: .9; gap: 8px; }
+.hero .lab button.icon { color: #fff; }
+.hero .big { font: 700 38px/1.1 var(--head); margin-top: 8px; }
+.hero .chg { font-size: 14px; margin-top: 2px; }
+.hero svg.spark { display: block; width: 100%; height: 48px; margin-top: 8px; overflow: visible; }
+.hero svg.spark path { fill: none; stroke: #9fe2c8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* cards, tiles, rows */
+.money-app .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0 0 8px; overflow: hidden; }
+.money-app .card.flush { padding: 0; }
+.card.flush .mo-row, .card.flush .mo-ins, .card.flush .mo-line, .card.flush .mo-step { padding-left: 14px; padding-right: 14px; }
+.card.flush > .note, .card.flush > .meta { margin: 0; padding: 8px 14px 12px; }
+.card.flush .mo-table th:first-child, .card.flush .mo-table td:first-child { padding-left: 14px; }
+.card.flush .mo-table th:last-child, .card.flush .mo-table td:last-child { padding-right: 14px; }
+.card.flush > svg.mo-chart { padding: 8px 14px; max-width: none; }
+.mo-tiles { margin-top: 10px; }
+.mo-tile { border-radius: 14px; }
+.mo-tile b { font: 700 21px/1.25 var(--head); }
+.mo-tile.bad b { color: var(--bad); }
+.mo-tile.good b { color: var(--ok); }
+.mo-head, .stats { display: none; }
+.status { margin: 8px 16px 0; font-size: 12.5px; color: var(--muted); }
+.status.err { color: var(--bad); }
+
+/* insights: a pill over a bold title over a grey explanation */
+.mo-ins { display: block; padding: 11px 14px; min-height: 0; }
+.mo-ins .chip { margin: 0 0 6px; }
+.mo-ins .ti { display: block; font-weight: 700; font-size: 15.5px; }
+.mo-ins .tx { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 0; background: var(--grid); color: var(--muted); margin-right: 6px; }
+.chip.ok { background: var(--okbg); color: var(--ok); } .chip.warn { background: var(--warnbg); color: var(--warn); } .chip.bad { background: var(--badbg); color: var(--bad); }
+.chip.info { background: var(--grid); color: var(--muted); }
+
+/* segmented controls: one trough, a raised pill for the selected one */
+.mo-seg, .money-app .mo-seg { display: flex; background: var(--grid); border-radius: 12px; padding: 3px; gap: 3px; margin: 10px 0 0; }
+.mo-seg button { flex: 1 1 0; min-height: 36px; border: 0; background: none; border-radius: 9px; font-size: 13px; color: var(--muted); text-align: center; padding: 0 4px; }
+.mo-seg button[aria-pressed="true"], .mo-seg button[aria-selected="true"], .mo-seg button.on { background: var(--card); color: var(--ink); font-weight: 700; border: 0; }
+.money-app .card > .mo-seg { margin-top: 10px; }
+
+/* buttons */
+button.primary { background: var(--navy); color: #fff; border-color: var(--navy); border-radius: 12px; min-height: 44px; font-weight: 650; }
+.money-app button { border-radius: 12px; }
+
+/* bars use the mock's series colours */
+.mo-bar .fill { fill: var(--s1); } .mo-bar .fill.warn { fill: var(--s2); } .mo-bar .fill.ok { fill: var(--s3); } .mo-bar .fill.bad { fill: var(--bad); } .mo-bar .fill.muted { fill: var(--s2); }
+.mo-bar .track { fill: var(--grid); }
+.mo-chart .all, .mo-chart .pt { stroke: var(--s1); } .mo-chart .pt { fill: var(--s1); }
+
+/* bottom tab bar */
+nav.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; border-top: 1px solid var(--line); background: var(--card); padding: 5px 4px calc(7px + env(safe-area-inset-bottom)); }
+nav.tabbar .in { display: flex; width: 100%; max-width: 640px; }
+nav.tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; font-size: 11px; color: var(--muted); border: 0; background: none; border-radius: 12px; position: relative; padding: 0; }
+nav.tabbar button[aria-current="page"] { color: var(--ink); font-weight: 700; background: var(--bg); }
+nav.tabbar svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.badge { position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 17px; height: 17px; border-radius: 9px; background: var(--s2); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
+
+/* settings as a bottom sheet */
+.sheet { background: var(--bg); border-radius: 24px 24px 0 0; }
+.sheet h2 { font: 700 20px var(--head); }
+.empty { padding: 40px 16px; }
+
+/* spending: tiles row and the collapsed category list */
+.mo-tiles.t2 { margin-top: 10px; }
+.mo-tile .up { color: var(--ok); } .mo-tile .down { color: var(--bad); }
+details.more { margin: 0 0 8px; }
+details.more > summary { list-style: none; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-height: 48px; font-weight: 650; display: flex; justify-content: space-between; align-items: center; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: "\203A"; font-size: 20px; color: var(--muted); transform: rotate(90deg); }
+details.more[open] > summary::after { transform: rotate(-90deg); }
+details.more[open] > .card { margin-top: 8px; }

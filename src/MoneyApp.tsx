@@ -17,6 +17,7 @@ import type { MoneyData } from "./lib/useMoneyData.ts";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import { MoneyScreens } from "./Money.tsx";
+import { Title } from "./Chrome.tsx";
 import MoneyAssumptions from "./MoneyAssumptions.tsx";
 
 const readCached = (): Snapshot | null => {
@@ -110,23 +111,13 @@ export default function MoneyApp() {
   const refresh = () => { void d.reload(); void loadSnap(); };
 
   return <div className="app money-app">
-    <div className="top">
-      <div>
-        <h1>Money</h1>
-        <p className="sub">Overview, spending and the plan, from the CFO desk</p>
-      </div>
-      <div className="top-r">
-        <button onClick={refresh} aria-label="Refresh">↻</button>
-        <button onClick={() => setSheet(true)} aria-label="Settings">⚙</button>
-      </div>
-    </div>
     {connected
-      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} can={connected} />
-      : <div className="card mn-welcome">
+      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
+      : <><Title title="Money" /><div className="screen"><div className="card p mn-welcome">
         <div className="t">Connect to see your money</div>
         <p className="meta">One step, once on this device. The figures live in your private Dropbox app folder; nothing is stored anywhere else.</p>
         <Connect onDone={() => setConnected(isConnected())} />
-      </div>}
+      </div></div></>}
     {sheet && <Settings d={d} onClose={() => setSheet(false)} onChange={() => setConnected(isConnected())}
       onForget={() => { for (const k of MONEY_KEYS) { try { localStorage.removeItem(k); } catch { /* ignore */ } } setSnap(null); setConnected(false); setSheet(false); window.location.reload(); }} />}
   </div>;

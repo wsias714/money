@@ -5,6 +5,7 @@ import Boundary from "./Boundary.tsx";
 import { startFeedback } from "./feedback.ts";
 import "./index.css";
 import "./moneyApp.css";
+import "./theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

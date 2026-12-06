@@ -59,12 +59,19 @@ export function MoneySpending({ m }: { m: MoneyFile }) {
   const [lumps, setLumps] = useState<"without" | "with">("without");
   const flow = m.top_line[per]?.[lumps === "with" ? "with_lumps" : "without_lumps"];
   const lines = [...m.spend.lines].sort((a, b) => b.n30 / Math.max(1, b.usual30) - a.n30 / Math.max(1, a.usual30));
+  const last30 = m.trends.reduce((s, r) => s + r.d30, 0), usual30 = m.trends.reduce((s, r) => s + r.usual30, 0);
+  const vs = last30 - usual30;
+  const f3 = m.top_line["3m"].without_lumps, f12 = m.top_line["12m"].without_lumps;
   return <>
+    <div className="mo-tiles t2">
+      <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
+      <div className="mo-tile"><span>Saved of regular pay</span><b>{centsSaved(f3)}%</b><em>3 mo; 12 mo {centsSaved(f12)}%</em></div>
+    </div>
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />
     <Seg label="Bonus and LTIP" value={lumps} set={setLumps} opts={[["without", "Regular pay"], ["with", "With bonus and LTIP"]]} />
     {flow && flow.gross > 0 ? <>
-      <div className="card">{waterfallSteps(flow).map((s) => <div className="mo-step" key={s.key}>
+      <div className="card flush">{waterfallSteps(flow).map((s) => <div className="mo-step" key={s.key}>
         <div className="mo-split"><span>{s.label}</span><span className="mo-num">{fmtK(s.value)} <small>{Math.round((s.value / flow.gross) * 100)}%</small></span></div>
         <Bar from={s.from} value={s.value} max={flow.gross} tone={s.kind === "total" ? "" : s.kind === "kept" ? "ok" : "muted"}
           label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} />
@@ -73,7 +80,7 @@ export function MoneySpending({ m }: { m: MoneyFile }) {
     </> : <div className="empty">No income figures for this period.</div>}
 
     <h2>Short term vs long term</h2>
-    {m.trends.length ? <div className="card">
+    {m.trends.length ? <div className="card flush">
       <table className="mo-table">
         <thead><tr><th scope="col">Per month</th><th scope="col">30 days</th><th scope="col">3 mo</th><th scope="col">12 mo</th></tr></thead>
         <tbody>{m.trends.map((r) => <tr key={r.name}>
@@ -87,11 +94,12 @@ export function MoneySpending({ m }: { m: MoneyFile }) {
 
     {lines.length > 0 && <>
       <h2>Spending per month</h2>
-      <div className="card"><HorizonChart lines={lines} /></div>
+      <div className="card flush"><HorizonChart lines={lines} /></div>
     </>}
 
-    <h2>Categories</h2>
-    {lines.length ? <div className="card">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} />)}</div> : <div className="empty">No category lines.</div>}
+    {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
+      <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} />)}</div>
+    </details>}
     <p className="note">Usual is the average of the six 30-day periods before this one. A category is flagged at {assume(m).usual}% above (change it in the Money app’s Settings).</p>
   </>;
 }
