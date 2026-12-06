@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reviewItems, reviewKey, reviewWhy } from "./review.ts";
+import type { Money } from "./snapshot.ts";
+
+const item = (over: Partial<NonNullable<Money["today"]>[number]> = {}) => ({
+  kind: "new", label: "New merchant", date: "2026-12-15", merchant: "Example Supply Co.", amount: -186.4, bucket: "Personal", usual: null, first_seen: "2026-12-15", ...over,
+});
+
+test("items marked Looks fine are filtered out, the rest stay", () => {
+  const a = item(), b = item({ merchant: "Other Shop" });
+  const data = { available: true, today: [a, b] } as Money;
+  assert.deepEqual(reviewItems(data, [reviewKey(a)]), [b]);
+  assert.deepEqual(reviewItems(undefined, []), []);
+});
+
+test("the explanation names a first sighting and an unusual amount", () => {
+  assert.equal(reviewWhy(item()), "First time seen. In Personal.");
+  assert.equal(reviewWhy(item({ first_seen: "2026-01-01", amount: -1240, usual: 560 })), "2.2x its usual $560. In Personal.");
+  assert.equal(reviewWhy(item({ first_seen: "2026-01-01", amount: -50, usual: 48 })), "Usually $48. In Personal.");
+});

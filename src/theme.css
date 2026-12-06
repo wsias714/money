@@ -107,3 +107,12 @@ details.more[open] > .card { margin-top: 8px; }
 .mo-chart.trend .area { fill: var(--soft); opacity: .45; stroke: none; }
 .mo-chart.trend .all { fill: none; stroke: var(--s1); stroke-width: 2; }
 .card.flush > .mo-split.meta { padding: 0 14px 12px; }
+
+/* activity */
+.card.rv { padding: 12px 14px; }
+.card.rv .split { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.card.rv .rv-t { margin-top: 8px; font-size: 16px; }
+.btns { display: flex; gap: 8px; margin-top: 12px; }
+.btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 650; text-align: center; padding: 0 8px; }
+.btn.p { background: var(--navy); border-color: var(--navy); color: #fff; }
+.search { width: 100%; min-height: 46px; border-radius: 13px; border: 1px solid var(--line); background: var(--card); padding: 0 14px; font-size: 16px; margin: 10px 0 8px; }

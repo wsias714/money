@@ -2,6 +2,7 @@
    Activity is the snapshot's what-changed / recent rows with recategorize and undo. The data and the plan edits
    live in useMoneyData, so the Money app's Settings sheet can edit the same plan. */
 import { useState } from "react";
+import { loadDismissed, reviewItems, saveDismissed } from "./lib/review.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import type { MoneyData } from "./lib/useMoneyData.ts";
@@ -24,6 +25,8 @@ const savedSub = (): Tab => {
 /** The four Money screens over data the caller holds (the Money app holds them). */
 export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const [sub, setSub] = useState<Tab>(savedSub);
+  const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
+  const dismiss = (key: string) => setDismissed((d) => saveDismissed([...d, key]));
   const pick = (s: Tab) => { setSub(s); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
@@ -36,7 +39,7 @@ export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d:
     <div className="screen">
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending m={view} />}
         {sub === "invest" && <MoneyInvest m={view} />}
         {sub === "plan" && plan && <>
@@ -52,6 +55,6 @@ export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d:
         {sub === "overview" && <MoneyOverviewBody m={view} />}
       </>}
     </div>
-    <TabBar tab={sub} onPick={pick} />
+    <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, dismissed).length }} />
   </>;
 }

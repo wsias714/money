@@ -1,7 +1,7 @@
 import "./moneyScreens.css";
 import { GearIcon, RefreshIcon } from "./Chrome.tsx";
 import type { Insight, MoneyFile } from "./lib/moneyTypes.ts";
-import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, shortDate, taxRoomUnused } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused } from "./lib/moneyFormat.ts";
 
 /** A thin horizontal bar drawn in SVG (no inline style under the CSP). Values are in the same units as max. */
 export function Bar({ from = 0, value, max, tone = "", ticks = [], tall = false, label }: { from?: number; value: number; max: number; tone?: string; ticks?: number[]; tall?: boolean; label?: string }) {
@@ -54,7 +54,7 @@ export function MoneyOverview({ m, offline = false, through, onRefresh, onSettin
   </div>;
 }
 
-/** Overview below the hero: tiles, insights, business totals, upcoming bills (bills move to Activity). */
+/** Overview below the hero: tiles, insights and business totals. Bills live in Activity. */
 export function MoneyOverviewBody({ m }: { m: MoneyFile }) {
   const [saved, spent] = savedSpent(m);
   const free = freeToPlan(m);
@@ -82,11 +82,5 @@ export function MoneyOverviewBody({ m }: { m: MoneyFile }) {
         <span className="mo-num" aria-label={`${b.name} net cash flow, 12 months, ${fmtK(b.net_cash_flow_12m)}`}>{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span>
       </div>)}</div>
     </>}
-
-    <h2>Upcoming bills</h2>
-    {m.bills.length ? <div className="card flush">{m.bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
-      <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
-      <span className="mo-num">{fmtK(b.amount)}</span>
-    </div>)}</div> : <div className="empty">No bills coming up.</div>}
   </>;
 }
