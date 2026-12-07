@@ -21,6 +21,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
+  | { v: 1; id: string; kind: "money_unrule"; created: string; key: string; revert: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
   | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt };
@@ -68,6 +69,10 @@ export const moneyRecat = (txn: string, bucket: string, category: string, rule =
   ({ ...head(now, id), kind: "money_recat", txn, bucket, category, ...(rule ? { rule: true as const } : {}) });
 export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_recat", txn, undo: true });
+
+/** Remove one merchant rule the phone made; with `revert` the charges it re-categorized go back to their automatic category. */
+export const moneyUnrule = (key: string, revert = true, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_unrule", key, revert });
 
 /** Link a bank row to one of Bench's open projects, or (undo) say it is not that project's. Bench writes its own money_links. */
 export const moneyLink = (txn: string, target: string, undo = false, now = new Date(), id = uuid()): Payload =>

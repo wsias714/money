@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyLink, moneyRecat, moneyUndo } from "./lib/inbox.ts";
+import { merchantKey, moneyLink, moneyRecat, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -60,7 +60,11 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
           {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
       {targets.length > 0 && <div className="hs-link"><div className="meta">Project</div>
-        <div className="row">{targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
+        <div className="row">{targets.length > 3
+          ? <select className="ans" aria-label="Link this charge to a project" value={linkedTo ?? ""} disabled={!can} onChange={(e) => e.target.value && void link(e.target.value)}>
+            <option value="">Pick a project</option>
+            {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
+          : targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
           {linkedTo && <button disabled={!can} onClick={() => void link(linkedTo, true)}>Unlink</button>}
           {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div></div>}
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
@@ -69,7 +73,7 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   </div>;
 }
 
-type Seg = "review" | "all" | "bills" | "notes";
+type Seg = "review" | "all" | "bills" | "notes" | "rules";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
 export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote, sendDoc }: {
@@ -78,9 +82,17 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
   const review = reviewItems(data, dismissed);
+  const rules = file?.rules ?? [];
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [ruleErr, setRuleErr] = useState("");
+  const removeRule = async (key: string) => {
+    const message = await send(moneyUnrule(key));
+    setRuleErr(message);
+    if (!message) setRemoved((r) => [...r, key]);
+  };
   const needle = q.trim().toLowerCase();
   const recent = (data?.recent ?? []).filter((r) => !needle || `${r.merchant} ${r.category} ${r.bucket}`.toLowerCase().includes(needle));
-  const tabs: [Seg, string][] = [["review", `Review${review.length ? ` (${review.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["notes", "Notes"]];
+  const tabs: [Seg, string][] = [["review", `Review${review.length ? ` (${review.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["notes", "Notes"], ["rules", `Rules${rules.length ? ` (${rules.length})` : ""}`]];
   return <>
     <div className="mo-seg" role="group" aria-label="Activity view">
       {tabs.map(([k, label]) => <button key={k} aria-pressed={seg === k} onClick={() => setSeg(k)}>{label}</button>)}
@@ -116,6 +128,17 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
           <div>{edit.date} · {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}{edit.rule ? " · and future charges" : ""}</div>
         </div>)}</div></> : null}
       </>}
+    </>}
+
+    {seg === "rules" && <>
+      <p className="note">Rules you made with "Also use this for this merchant". Removing one stops it sorting future charges and puts back the charges it changed. Charges you changed by hand stay as you set them.</p>
+      {rules.length === 0 ? <div className="meta">No rules yet. Change a category and tick "Also use this for this merchant" to make one.</div>
+        : <div className="card">{rules.map((r) => <div className="mo-step" key={r.key}>
+          <div className="mo-split"><span><b>{r.key}</b><span className="meta block">{r.bucket} / {r.category} · made {shortDate(r.made)} · changed {r.changed} charge{r.changed === 1 ? "" : "s"}</span></span>
+            <button className="nt-rm" disabled={!can || removed.includes(r.key)} onClick={() => void removeRule(r.key)}>{removed.includes(r.key) ? "Sent" : "Remove"}</button></div>
+        </div>)}</div>}
+      {removed.length > 0 && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
+      {ruleErr && <div className="meta err">{ruleErr}</div>}
     </>}
 
     {seg === "notes" && <MoneyNotes file={file} send={sendNote} sendDoc={sendDoc} can={can} />}

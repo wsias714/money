@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyNote, moneyTaxDoc, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -107,4 +107,9 @@ test("a tax document is uploaded first and the request that names it second", as
   await sendTaxDocToInbox(remote, p, new Blob(["%PDF"]));
   assert.deepEqual(calls, [`/inbox/files/${ID}.pdf`, `/inbox/${ID}.json`]);
   await assert.rejects(sendTaxDocToInbox(remote, moneyNote({ nkind: "note", bucket: "Personal", date: "2026-12-07", text: "x", amount: null, miles: null, photos: 0 }), new Blob(["x"])));
+});
+
+test("moneyUnrule names the merchant rule key and whether to put its changes back", () => {
+  assert.deepEqual(moneyUnrule("sprouts farmers mkt", true, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_unrule", key: "sprouts farmers mkt", revert: true });
+  assert.equal(moneyUnrule("sprouts farmers mkt", false, now, ID).revert, false);
 });

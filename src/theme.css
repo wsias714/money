@@ -284,3 +284,5 @@ label.check input { margin-top: 3px; width: 18px; height: 18px; }
 .nt-doc .chip { white-space: nowrap; flex: none; margin-right: 0; }
 .nt-sub { display: block; }
 .nt label.btn.p { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+
+.nt-rm { white-space: nowrap; flex: none; margin-left: 10px; }
