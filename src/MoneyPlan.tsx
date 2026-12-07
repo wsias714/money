@@ -161,6 +161,20 @@ function Tax({ m, plan, setPlan }: P) {
         return nx ? <div className="mp-line"><span>Next quarterly estimate, {shortDate(nx.date)}</span><b>{fmtK(nx.amount)}</b></div> : null;
       })()}
     </div>
+    {m.tax.year_end && (() => {
+      const y = m.tax.year_end, short = y.cushion < 0;
+      return <>
+        <h2>Year-end check, {y.year}</h2>
+        <div className="card">
+          <div className="mp-line"><span>Income tax for the year</span><b>{fmtK(y.income_tax)}</b></div>
+          <div className="mp-line"><span>Covered so far, paychecks and payments</span><b>{fmtK(y.covered)}</b></div>
+          <div className="mp-line"><span>Needed to avoid a penalty (90%)</span><b>{fmtK(y.ninety_pct)}</b></div>
+          <div className="mp-line"><span>{short ? "Short by" : "Cushion"}</span><b style={short ? { color: "var(--bad)" } : undefined}>{fmtK(Math.abs(y.cushion))}</b></div>
+          <div className="mp-line"><span>Balance due with the return in April, about</span><b>{fmtK(y.owe_by_april)}</b></div>
+          <div className="meta">{short ? "Add the shortfall to withholding on the last December paychecks: withholding counts as paid evenly all year. " : "No estimated payment is needed to avoid a penalty if this holds. "}{y.basis} Replace it with the year to date on the last pay stubs before acting.</div>
+        </div>
+      </>;
+    })()}
     <h2>By account</h2>
     <div className="card">{t.rows.map((r) => <div className="mo-step" key={r.id}>
       <div className="mo-split"><span>{r.label}</span><span>{fmtK(r.planned)} <small>/ {fmtK(r.limit)}</small></span></div>

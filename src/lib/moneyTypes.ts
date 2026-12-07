@@ -63,7 +63,8 @@ export interface MoneyFile {
   year: {                    // the plan year (next calendar year, or this one until it ends)
     label: string; income_net: number; lump_net?: number; usual_spend: number; saved_base: number; rate_base: number;
   };
-  tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[] };
+  tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
+    year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string } };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[] };
   trends: TrendRow[];
   top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;
@@ -73,6 +74,7 @@ export interface MoneyFile {
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
   // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
   // The tax documents checklist: for each tax year the folder name and which expected documents have arrived (file names only). Absent when the desk cannot see the folder.
+  rules?: { key: string; bucket: string; category: string; made: string; changed: number }[];   // merchant rules made from the phone
   tax_docs?: TaxDocs;
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
   investments?: Investments;
