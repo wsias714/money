@@ -56,6 +56,7 @@ function Connect({ onDone }: { onDone: () => void }) {
 function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: () => void; onChange: () => void; onForget: () => void }) {
   const [msg, setMsg] = useState("");
   const connected = isConnected();
+  const [again, setAgain] = useState(false);
   const forget = async () => {
     setMsg("Signing out…");
     await signOut();
@@ -67,8 +68,10 @@ function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: (
       {connected && <MoneyAssumptions d={d} />}
       <button className="primary" onClick={openFeedback}>Send feedback</button>
       <p className="note">This app reads two files the desk writes to your private Dropbox app folder: the Money figures and the recent activity. It can send plan edits and recategorizations as new files in that folder's inbox; the desk checks and applies them (within about 15 minutes). It can't change anything else.</p>
-      {connected ? <button className="danger" onClick={() => void forget()}>Sign out / forget this device</button>
-        : <Connect onDone={() => { onChange(); onClose(); }} />}
+      <p className="note" role="status">Dropbox: {connected ? "connected on this device." : "not connected."}</p>
+      {connected && <button onClick={() => setAgain(!again)}>{again ? "Cancel" : "Log in to Dropbox again"}</button>}
+      {(!connected || again) && <Connect onDone={() => { setAgain(false); onChange(); onClose(); }} />}
+      {connected && <button className="danger" onClick={() => void forget()}>Sign out / forget this device</button>}
       {msg && <p className="note">{msg}</p>}
       <p className="note">build {__BUILD__}</p>
       <button onClick={() => void resetApp()}>Reset app (keeps Dropbox login)</button>
