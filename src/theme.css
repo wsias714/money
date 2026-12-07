@@ -270,3 +270,7 @@ table.mo-table th[scope="row"] .chip { font-size: 11px; padding: 1px 7px; }
 table.mo-table th[scope="row"] button.tap { justify-content: center; }
 td.okc { color: var(--ok); }
 .mo-tap-card { display: block; width: 100%; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+
+button.lnkchip { border: 0; cursor: pointer; font: inherit; font-size: 12px; min-height: 28px; }
+.hs-link { margin-top: 10px; }
+button.lnkchip, .money-meta .chip { margin-left: 8px; }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { moneyRecat, moneyUndo } from "./lib/inbox.ts";
+import { moneyLink, moneyRecat, moneyUndo } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -30,13 +30,18 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
     setErr(message);
     setSent(!message);
   };
+  const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
+  const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
   const submit = () => go(moneyRecat(row.id, bucket, category));
+  const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
   const undo = () => go(moneyUndo(row.id));
   return <div className="hs-rec">
     <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
       <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
-    <div className="meta money-meta">{row.bucket} / {row.category}</div>
+    <div className="meta money-meta">{row.bucket} / {row.category}
+      {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
+      {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void link(suggestedFor)} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
     {open && <div className="hs-rec-body">
       {canEdit ? <>
         <label className="field">Bucket<select className="ans" value={bucket} onChange={(e) => { setBucket(e.target.value); setCategory(choices?.[e.target.value]?.[0] ?? ""); }}>
@@ -48,6 +53,10 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
         <div className="row"><button className="primary" disabled={!can || !category || unchanged || !inList(bucket, category)} onClick={() => void submit()}>Send</button>
           {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
+      {targets.length > 0 && <div className="hs-link"><div className="meta">Project</div>
+        <div className="row">{targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
+          {linkedTo && <button disabled={!can} onClick={() => void link(linkedTo, true)}>Unlink</button>}
+          {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div></div>}
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
       {err && <div className="meta err">{err}</div>}
     </div>}
@@ -83,6 +92,11 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
 
     {seg === "all" && <>
       <input className="search" type="search" placeholder="Search merchant or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
+      {(data?.links?.spent?.length ?? 0) > 0 && !needle && <><h2>Projects<small>spent so far, from linked charges</small></h2>
+        <div className="card flush">{data!.links!.spent.map((s) => <div className="mo-row" key={s.key}>
+          <span><span className="t">{s.label}</span><span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"} linked</span></span>
+          <span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></div>)}</div>
+        <p className="note">Open a charge below and pick a project to link it. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
         : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div>
         : <div className="empty">{needle ? "No charges match." : "No recent transactions."}</div>}
@@ -90,10 +104,10 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
         <h2>This week</h2>
         {data.week?.length ? <div className="card">{data.week.map((item, i) => <div className="money-row" key={`${item.bucket}-${item.category}-${i}`}>
           <div className="t">{item.category} ({item.bucket})</div>
-          <div>{money(item.this_week)}{item.ratio != null ? ` \u00b7 ${item.ratio.toFixed(1)}x usual` : ""}</div>
+          <div>{money(item.this_week)}{item.ratio != null ? ` · ${item.ratio.toFixed(1)}x usual` : ""}</div>
         </div>)}</div> : <div className="empty">No weekly totals.</div>}
         {data.edits?.length ? <><h2>Your edits</h2><div className="card">{data.edits.map((edit, i) => <div className="money-row" key={`${edit.id}-${edit.at}-${i}`}>
-          <div>{edit.date} \u00b7 {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} \u2192 ${edit.to}`}</div>
+          <div>{edit.date} · {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}</div>
         </div>)}</div></> : null}
       </>}
     </>}
@@ -101,7 +115,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
     {seg === "notes" && <MoneyNotes file={file} send={sendNote} can={can} />}
 
     {seg === "bills" && (bills?.length ? <div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
-      <span><span className="t">{b.name}</span><span className="meta"> \u00b7 {shortDate(b.date)} \u00b7 {b.kind}</span></span>
+      <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
       <span className="mo-num">{fmtK(b.amount)}</span>
     </div>)}</div> : <div className="empty">No bills coming up.</div>)}
   </>;

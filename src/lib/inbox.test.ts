@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -82,4 +82,9 @@ test("a note with photos uploads the photos first, then the note, and refuses a 
   assert.deepEqual(calls, [`/inbox/files/${ID}-1.jpg`, `/inbox/files/${ID}-2.jpg`, `/inbox/${ID}.json`]);
   await assert.rejects(sendNoteToInbox(remote, p, [new Blob(["a"])]));
   assert.equal(moneyNote({ nkind: "note", bucket: "AWT", date: "2026-12-06", text: "x", amount: null, miles: null, photos: 9 }, now, ID).photos === 4, true);
+});
+
+test("moneyLink names the row by its opaque id and the project by its key", () => {
+  assert.deepEqual(moneyLink("a1b2c3d4e5", "garage", false, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_link", txn: "a1b2c3d4e5", target: "garage", undo: false });
+  assert.equal(moneyLink("a1b2c3d4e5", "leak", true, now, ID).undo, true);
 });
