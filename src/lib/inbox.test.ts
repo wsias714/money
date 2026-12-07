@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -71,4 +71,15 @@ test("money category edits and undo use exact inbox payloads", () => {
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", bucket: "Daily", category: "Meals" });
   assert.deepEqual(moneyUndo("a1b2c3d4e5", now, ID),
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", undo: true });
+});
+
+test("a note with photos uploads the photos first, then the note, and refuses a count that does not match", async () => {
+  const calls: string[] = [];
+  const remote: Remote = { read: async () => null, create: async (p) => { calls.push(p); }, createBlob: async (p) => { calls.push(p); } };
+  const p = moneyNote({ nkind: "donation", bucket: "Personal", date: "2026-12-06", text: "  Goodwill  ", amount: 240, miles: null, photos: 2 }, now, ID);
+  assert.deepEqual(p, { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_note", nkind: "donation", bucket: "Personal", date: "2026-12-06", text: "Goodwill", amount: 240, miles: null, photos: 2 });
+  await sendNoteToInbox(remote, p, [new Blob(["a"]), new Blob(["b"])]);
+  assert.deepEqual(calls, [`/inbox/files/${ID}-1.jpg`, `/inbox/files/${ID}-2.jpg`, `/inbox/${ID}.json`]);
+  await assert.rejects(sendNoteToInbox(remote, p, [new Blob(["a"])]));
+  assert.equal(moneyNote({ nkind: "note", bucket: "AWT", date: "2026-12-06", text: "x", amount: null, miles: null, photos: 9 }, now, ID).photos === 4, true);
 });

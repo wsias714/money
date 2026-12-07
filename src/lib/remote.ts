@@ -8,6 +8,8 @@ export interface RemoteFile {
 export interface Remote {
   read(path: string): Promise<RemoteFile | null>;
   create(path: string, text: string): Promise<void>;
+  /** Create-only upload of one photo under /inbox/files/ (the same add-never-overwrite rule as `create`). */
+  createBlob?(path: string, blob: Blob): Promise<void>;
   /** Read-only binary download (desk PDFs under /desk/). */
   readBlob?(path: string): Promise<Blob | null>;
 }

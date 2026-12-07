@@ -20,7 +20,10 @@ export type Payload =
   | { v: 1; id: string; kind: "feedback"; created: string; app: "money"; fkind: "bug" | "idea" | "other"; fversion: string; text: string }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
-  | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState };
+  | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
+  | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number };
+
+export type NoteKind = "donation" | "mileage" | "receipt" | "note";
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
 const head = (now: Date, id: string) => ({ v: 1 as const, id, created: now.toISOString() });
@@ -66,6 +69,21 @@ export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =
 /** The whole editable Money plan; Bench refuses it when base_version is not the plan version it holds. */
 export const moneyPlan = (state: PlanState, base_version: number, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_plan", base_version, state });
+
+/** A note with up to four photos. Bench files the photos and the note; `photos` is how many were uploaded as inbox/files/<id>-<n>.jpg. */
+export const moneyNote = (n: { nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number },
+  now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_note", ...n, text: n.text.trim().slice(0, 500), photos: Math.max(0, Math.min(4, n.photos)) });
+
+export const notePhotoPath = (id: string, n: number) => `${INBOX_DIR}/files/${id}-${n}.jpg`;
+
+/** Photos first, then the note that names them, so Bench never sees a note whose photos are still on the way. */
+export async function sendNoteToInbox(remote: Remote, p: Payload, photos: Blob[]): Promise<string> {
+  if (p.kind !== "money_note" || p.photos !== photos.length) throw new Error("A note sends exactly the photos it names.");
+  if (photos.length && !remote.createBlob) throw new Error("This connection cannot upload photos.");
+  for (let i = 0; i < photos.length; i++) await remote.createBlob!(notePhotoPath(p.id, i + 1), photos[i]);
+  return sendToInbox(remote, p);
+}
 
 /** Create-only upload of one payload. Resolves to the file path it wrote. */
 export async function sendToInbox(remote: Remote, p: Payload): Promise<string> {

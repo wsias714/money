@@ -5,6 +5,7 @@ import { useState } from "react";
 import { loadDismissed, reviewItems, saveDismissed } from "./lib/review.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
+import type { NoteSender } from "./MoneyNotes.tsx";
 import type { MoneyData } from "./lib/useMoneyData.ts";
 import { TabBar, TABS, Title } from "./Chrome.tsx";
 import type { Tab } from "./Chrome.tsx";
@@ -23,7 +24,7 @@ const savedSub = (): Tab => {
 };
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
-export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+export function MoneyScreens({ d, data, send, sendNote, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const [sub, setSub] = useState<Tab>(savedSub);
   const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
   const dismiss = (key: string) => setDismissed((d) => saveDismissed([...d, key]));
@@ -39,7 +40,7 @@ export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d:
     <div className="screen">
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending m={view} />}
         {sub === "invest" && <MoneyInvest m={view} />}
         {sub === "plan" && plan && <>

@@ -5,6 +5,9 @@ import { moneyRecat, moneyUndo } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
+import type { MoneyFile } from "./lib/moneyTypes.ts";
+import { MoneyNotes } from "./MoneyNotes.tsx";
+import type { NoteSender } from "./MoneyNotes.tsx";
 
 const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
@@ -51,18 +54,18 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   </div>;
 }
 
-type Seg = "review" | "all" | "bills";
+type Seg = "review" | "all" | "bills" | "notes";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void;
+export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote }: {
+  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender;
 }) {
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
   const review = reviewItems(data, dismissed);
   const needle = q.trim().toLowerCase();
   const recent = (data?.recent ?? []).filter((r) => !needle || `${r.merchant} ${r.category} ${r.bucket}`.toLowerCase().includes(needle));
-  const tabs: [Seg, string][] = [["review", `Review${review.length ? ` (${review.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"]];
+  const tabs: [Seg, string][] = [["review", `Review${review.length ? ` (${review.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["notes", "Notes"]];
   return <>
     <div className="mo-seg" role="group" aria-label="Activity view">
       {tabs.map(([k, label]) => <button key={k} aria-pressed={seg === k} onClick={() => setSeg(k)}>{label}</button>)}
@@ -94,6 +97,8 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
         </div>)}</div></> : null}
       </>}
     </>}
+
+    {seg === "notes" && <MoneyNotes file={file} send={sendNote} can={can} />}
 
     {seg === "bills" && (bills?.length ? <div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
       <span><span className="t">{b.name}</span><span className="meta"> \u00b7 {shortDate(b.date)} \u00b7 {b.kind}</span></span>

@@ -120,6 +120,10 @@ export function dropboxRemote(): Remote {
       if (!path.startsWith("/inbox/")) throw new Error("The phone only writes under /inbox/.");
       await dbx.filesUpload({ path, contents: new Blob([text], { type: "application/json" }), mode: { ".tag": "add" }, autorename: false, mute: true });
     },
+    async createBlob(path, blob): Promise<void> {
+      if (!/^\/inbox\/files\/[0-9a-f-]{36}-[1-4]\.jpg$/.test(path)) throw new Error("The phone only uploads photos named for their note under /inbox/files/.");
+      await dbx.filesUpload({ path, contents: blob, mode: { ".tag": "add" }, autorename: false, mute: true });
+    },
     async readBlob(path): Promise<Blob | null> {
       if (!path.startsWith("/desk/")) throw new Error("Only /desk/ files can be opened as a document.");
       try {
