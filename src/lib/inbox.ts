@@ -18,7 +18,7 @@ export type Payload =
   | { v: 1; id: string; kind: "item_note"; created: string; item: string; text: string }
   | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer"; note: string; fp: string }
   | { v: 1; id: string; kind: "feedback"; created: string; app: "money"; fkind: "bug" | "idea" | "other"; fversion: string; text: string }
-  | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string }
+  | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
@@ -62,8 +62,8 @@ export const hsAttach = (file: string, entry: string, now = new Date(), id = uui
 export const lpSubmit = (lp: string, plan_hash: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "lp_submit", lp, plan_hash });
 
-export const moneyRecat = (txn: string, bucket: string, category: string, now = new Date(), id = uuid()): Payload =>
-  ({ ...head(now, id), kind: "money_recat", txn, bucket, category });
+export const moneyRecat = (txn: string, bucket: string, category: string, rule = false, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_recat", txn, bucket, category, ...(rule ? { rule: true as const } : {}) });
 export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_recat", txn, undo: true });
 
@@ -104,3 +104,15 @@ export const sentKey = (kind: "q" | "d" | "p" | "s" | "h", id: string, qid = "")
 export const isWaiting = (sent: Sent, key: string, now = Date.now()) => now - (sent[key] ?? 0) < SENT_TTL_MS;
 export const pruneSent = (sent: Sent, now = Date.now()): Sent =>
   Object.fromEntries(Object.entries(sent).filter(([, t]) => now - t < SENT_TTL_MS));
+
+/** A merchant's stable name, as the desk's merchant_key makes it: order numbers dropped, a payment processor's prefix skipped, the first three words. */
+export function merchantKey(desc: string): string {
+  let d = (desc || "").toLowerCase();
+  if (/amazon|amzn/.test(d)) return "amazon";
+  if (d.includes("*")) {
+    const i = d.indexOf("*"), head = d.slice(0, i).trim(), tail = d.slice(i + 1);
+    d = PROCESSORS.has(head) || head.length <= 3 ? tail : head;
+  }
+  return (d.match(/[a-z0-9+]+/g) ?? []).filter((w) => !/\d/.test(w)).slice(0, 3).join(" ");
+}
+const PROCESSORS = new Set(["sq", "tst", "sp", "sp+aff", "paypal", "pp", "py", "ckp", "dd", "dnh", "wpy", "sumup", "clr"]);

@@ -117,7 +117,7 @@ export interface Money {
   week?: { bucket: string; category: string; this_week: number | null; usual: number | null; ratio: number | null }[];
   recent?: { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string }[];
   choices?: Record<string, string[]> | null;
-  edits?: { at: string; id: string; date: string; merchant: string; amount: number | null; from: string; to: string; undo: boolean; ok: boolean }[];
+  edits?: { at: string; id: string; date: string; merchant: string; amount: number | null; from: string; to: string; undo: boolean; ok: boolean; rule?: boolean }[];
   /** Bench's open projects the phone may link a row to: a suggestion (vendor rule or the daily Haiku) per unlinked row, the rows linked, and each project's spend so far. */
   links?: { targets: { key: string; label: string }[]; suggested: Record<string, string>; linked: Record<string, string>; spent: { key: string; label: string; amount: number | null; n: number }[] };
 }

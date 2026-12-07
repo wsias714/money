@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -67,7 +67,7 @@ test("mapping a worksheet carries exactly the two opaque ids", () => {
 });
 
 test("money category edits and undo use exact inbox payloads", () => {
-  assert.deepEqual(moneyRecat("a1b2c3d4e5", "Daily", "Meals", now, ID),
+  assert.deepEqual(moneyRecat("a1b2c3d4e5", "Daily", "Meals", false, now, ID),
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", bucket: "Daily", category: "Meals" });
   assert.deepEqual(moneyUndo("a1b2c3d4e5", now, ID),
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", undo: true });
@@ -87,4 +87,14 @@ test("a note with photos uploads the photos first, then the note, and refuses a 
 test("moneyLink names the row by its opaque id and the project by its key", () => {
   assert.deepEqual(moneyLink("a1b2c3d4e5", "garage", false, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_link", txn: "a1b2c3d4e5", target: "garage", undo: false });
   assert.equal(moneyLink("a1b2c3d4e5", "leak", true, now, ID).undo, true);
+});
+
+test("moneyRecat carries rule only when asked", () => {
+  assert.equal("rule" in moneyRecat("a1b2c3d4e5", "Daily", "Meals", false, now, ID), false);
+  assert.equal((moneyRecat("a1b2c3d4e5", "Daily", "Meals", true, now, ID) as { rule?: boolean }).rule, true);
+});
+test("merchantKey drops order numbers and keeps the first three words, as the desk does", () => {
+  assert.equal(merchantKey("Sprouts Farmers Mkt #1234 Irvine"), "sprouts farmers mkt");
+  assert.equal(merchantKey("Amazon.com*it4nf9bu3"), "amazon");
+  assert.equal(merchantKey("SQ *Coffee Bar 123"), "coffee bar");
 });

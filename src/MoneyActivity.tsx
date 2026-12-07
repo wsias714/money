@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { moneyLink, moneyRecat, moneyUndo } from "./lib/inbox.ts";
+import { merchantKey, moneyLink, moneyRecat, moneyUndo } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -32,7 +32,10 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   };
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
   const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
-  const submit = () => go(moneyRecat(row.id, bucket, category));
+  const [rule, setRule] = useState(false);
+  const key = merchantKey(row.merchant);
+  const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
+  const submit = () => go(moneyRecat(row.id, bucket, category, rule && key.length >= 5));
   const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
   const undo = () => go(moneyUndo(row.id));
   return <div className="hs-rec">
@@ -50,6 +53,8 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
         <label className="field">Category<select className="ans" value={category} onChange={(e) => setCategory(e.target.value)}>
           {categories.map((item) => <option key={item} value={item}>{item}</option>)}
         </select></label>
+        {key.length >= 5 && <label className="check"><input type="checkbox" checked={rule} onChange={(e) => setRule(e.target.checked)} />
+          <span>Also use this for this merchant's other and future charges<span className="meta block">{sameMerchant} other in the last 30 days; the desk also fixes older ones</span></span></label>}
         <div className="row"><button className="primary" disabled={!can || !category || unchanged || !inList(bucket, category)} onClick={() => void submit()}>Send</button>
           {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
@@ -107,7 +112,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
           <div>{money(item.this_week)}{item.ratio != null ? ` · ${item.ratio.toFixed(1)}x usual` : ""}</div>
         </div>)}</div> : <div className="empty">No weekly totals.</div>}
         {data.edits?.length ? <><h2>Your edits</h2><div className="card">{data.edits.map((edit, i) => <div className="money-row" key={`${edit.id}-${edit.at}-${i}`}>
-          <div>{edit.date} · {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}</div>
+          <div>{edit.date} · {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}{edit.rule ? " · and future charges" : ""}</div>
         </div>)}</div></> : null}
       </>}
     </>}
