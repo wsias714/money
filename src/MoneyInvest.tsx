@@ -1,6 +1,6 @@
 import "./moneyScreens.css";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
-import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
 
 /** $1.03M for a million or more, otherwise the usual short form. */
@@ -33,7 +33,9 @@ function Holdings({ rows, total }: { rows: { name: string; value: number }[]; to
   </div>)}</div>;
 }
 
-/** Invest: totals, the 13-month balance trend, what you hold by asset class and by account type. */
+const OLD_DAYS = 45;   // a balance older than this is called out
+
+/** Invest: what is held, where it sits, what to check. Every figure ties to the desk's Investments tab. */
 export function MoneyInvest({ m }: { m: MoneyFile }) {
   const inv = m.investments;
   if (!inv) return <div className="empty">Investment figures arrive with the next update from the desk.</div>;
@@ -41,24 +43,59 @@ export function MoneyInvest({ m }: { m: MoneyFile }) {
   const top = cls.slice(0, 8), rest = cls.slice(8).reduce((s, c) => s + c.value, 0);
   const classRows = rest > 0 ? [...top, { name: "Other", value: rest }] : top;
   const classTotal = cls.reduce((s, c) => s + c.value, 0);
-  const byKind = new Map<string, number>();
-  for (const a of m.allocation.accounts) byKind.set(a.kind, (byKind.get(a.kind) ?? 0) + a.value);
-  const kinds = [...byKind].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-  const kindTotal = kinds.reduce((s, k) => s + k.value, 0);
   const up = inv.change_12m >= 0;
+  const checks = inv.checks ?? [], warns = checks.filter((c) => c.level === "warn"), infos = checks.filter((c) => c.level !== "warn");
+  const old = (inv.accounts ?? []).filter((a) => a.days_old > OLD_DAYS);
   return <>
     <div className="mo-tiles t2">
-      <div className="mo-tile"><span>Total invested</span><b>{big(inv.total)}</b><em>brokerage, 401(k), IRA, UTMA, HSA</em></div>
+      <div className="mo-tile"><span>Total invested</span><b>{big(inv.total)}</b><em>brokerage, 401(k), IRA, UTMA, RSUs</em></div>
       <div className="mo-tile"><span>12-month change</span><b className={up ? "up" : "down"}>{up ? "+" : "\u2212"}{fmtK(Math.abs(inv.change_12m))}</b><em>{(Math.abs(inv.change_pct) * 100).toFixed(1)}%, includes contributions</em></div>
       <div className="mo-tile"><span>Tax-advantaged, year to date</span><b>{fmtK(inv.tax_advantaged_ytd)}</b><em>contributions detected</em></div>
       <div className="mo-tile"><span>Dividends, year to date</span><b>{fmtK(inv.dividends_ytd)}</b><em>brokerage</em></div>
+      {inv.fees_year != null && <div className="mo-tile"><span>Fund fees a year</span><b>{fmtK(inv.fees_year)}</b><em>{Math.round(inv.fees_covered_pct ?? 0)}% of holdings priced</em></div>}
+      {inv.idle_cash != null && <div className="mo-tile"><span>Idle cash in accounts</span><b>{fmtK(inv.idle_cash)}</b><em>sweep and cash positions</em></div>}
     </div>
+
+    {warns.length > 0 && <>
+      <h2>Worth a look<small>{warns.length} to check</small></h2>
+      <div className="card flush">{warns.map((c, i) => <div className="mo-ins" key={`${c.kind}-${i}`}>
+        <span className="chip warn">{c.kind === "data" ? "Data" : c.kind === "cash" ? "Cash" : c.kind === "concentration" ? "Concentration" : "Check"}</span>
+        <span className="tx">{c.text}</span></div>)}</div>
+    </>}
+
     {inv.trend.length > 1 && <>
       <h2>Balance trend<small>{inv.trend.length} months</small></h2>
       <div className="card flush"><Trend labels={inv.trend_labels} values={inv.trend} />
         <div className="mo-split meta"><span>{fmtFull(inv.trend[inv.trend.length - 1])} now</span><span>{monthName(inv.trend_labels[0])}: {fmtFull(inv.trend[0])}</span></div></div>
     </>}
+
+    {(inv.accounts?.length ?? 0) > 0 && <>
+      <h2>Accounts<small>{inv.accounts!.length}{old.length ? `, ${old.length} out of date` : ""}</small></h2>
+      <div className="card flush">{inv.accounts!.map((a, i) => <div className="mo-row" key={`${a.kind}-${a.n}-${i}`}>
+        <span><span className="t">{a.kind}{a.of > 1 ? ` ${a.n}` : ""}</span>
+          {a.days_old > OLD_DAYS && <span className="chip warn">{a.statement ? "statement" : "balance"} {a.days_old} days old</span>}
+          {a.cash_pct >= 5 && <span className="meta"> {a.cash_pct.toFixed(0)}% cash</span>}</span>
+        <span className="mo-num">{fmtK(a.value)}</span>
+      </div>)}</div>
+    </>}
+
+    {(inv.groups?.length ?? 0) > 0 && <><h2>How it is taxed</h2><Holdings rows={inv.groups!} total={inv.groups!.reduce((s, g) => s + g.value, 0)} /></>}
     {classRows.length > 0 && <><h2>What you hold<small>by asset class</small></h2><Holdings rows={classRows} total={classTotal} /></>}
-    {kinds.length > 0 && <><h2>By account type</h2><Holdings rows={kinds} total={kindTotal} /></>}
+
+    {(inv.funds?.length ?? 0) > 0 && <>
+      <h2>Biggest holdings<small>share of the total</small></h2>
+      <div className="card flush">{inv.funds!.map((f) => <div className="mo-row" key={f.fund}>
+        <span><span className="t">{f.fund}</span><span className="meta"> {f.asset_class}</span></span>
+        <span className="mo-num">{fmtK(f.value)} <small>{f.pct.toFixed(1)}%</small></span>
+      </div>)}</div>
+    </>}
+
+    {(inv.managers?.length ?? 0) > 0 && <><h2>By fund company</h2>
+      <Holdings rows={inv.managers!.map((x) => ({ name: x.name, value: x.value }))} total={(inv.groups ?? []).reduce((s, g) => s + g.value, 0) || inv.total} /></>}
+
+    {infos.length > 0 && <details className="more"><summary>Notes from the desk ({infos.length})</summary>
+      <div className="card flush">{infos.map((c, i) => <div className="mo-ins" key={`${c.kind}-${i}`}><span className="tx">{c.text}</span></div>)}</div>
+    </details>}
+    <p className="note">Same figures as the desk's Investments tab{inv.as_of ? `, holdings as of ${shortDate(inv.as_of)}` : ""}. Statement-based accounts (the NCPT 401(k) and the RSUs) are only as current as their last statement.</p>
   </>;
 }

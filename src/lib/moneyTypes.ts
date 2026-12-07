@@ -21,6 +21,17 @@ export interface SpendLine {
 
 export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
 export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; needs: number; discretionary: number; left: number }
+/** The Invest tab. Accounts are by kind only (no names); checks are the desk's alerts with account names swapped for kinds.
+ *  The detail fields (accounts onward) are absent in an older file. */
+export interface Investments {
+  total: number; change_12m: number; change_pct: number; tax_advantaged_ytd: number; dividends_ytd: number; trend_labels: string[]; trend: number[];
+  accounts?: { kind: string; n: number; of: number; value: number; days_old: number; stale: boolean; statement: boolean; cash_pct: number }[];
+  funds?: { fund: string; asset_class: string; value: number; pct: number; gain: number | null }[];
+  managers?: { name: string; value: number; pct: number }[];
+  checks?: { level: string; kind: string; text: string }[];
+  groups?: { name: string; value: number; pct: number }[];
+  fees_year?: number; fees_covered_pct?: number; idle_cash?: number; as_of?: string;
+}
 export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
@@ -55,7 +66,7 @@ export interface MoneyFile {
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
   // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
-  investments?: { total: number; change_12m: number; change_pct: number; tax_advantaged_ytd: number; dividends_ytd: number; trend_labels: string[]; trend: number[] };
+  investments?: Investments;
   net_worth?: { change_12m: number; trend: number[] };
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
   businesses: Business[];    // NCPT and AWT totals only
