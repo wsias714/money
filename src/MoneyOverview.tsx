@@ -92,7 +92,7 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
       return g ? <button className="mo-ins tap" key={x.id} onClick={() => onGo(g)}>{body}</button> : <div className="mo-ins" key={x.id}>{body}</div>;
     })}</div> : <div className="empty">No insights today.</div>}
 
-    <h2>Monthly average<small>last 3 full months, one-off pay left out</small></h2>
+    <h2>Monthly average<small>last 3 full months, typical month (third paychecks and bonuses left out)</small></h2>
     <div className="mo-tiles t3">
       <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="a month, regular pay, after tax" go={() => onGo({ tab: "spending" })} />
       <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="a month, all personal" go={() => onGo({ tab: "spending" })} />

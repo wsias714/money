@@ -44,7 +44,7 @@ function Spend({ m, plan, setPlan, go }: P) {
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
       {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, in the year and in cash.</div>}
-      <div className="meta">Built on regular pay. One-off pay (bonus, LTIP, extra payments) is forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
+      <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings rate target</span><span className="mp-ctl">
@@ -240,7 +240,7 @@ function Outlook({ m, plan }: P) {
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
     {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
-      <h2>Bonus, LTIP and one-off pay<small>after tax</small></h2>
+      <h2>Bonus and LTIP<small>after tax</small></h2>
       <div className="card flush">
         {cur.lump > 0 && <div className="mo-row"><span><span className="t">{monthLabel(cur.month)} month-end pay</span><span className="meta"> · still to land</span></span><span className="mo-num">{fmtK(cur.lump)}</span></div>}
         {m.income.arrivals.map((a) => <div className="mo-row" key={`${a.kind}-${a.month}`}><span><span className="t">{a.kind}</span><span className="meta"> · {monthLabel(a.month)} · {fmtK(a.gross)} before tax</span></span><span className="mo-num">{fmtK(a.net)}</span></div>)}

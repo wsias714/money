@@ -125,3 +125,6 @@ annualized option, more tappable drill-downs.
 - **Units**: Spending has Monthly average | Annualized (x12). Columns say 3-mo avg and 12-mo avg; the month table shows totals and says so.
 - **Drill-downs**: insights, Overview tiles, "Running above usual", category rows and the short/long table go somewhere; a category opens a
   sheet (30 days, usual, both averages, 12-month total, annualized pace, 12 monthly bars, recent charges); a month opens its waterfall.
+- **Correction (same day)**: May and October are third-paycheck months (the biweekly payroll lands three times), regular pay and not
+  one-off. The desk counts payroll deposits (`monthly[].paychecks`); the planner keeps third paychecks in the year's income, the
+  typical-month figures leave them out, and the chip says "3 paychecks". Only bonus and LTIP are one-off.

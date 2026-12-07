@@ -109,7 +109,7 @@ function MonthSheet({ r, regular, onClose }: { r: MonthRow; regular: number; onC
       <div className="mo-row"><span className="t">Spent</span><span className="mo-num">{fmtFull(r.spend)}</span></div>
       <div className="mo-row"><span className="t">Left</span><b className={`mo-num ${r.left < 0 ? "down" : ""}`}>{fmtFull(r.left)}</b></div>
     </div>
-    <p className="note">{rate}% of after-tax income kept this month.{r.lump ? ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
+    <p className="note">{rate}% of after-tax income kept this month.{r.lump ? (r.paychecks ?? 0) >= 3 ? ` Three paychecks landed this month (pay is every other Friday, so two months a year have three). That is ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}). It is real pay and it counts in the year; the typical-month figures leave it out so one month does not flatter them.` : ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
   </Sheet>;
 }
 
@@ -134,7 +134,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     </div>
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />
-    <Seg label="One-off pay" value={lumps} set={setLumps} opts={[["without", "Regular pay"], ["with", "With one-off pay"]]} />
+    <Seg label="Months counted" value={lumps} set={setLumps} opts={[["without", "Typical month"], ["with", "All months"]]} />
     <Seg label="Units" value={unit} set={setUnit} opts={[["month", "Monthly average"], ["year", "Annualized"]]} />
     {flow && flow.gross > 0 ? <>
       <div className="mo-split meta hdr"><span>{unit === "year" ? "Per year (monthly average × 12)" : "Average per month"}, {per === "3m" ? "last 3 months" : "last 12 months"}</span></div>
@@ -143,7 +143,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
         <Bar from={s.from} value={s.value} max={flow.gross} tone={s.kind === "total" ? "" : s.kind === "kept" ? "ok" : "muted"}
           label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} />
       </div>)}</div>
-      <p className="note">Of each gross dollar, about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "Months with one-off pay (bonus, LTIP, extra payments) are left out of the average." : "Every month counts, one-off pay included."} Saving from pay into a 401(k) or HSA is not in this figure.</p>
+      <p className="note">Of each gross dollar, about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Saving from pay into a 401(k) or HSA is not in this figure.</p>
     </> : <div className="empty">No income figures for this period.</div>}
 
     {(m.monthly?.length ?? 0) > 0 && <>
@@ -152,7 +152,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
         <table className="mo-table">
           <thead><tr><th scope="col">Month</th><th scope="col">Gross</th><th scope="col">Tax</th><th scope="col">Spent</th><th scope="col">Left</th></tr></thead>
           <tbody>{m.monthly!.map((r) => <tr key={r.month} className={r.lump ? "lump" : ""}>
-            <th scope="row" className="t"><button className="tap" onClick={() => setMonth(r)} aria-label={`${monthLabel(r.month)}: details`}>{monthLabel(r.month).replace(/ \d{4}$/, "")}{r.lump && <span className="chip warn">one-off</span>}</button></th>
+            <th scope="row" className="t"><button className="tap" onClick={() => setMonth(r)} aria-label={`${monthLabel(r.month)}: details`}>{monthLabel(r.month).replace(/ \d{4}$/, "")}{r.lump && <span className="chip warn">{(r.paychecks ?? 0) >= 3 ? "3 paychecks" : "one-off"}</span>}</button></th>
             <td>{fmtK(r.gross)}</td><td>{fmtK(r.taxes)}</td><td>{fmtK(r.spend)}</td><td className={r.left < 0 ? "flag" : ""}>{fmtK(r.left)}</td>
           </tr>)}
           <tr className="tot"><th scope="row" className="t">12-month total</th>
@@ -160,7 +160,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
             <td>{fmtK(m.monthly!.reduce((s, r) => s + r.spend, 0))}</td><td>{fmtK(m.monthly!.reduce((s, r) => s + r.left, 0))}</td></tr></tbody>
         </table>
       </div>
-      <p className="note">Totals, not averages. "One-off" marks a month whose pay ran well above a regular one.</p>
+      <p className="note">Totals, not averages. "3 paychecks" and "one-off" mark months whose pay ran well above a regular one.</p>
     </>}
 
     <h2>Short term vs long term</h2>

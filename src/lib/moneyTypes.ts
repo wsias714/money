@@ -8,8 +8,8 @@
 export type Layer = 'need' | 'up' | 'rich' | 'fun';
 export type LineKind = 'habit' | 'health' | 'memory' | 'time';
 
-/** One full month of the household waterfall: where the gross came from, tax, spending, what was left. `lump` = one-off pay month. */
-export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; left: number; lump: boolean }
+/** One full month of the household waterfall: where the gross came from, tax, spending, what was left. `lump` = a month whose pay ran well above a regular one: a bonus, or a third paycheck (`paychecks` = 3, a biweekly payroll's two extra months). */
+export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; left: number; lump: boolean; paychecks?: number }
 export interface SpendLine {
   series?: number[];      // the 12 full months, oldest first (absent in an older file)
   cats?: string[];        // the bank categories this line counts, to match its recent charges
