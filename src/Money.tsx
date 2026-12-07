@@ -52,7 +52,7 @@ export function MoneyScreens({ d, data, send, can, onRefresh, onSettings }: { d:
             </div>}
           </div>
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, dismissed).length} onGo={pick} />}
       </>}
     </div>
     <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, dismissed).length }} />

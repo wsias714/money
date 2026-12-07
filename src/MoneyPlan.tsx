@@ -7,6 +7,7 @@ import {
   allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { shortDate } from "./lib/moneyFormat.ts";
 
 type View = "spend" | "bal" | "tax" | "mix" | "out";
 const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"]];
@@ -169,6 +170,10 @@ function Tax({ m, plan, setPlan }: P) {
       <div className="mp-line"><span>Unused room, {m.year.label}</span><b>{fmtK(t.unused)}</b></div>
       <div className="mp-line"><span>401(k) match, invested in January</span><b>{fmtK(m.income.match_january)}</b></div>
       <div className="mp-line"><span>Estimated tax this year</span><b>{fmtK(m.tax.estimated_year)}</b></div>
+      {(() => {
+        const nx = m.bills.filter((b) => b.kind === "tax").sort((a, b) => a.date.localeCompare(b.date))[0];
+        return nx ? <div className="mp-line"><span>Next quarterly estimate, {shortDate(nx.date)}</span><b>{fmtK(nx.amount)}</b></div> : null;
+      })()}
     </div>
     <h2>By account</h2>
     <div className="card">{t.rows.map((r) => <div className="mo-step" key={r.id}>
@@ -215,7 +220,7 @@ function Mix({ m, plan, setPlan }: P) {
   </>;
 }
 
-function CashChart({ rows, floor, ceiling }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number }) {
+export function CashChart({ rows, floor, ceiling }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number }) {
   if (!rows.length) return null;
   const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0);
   const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
