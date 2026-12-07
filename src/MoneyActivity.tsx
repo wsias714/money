@@ -8,6 +8,7 @@ import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
+import type { DocSender } from "./MoneyTaxDocs.tsx";
 
 const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
@@ -71,8 +72,8 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
 type Seg = "review" | "all" | "bills" | "notes";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender;
+export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote, sendDoc }: {
+  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender;
 }) {
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
@@ -117,7 +118,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
       </>}
     </>}
 
-    {seg === "notes" && <MoneyNotes file={file} send={sendNote} can={can} />}
+    {seg === "notes" && <MoneyNotes file={file} send={sendNote} sendDoc={sendDoc} can={can} />}
 
     {seg === "bills" && <>
       {(file?.recurring?.length ?? 0) > 0 && <>

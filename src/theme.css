@@ -277,3 +277,10 @@ button.lnkchip, .money-meta .chip { margin-left: 8px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
 label.check input { margin-top: 3px; width: 18px; height: 18px; }
 .meta.block { display: block; }
+.nt-doc { width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.nt-doc[aria-pressed="true"] { background: var(--grid); }
+.nt-doc:disabled { cursor: default; }
+.nt-more { margin: 8px 0; }
+.nt-doc .chip { white-space: nowrap; flex: none; margin-right: 0; }
+.nt-sub { display: block; }
+.nt label.btn.p { display: flex; align-items: center; justify-content: center; min-height: 44px; }

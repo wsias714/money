@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyNote, sendNoteToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyNote, moneyTaxDoc, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -97,4 +97,14 @@ test("merchantKey drops order numbers and keeps the first three words, as the de
   assert.equal(merchantKey("Sprouts Farmers Mkt #1234 Irvine"), "sprouts farmers mkt");
   assert.equal(merchantKey("Amazon.com*it4nf9bu3"), "amazon");
   assert.equal(merchantKey("SQ *Coffee Bar 123"), "coffee bar");
+});
+
+test("a tax document is uploaded first and the request that names it second", async () => {
+  const calls: string[] = [];
+  const remote: Remote = { read: async () => null, create: async (p) => { calls.push(p); }, createBlob: async (p) => { calls.push(p); } };
+  const p = moneyTaxDoc({ year: 2026, doc: "w2_wade", name: "  scan 12  ", ext: "pdf" }, new Date("2026-12-07T10:00:00Z"), ID);
+  assert.equal(p.kind === "money_taxdoc" && p.name, "scan 12");
+  await sendTaxDocToInbox(remote, p, new Blob(["%PDF"]));
+  assert.deepEqual(calls, [`/inbox/files/${ID}.pdf`, `/inbox/${ID}.json`]);
+  await assert.rejects(sendTaxDocToInbox(remote, moneyNote({ nkind: "note", bucket: "Personal", date: "2026-12-07", text: "x", amount: null, miles: null, photos: 0 }), new Blob(["x"])));
 });

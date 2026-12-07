@@ -121,7 +121,7 @@ export function dropboxRemote(): Remote {
       await dbx.filesUpload({ path, contents: new Blob([text], { type: "application/json" }), mode: { ".tag": "add" }, autorename: false, mute: true });
     },
     async createBlob(path, blob): Promise<void> {
-      if (!/^\/inbox\/files\/[0-9a-f-]{36}-[1-4]\.jpg$/.test(path)) throw new Error("The phone only uploads photos named for their note under /inbox/files/.");
+      if (!/^\/inbox\/files\/[0-9a-f-]{36}(-[1-4]\.jpg|\.(pdf|jpg))$/.test(path)) throw new Error("The phone only uploads photos and documents named for their request under /inbox/files/.");
       await dbx.filesUpload({ path, contents: blob, mode: { ".tag": "add" }, autorename: false, mute: true });
     },
     async readBlob(path): Promise<Blob | null> {

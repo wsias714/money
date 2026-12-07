@@ -72,6 +72,8 @@ export interface MoneyFile {
   allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number | null };
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
   // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
+  // The tax documents checklist: for each tax year the folder name and which expected documents have arrived (file names only). Absent when the desk cannot see the folder.
+  tax_docs?: TaxDocs;
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
   investments?: Investments;
   // Notes and photos the phone filed (newest 40) and what the year's notes add up to. Absent in an older file.
@@ -119,3 +121,7 @@ export interface SimRow { month: string; cash: number; net_worth: number; plans:
 export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number }
 export interface BalanceResult { solo: [number[], number[]]; mid: number[]; share: [number, number]; income: number; short: boolean }
 export interface AllocFlag { id: string; text: string }
+
+export interface TaxDocRow { key: string; label: string; form: string; status: "received" | "waiting" | "missing"; files: string[] }
+export interface TaxDocsYear { year: number; folder: string; exists: boolean; files: number; read: number; other: string[]; docs: TaxDocRow[] }
+export interface TaxDocs { years: TaxDocsYear[]; choices: { key: string; label: string }[]; max_mb: number }

@@ -14,7 +14,7 @@ import type { Snapshot } from "./lib/snapshot.ts";
 import { MONEY_KEYS } from "./lib/money.ts";
 import { useMoneyData } from "./lib/useMoneyData.ts";
 import type { MoneyData } from "./lib/useMoneyData.ts";
-import { sendAnswer, sendNote } from "./lib/sendAnswer.ts";
+import { sendAnswer, sendNote, sendTaxDoc } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import { MoneyScreens } from "./Money.tsx";
 import { Title } from "./Chrome.tsx";
@@ -115,7 +115,7 @@ export default function MoneyApp() {
 
   return <div className="app money-app">
     {connected
-      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} sendNote={sendNote} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
+      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} sendNote={sendNote} sendDoc={sendTaxDoc} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
       : <><Title title="Money" /><div className="screen"><div className="card p mn-welcome">
         <div className="t">Connect to see your money</div>
         <p className="meta">One step, once on this device. The figures live in your private Dropbox app folder; nothing is stored anywhere else.</p>

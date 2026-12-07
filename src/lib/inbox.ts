@@ -22,8 +22,10 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
-  | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number };
+  | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
+  | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt };
 
+export type TaxDocExt = "pdf" | "jpg";
 export type NoteKind = "donation" | "mileage" | "receipt" | "note";
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
@@ -79,6 +81,20 @@ export const moneyPlan = (state: PlanState, base_version: number, now = new Date
 export const moneyNote = (n: { nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number },
   now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_note", ...n, text: n.text.trim().slice(0, 500), photos: Math.max(0, Math.min(4, n.photos)) });
+
+/** One tax document (a PDF or a photo) for a tax year's Dropbox folder. Bench files it there as <doc>-<year>-<name>.<ext>; `doc` is a key from the file's tax_docs.choices. */
+export const moneyTaxDoc = (n: { year: number; doc: string; name: string; ext: TaxDocExt }, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_taxdoc", year: n.year, doc: n.doc, name: n.name.trim().slice(0, 60), ext: n.ext });
+
+export const taxDocPath = (id: string, ext: TaxDocExt) => `${INBOX_DIR}/files/${id}.${ext}`;
+
+/** The document first, then the request that names it, so Bench never sees a request whose file is still on the way. */
+export async function sendTaxDocToInbox(remote: Remote, p: Payload, file: Blob): Promise<string> {
+  if (p.kind !== "money_taxdoc") throw new Error("Only a tax document request sends a document.");
+  if (!remote.createBlob) throw new Error("This connection cannot upload documents.");
+  await remote.createBlob(taxDocPath(p.id, p.ext), file);
+  return sendToInbox(remote, p);
+}
 
 export const notePhotoPath = (id: string, n: number) => `${INBOX_DIR}/files/${id}-${n}.jpg`;
 
