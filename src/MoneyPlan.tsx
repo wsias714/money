@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, assume, allocGroups, balanceSolve, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
@@ -210,15 +210,16 @@ function Mix({ m, plan, setPlan }: P) {
   </>;
 }
 
-export function CashChart({ rows, floor, ceiling }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number }) {
+export function CashChart({ rows, floor, ceiling, low: band }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number; low?: number[] }) {
   if (!rows.length) return null;
-  const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0);
+  const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0, band ?? []);
   const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
   const W = 300, H = 120, y = (v: number) => H - 6 - ((v - lo) / span) * (H - 12), x = (i: number) => (rows.length > 1 ? (i * W) / (rows.length - 1) : 0);
   const low = rows.reduce((b, r, i) => (r.cash < rows[b].cash ? i : b), 0);
   return <svg className="mp-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cash runway: lowest ${fmtK(rows[low].cash)} in ${monthLabel(rows[low].month)}, floor ${fmtK(floor)}, ceiling ${fmtK(ceiling)}`}>
     <line className="floor" x1="0" x2={W} y1={y(floor)} y2={y(floor)} />
     <line className="ceil" x1="0" x2={W} y1={y(ceiling)} y2={y(ceiling)} />
+    {band && band.length === rows.length && <polygon className="band" points={rows.map((r, i) => `${x(i)},${y(r.cash)}`).concat(rows.map((_, i) => `${x(rows.length - 1 - i)},${y(band[rows.length - 1 - i])}`)).join(" ")} />}
     <polyline className="cash" points={rows.map((r, i) => `${x(i)},${y(r.cash)}`).join(" ")} />
     <circle className="low" cx={x(low)} cy={y(rows[low].cash)} r="4" />
   </svg>;
@@ -228,6 +229,7 @@ function Outlook({ m, plan }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
   const rows = simulate(m, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
   const below = shown.filter((r) => r.cash < m.floor).length;
+  const band = cashBand(m, shown.map((r) => r.cash));
   const bs = m.balance_sheet, keys = Array.from(new Set([...Object.keys(bs.now), ...Object.keys(bs.dec_this), ...Object.keys(bs.dec_next)]));
   const decThis = rows[11], decNext = rows[23];
   const planHit = (k: string, i: 0 | 1) => {   // plans and budget changes come out of cash and net worth only
@@ -239,7 +241,8 @@ function Outlook({ m, plan }: P) {
     <Seg label="Horizon" value={hz} opts={[[12, "12 months"], [24, "24 months"]]} set={setHz} />
     <h2>Cash runway with your plans</h2>
     <div className="card">
-      <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} />
+      <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} low={band?.low} />
+      {band && (() => { const i = band.low.reduce((b, v, j) => (v < band.low[b] ? j : b), 0); const under = band.low[i] < m.floor; return <div className="meta">The shaded band is a rough 1-in-10 bad stretch, from how much your monthly savings have moved: cash could fall to about {fmtK(band.low[i])} by {monthLabel(shown[i].month)}{under ? `, under your ${fmtK(m.floor)} floor` : ", still above your floor"}.</div>; })()}
       <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>

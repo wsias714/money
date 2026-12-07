@@ -35,3 +35,4 @@
 .mp-chart .ceil { stroke: var(--ok); stroke-dasharray: 4 4; }
 .mp-chart .low { fill: var(--bad); }
 .mp-send { margin-top: 12px; }
+.mp-chart .band { fill: var(--accent); opacity: .14; stroke: none; }

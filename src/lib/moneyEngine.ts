@@ -174,6 +174,18 @@ export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
   return rows;
 }
 
+// ---- cash forecast uncertainty ----
+/** How far cash could fall short of the forecast in a bad stretch, from how much the last twelve months' monthly savings moved around
+    (months with one-off pay left out). One standard deviation of a month's net flow, growing with the square root of the months out,
+    at the 1-in-10 line (1.28 deviations). Rough on purpose: a band, not a prediction. Null when there are fewer than six steady months. */
+export function cashBand(m: MoneyFile, cash: number[]): { sigma: number; low: number[] } | null {
+  const lefts = (m.monthly ?? []).filter((r) => !r.lump).map((r) => num(r.left));
+  if (lefts.length < 6) return null;
+  const mean = sum(lefts) / lefts.length;
+  const sigma = Math.sqrt(sum(lefts.map((x) => (x - mean) ** 2)) / (lefts.length - 1));
+  return { sigma, low: cash.map((c, i) => c - 1.28 * sigma * Math.sqrt(i + 1)) };
+}
+
 // ---- allocation ----
 /** The asset classes rolled up by the desk's `group` (US stocks, International, Emerging, Bonds, ...), biggest first, Other last.
     Empty when the file has no groups (an older file). */

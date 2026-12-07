@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocGroups, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -205,4 +205,15 @@ test("asset classes roll up by the desk's group, Other last, and a target on a g
   assert.equal(flags.length, 1);
   assert.match(flags[0].text, /^Stocks: 20 points over target/);
   assert.deepEqual(allocGroups(file({})), []);
+});
+
+test("the cash band widens with the square root of the months out, from the steady months' spread", () => {
+  const row = (left: number, lump = false) => ({ month: "2030-01", gross: 0, wages: 0, ncpt: 0, awt: 0, taxes: 0, spend: 0, left, lump });
+  const m = file({ monthly: [1000, 3000, 1000, 3000, 1000, 3000, 999999].map((l, i) => row(l, i === 6)) });
+  const b = cashBand(m, [100000, 100000, 100000, 100000])!;
+  const sigma = Math.sqrt(6 * 1000 ** 2 / 5);                   // mean 2000, six deviations of 1000, n-1
+  assert.ok(Math.abs(b.sigma - sigma) < 1e-6);
+  assert.ok(Math.abs(b.low[0] - (100000 - 1.28 * sigma)) < 1e-6 && Math.abs(b.low[3] - (100000 - 1.28 * sigma * 2)) < 1e-6);
+  assert.equal(cashBand(file({ monthly: [row(1), row(2)] }), [1]), null);
+  assert.equal(cashBand(file({}), [1]), null);
 });
