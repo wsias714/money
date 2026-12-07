@@ -38,6 +38,8 @@ export interface Investments {
 }
 export interface NoteItem { id: string; nkind: string; bucket: string; date: string; text: string; amount: number | null; miles: number | null; photos: number }
 export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string; go_tab?: string; go_sub?: string; go_cat?: string }
+/** A bill that recurs, found from the ledger. Nothing tracks whether it was paid (all autopay). */
+export interface RecurringBill { name: string; amount: number; cadence: "monthly" | "quarterly" | "yearly"; last: string; next: string; per_month: number; varies?: boolean }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
@@ -81,6 +83,7 @@ export interface MoneyFile {
   // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
   // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
   current?: { month: string; income_net: number; spend: number; lump_net?: number };
+  recurring?: RecurringBill[];   // absent in an older file
   monthly?: MonthRow[];      // the last 12 full months, oldest first. Absent in an older file.
 }
 

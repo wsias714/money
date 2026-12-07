@@ -114,9 +114,19 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
 
     {seg === "notes" && <MoneyNotes file={file} send={sendNote} can={can} />}
 
-    {seg === "bills" && (bills?.length ? <div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
-      <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
-      <span className="mo-num">{fmtK(b.amount)}</span>
-    </div>)}</div> : <div className="empty">No bills coming up.</div>)}
+    {seg === "bills" && <>
+      {(file?.recurring?.length ?? 0) > 0 && <>
+        <h2>Recurring<small>{file!.recurring!.length} bills · about {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0))} a month, {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0) * 12)} a year</small></h2>
+        <div className="card flush">{file!.recurring!.map((b) => <div className="mo-row" key={`${b.name}-${b.cadence}`}>
+          <span><span className="t">{b.name}</span><span className="meta"> · {b.cadence}{b.varies ? ", varies" : ""} · next {shortDate(b.next)}</span></span>
+          <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span>
+        </div>)}</div>
+        <p className="note">Found from your bank history. These are autopay, so nothing here tracks payment. A varying bill shows its usual amount.</p>
+      </>}
+      {bills?.length ? <><h2>Coming up</h2><div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
+        <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
+        <span className="mo-num">{fmtK(b.amount)}</span>
+      </div>)}</div></> : !file?.recurring?.length ? <div className="empty">No bills found yet.</div> : null}
+    </>}
   </>;
 }
