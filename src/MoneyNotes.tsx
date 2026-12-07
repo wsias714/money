@@ -1,3 +1,4 @@
+import { notesCsv } from "./lib/notesCsv.ts";
 import { useState } from "react";
 import type { Payload, NoteKind } from "./lib/inbox.ts";
 import { moneyNote } from "./lib/inbox.ts";
@@ -20,6 +21,13 @@ const HINT: Record<NoteKind, string> = {
 };
 
 /** Add a note with photos, and the recent ones the desk has filed. */
+const download = (text: string, name: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 export function MoneyNotes({ file, send, can }: { file?: MoneyFile; send: NoteSender; can: boolean }) {
   const [kind, setKind] = useState<NoteKind>("donation");
   const [bucket, setBucket] = useState<"Personal" | "AWT">("Personal");
@@ -55,7 +63,7 @@ export function MoneyNotes({ file, send, can }: { file?: MoneyFile; send: NoteSe
     setText(""); setAmount(""); setMiles(""); setPhotos([]);
   };
 
-  const items = file?.notes?.items ?? [], yr = file?.notes?.year;
+  const items = file?.notes?.items ?? [], yr = file?.notes?.year, year = (file?.data_through ?? "").slice(0, 4) || String(new Date().getFullYear());
   return <>
     <div className="card nt">
       <div className="mo-seg" role="group" aria-label="What kind of note">
@@ -82,11 +90,18 @@ export function MoneyNotes({ file, send, can }: { file?: MoneyFile; send: NoteSe
       {msg && <div className={`meta ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</div>}
     </div>
 
-    {yr && yr.count > 0 && <div className="card flush">
-      <div className="mo-row"><span className="t">Donations this year</span><span className="mo-num">{fmtFull(yr.donations)}</span></div>
-      {(yr.miles_awt > 0 || yr.miles_personal > 0) && <div className="mo-row"><span className="t">AWT miles this year</span><span className="mo-num">{Math.round(yr.miles_awt).toLocaleString("en-US")}</span></div>}
-      {(yr.receipts_awt > 0) && <div className="mo-row"><span className="t">AWT receipts this year</span><span className="mo-num">{fmtFull(yr.receipts_awt)}</span></div>}
-    </div>}
+    {yr && yr.count > 0 && <>
+      <h2>Year-end pack<small>for the preparer and the AWT books</small></h2>
+      <div className="card flush">
+        <div className="mo-row"><span className="t">Donations</span><span className="mo-num">{fmtFull(yr.donations)}</span></div>
+        {(yr.miles_awt > 0 || yr.miles_personal > 0) && <div className="mo-row"><span><span className="t">AWT miles</span>{yr.mileage_rate != null && <span className="meta"> · at {(yr.mileage_rate * 100).toFixed(1)}¢{yr.rate_confirmed ? "" : ", rate to confirm"}</span>}</span>
+          <span className="mo-num">{Math.round(yr.miles_awt).toLocaleString("en-US")} mi{yr.mileage_deduction_awt != null ? ` · ${fmtFull(yr.mileage_deduction_awt)}` : ""}</span></div>}
+        {yr.miles_personal > 0 && <div className="mo-row"><span className="t">Personal miles</span><span className="mo-num">{Math.round(yr.miles_personal).toLocaleString("en-US")} mi</span></div>}
+        {(yr.receipts_awt > 0) && <div className="mo-row"><span className="t">AWT receipts</span><span className="mo-num">{fmtFull(yr.receipts_awt)}</span></div>}
+        {(yr.receipts_personal > 0) && <div className="mo-row"><span className="t">Personal receipts</span><span className="mo-num">{fmtFull(yr.receipts_personal)}</span></div>}
+      </div>
+      <button className="btn" onClick={() => download(notesCsv(items, year), `money-notes-${year}.csv`)}>Download {year} notes (CSV)</button>
+    </>}
 
     <h2>Filed notes</h2>
     {items.length ? <div className="card flush">{items.map((n) => <div className="mo-ins" key={n.id}>
