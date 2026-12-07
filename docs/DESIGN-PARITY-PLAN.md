@@ -128,3 +128,11 @@ annualized option, more tappable drill-downs.
 - **Correction (same day)**: May and October are third-paycheck months (the biweekly payroll lands three times), regular pay and not
   one-off. The desk counts payroll deposits (`monthly[].paychecks`); the planner keeps third paychecks in the year's income, the
   typical-month figures leave them out, and the chip says "3 paychecks". Only bonus and LTIP are one-off.
+
+## Round 4 (2026-12-07): mix, links, bills, band, merchant rule, year-end pack
+
+Built on Wade's answers to the round-4 review (`tiller-cashflow/docs/MONEY-APP-REVIEW-ROUND4-2026-12-06.md`): Invest and Mix roll the asset
+classes up by type (targets per type); All charges can link a charge to a Bench project (suggestions from vendor rules and the daily
+Haiku) and shows each project's spend; Activity > Bills lists the recurring bills with monthly and yearly totals (no payment tracking);
+the Outlook cash chart has a 1-in-10 band; Change category can also set a rule for the merchant's other and future charges; Notes has a
+year-end pack (AWT mileage at the IRS rate for each trip's date) and a CSV download. The 30-day arrow now means above or below usual.

@@ -94,7 +94,7 @@ export function MoneyNotes({ file, send, can }: { file?: MoneyFile; send: NoteSe
       <h2>Year-end pack<small>for the preparer and the AWT books</small></h2>
       <div className="card flush">
         <div className="mo-row"><span className="t">Donations</span><span className="mo-num">{fmtFull(yr.donations)}</span></div>
-        {(yr.miles_awt > 0 || yr.miles_personal > 0) && <div className="mo-row"><span><span className="t">AWT miles</span>{yr.mileage_rate != null && <span className="meta"> · at {(yr.mileage_rate * 100).toFixed(1)}¢{yr.rate_confirmed ? "" : ", rate to confirm"}</span>}</span>
+        {(yr.miles_awt > 0 || yr.miles_personal > 0) && <div className="mo-row"><span><span className="t">AWT miles</span>{yr.mileage_rate != null && <span className="meta"> · IRS rate for each trip's date, now {(yr.mileage_rate * 100).toFixed(1)}¢{yr.rate_confirmed ? "" : ", a rate still to confirm"}</span>}</span>
           <span className="mo-num">{Math.round(yr.miles_awt).toLocaleString("en-US")} mi{yr.mileage_deduction_awt != null ? ` · ${fmtFull(yr.mileage_deduction_awt)}` : ""}</span></div>}
         {yr.miles_personal > 0 && <div className="mo-row"><span className="t">Personal miles</span><span className="mo-num">{Math.round(yr.miles_personal).toLocaleString("en-US")} mi</span></div>}
         {(yr.receipts_awt > 0) && <div className="mo-row"><span className="t">AWT receipts</span><span className="mo-num">{fmtFull(yr.receipts_awt)}</span></div>}
