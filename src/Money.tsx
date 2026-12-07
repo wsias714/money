@@ -46,7 +46,7 @@ export function MoneyScreens({ d, data, send, sendNote, can, onRefresh, onSettin
       {error && <div className="status err">{error}</div>}
       {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} />}
-        {sub === "invest" && <MoneyInvest m={view} />}
+        {sub === "invest" && <MoneyInvest m={view} go={go} />}
         {sub === "plan" && plan && <>
           <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} />
           <div className="card mp-send">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, assume, balanceSolve, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, allocGroups, balanceSolve, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
@@ -179,7 +179,7 @@ function Tax({ m, plan, setPlan }: P) {
 }
 
 function Mix({ m, plan, setPlan }: P) {
-  const cls = m.allocation.classes, tot = sumOf(cls.map((c) => c.value)), fl = allocationFlags(m, plan);
+  const cls = m.allocation.classes, groups = allocGroups(m), tot = sumOf(cls.map((c) => c.value)), fl = allocationFlags(m, plan);
   const setT = (name: string, s: string) => {
     const v = numIn(s), next = { ...plan.mix_targets };
     if (v == null) delete next[name]; else next[name] = Math.max(0, Math.min(100, v));
@@ -197,7 +197,11 @@ function Mix({ m, plan, setPlan }: P) {
   return <>
     <h2>Off base ({fl.length} to check)</h2>
     <div className="card">{fl.length ? fl.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>) : <div className="meta">Nothing off base.</div>}</div>
-    <h2>Mix against target</h2>
+    {groups.length > 0 && <>
+      <h2>By type<small>set a target here</small></h2>
+      <div className="card">{groups.map(row)}</div>
+    </>}
+    <h2>By class<small>detail</small></h2>
     <div className="card">{cls.slice(0, 8).map(row)}</div>
     {cls.length > 8 && <details className="more"><summary>More classes ({cls.length - 8})</summary>
       <div className="card">{cls.slice(8).map(row)}</div>

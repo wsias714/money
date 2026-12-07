@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocGroups, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -196,4 +196,13 @@ test("the planner is built on regular pay: one-off pay in the year and in the mo
   assert.equal(yearSummary(m, plan()).income, 150000 - 30000 + (100000 - 90000));
   assert.equal(oneOffPay(m), 30000 + 90000);
   assert.equal(oneOffPay(file({ year: { label: "2030", income_net: 1, lump_net: 5, usual_spend: 1, saved_base: 0, rate_base: 0 }, current: { month: "2029-12", income_net: 9, spend: 1, lump_net: 9 } })), 5);   // a month outside the plan year is not in it
+});
+
+test("asset classes roll up by the desk's group, Other last, and a target on a group is checked like a class", () => {
+  const m = file({ allocation: { classes: [{ name: "A1", value: 30, group: "Stocks" }, { name: "A2", value: 30, group: "Stocks" }, { name: "B1", value: 30, group: "Bonds" }, { name: "Gap", value: 10, group: "Other" }], accounts: [], cash_flag_pct: 5, drift_flag_pts: null } });
+  assert.deepEqual(allocGroups(m), [{ name: "Stocks", value: 60 }, { name: "Bonds", value: 30 }, { name: "Other", value: 10 }]);
+  const flags = allocationFlags(m, plan({ mix_targets: { Stocks: 40 } }));
+  assert.equal(flags.length, 1);
+  assert.match(flags[0].text, /^Stocks: 20 points over target/);
+  assert.deepEqual(allocGroups(file({})), []);
 });

@@ -41,7 +41,7 @@ export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: st
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
-export interface AllocClass { name: string; value: number }
+export interface AllocClass { name: string; value: number; group?: string }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }

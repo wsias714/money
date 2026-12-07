@@ -175,12 +175,20 @@ export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
 }
 
 // ---- allocation ----
+/** The asset classes rolled up by the desk's `group` (US stocks, International, Emerging, Bonds, ...), biggest first, Other last.
+    Empty when the file has no groups (an older file). */
+export function allocGroups(m: MoneyFile): { name: string; value: number }[] {
+  const by = new Map<string, number>();
+  for (const c of m.allocation?.classes ?? []) if (c.group) by.set(c.group, (by.get(c.group) ?? 0) + num(c.value));
+  return [...by.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => (a.name === "Other" ? 1 : b.name === "Other" ? -1 : b.value - a.value));
+}
+
 export function allocationFlags(m: MoneyFile, plan: PlanState): AllocFlag[] {
   const classes = m.allocation?.classes ?? [];
   const tot = sum(classes.map((c) => num(c.value)));
   const { drift: pts, cash: cashPct } = assume(m, plan);
   const out: AllocFlag[] = [];
-  if (tot > 0) for (const c of classes) {
+  if (tot > 0) for (const c of [...allocGroups(m), ...classes]) {
     const t = plan.mix_targets?.[c.name];
     if (t == null) continue;
     const d = (num(c.value) / tot) * 100 - num(t);

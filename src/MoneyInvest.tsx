@@ -2,6 +2,8 @@ import "./moneyScreens.css";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { allocGroups } from "./lib/moneyEngine.ts";
+import type { Go } from "./Chrome.tsx";
 
 /** $1.03M for a million or more, otherwise the usual short form. */
 const big = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : fmtK(n));
@@ -36,13 +38,14 @@ function Holdings({ rows, total }: { rows: { name: string; value: number }[]; to
 const OLD_DAYS = 45;   // a balance older than this is called out
 
 /** Invest: what is held, where it sits, what to check. Every figure ties to the desk's Investments tab. */
-export function MoneyInvest({ m }: { m: MoneyFile }) {
+export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
   const inv = m.investments;
   if (!inv) return <div className="empty">Investment figures arrive with the next update from the desk.</div>;
   const cls = [...m.allocation.classes].sort((a, b) => b.value - a.value);
   const top = cls.slice(0, 8), rest = cls.slice(8).reduce((s, c) => s + c.value, 0);
   const classRows = rest > 0 ? [...top, { name: "Other", value: rest }] : top;
   const classTotal = cls.reduce((s, c) => s + c.value, 0);
+  const types = allocGroups(m);
   const up = inv.change_12m >= 0;
   const checks = inv.checks ?? [], warns = checks.filter((c) => c.level === "warn"), infos = checks.filter((c) => c.level !== "warn");
   const old = (inv.accounts ?? []).filter((a) => a.days_old > OLD_DAYS);
@@ -72,15 +75,18 @@ export function MoneyInvest({ m }: { m: MoneyFile }) {
     {(inv.accounts?.length ?? 0) > 0 && <>
       <h2>Accounts<small>{inv.accounts!.length}{old.length ? `, ${old.length} out of date` : ""}</small></h2>
       <div className="card flush">{inv.accounts!.map((a, i) => <div className="mo-row" key={`${a.kind}-${a.n}-${i}`}>
-        <span><span className="t">{a.kind}{a.of > 1 ? ` ${a.n}` : ""}</span>
+        <span><span className="t">{a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}{a.of > 1 ? ` ${a.n}` : ""}</span>
           {a.days_old > OLD_DAYS && <span className="chip warn">{a.statement ? "statement" : "balance"} {a.days_old} days old</span>}
           {a.cash_pct >= 5 && <span className="meta"> {a.cash_pct.toFixed(0)}% cash</span>}</span>
         <span className="mo-num">{fmtK(a.value)}</span>
       </div>)}</div>
+      {inv.accounts!.some((a) => a.kind === "UTMA") && <p className="note">UTMA accounts are the children's (custodial). They are counted in net worth.</p>}
     </>}
 
     {(inv.groups?.length ?? 0) > 0 && <><h2>How it is taxed</h2><Holdings rows={inv.groups!} total={inv.groups!.reduce((s, g) => s + g.value, 0)} /></>}
-    {classRows.length > 0 && <><h2>What you hold<small>by asset class</small></h2><Holdings rows={classRows} total={classTotal} /></>}
+    {types.length > 0 && <><h2>What you hold<small>by type, tap for targets</small></h2>
+      <button className="mo-tap-card" onClick={() => go?.({ tab: "plan", sub: "mix" })} aria-label="Open Mix, where you set targets"><Holdings rows={types} total={classTotal} /></button></>}
+    {classRows.length > 0 && <><h2>{types.length ? "By asset class" : "What you hold"}<small>{types.length ? "the biggest" : "by asset class"}</small></h2><Holdings rows={classRows} total={classTotal} /></>}
 
     {(inv.funds?.length ?? 0) > 0 && <>
       <h2>Biggest holdings<small>share of the total</small></h2>
