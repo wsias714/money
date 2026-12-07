@@ -268,3 +268,4 @@ table.mo-table td { white-space: nowrap; }
 table.mo-table th[scope="row"] button.tap { flex-direction: column; align-items: flex-start; gap: 2px; }
 table.mo-table th[scope="row"] .chip { font-size: 11px; padding: 1px 7px; }
 table.mo-table th[scope="row"] button.tap { justify-content: center; }
+td.okc { color: var(--ok); }

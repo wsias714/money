@@ -2,9 +2,9 @@ import "./moneyScreens.css";
 import { GearIcon, RefreshIcon } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
-import { simulate } from "./lib/moneyEngine.ts";
+import { assume, simulate } from "./lib/moneyEngine.ts";
 import { CashChart } from "./MoneyPlan.tsx";
-import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused, vsUsual } from "./lib/moneyFormat.ts";
 
 /** A thin horizontal bar drawn in SVG (no inline style under the CSP). Values are in the same units as max. */
 export function Bar({ from = 0, value, max, tone = "", ticks = [], tall = false, label }: { from?: number; value: number; max: number; tone?: string; ticks?: number[]; tall?: boolean; label?: string }) {
@@ -71,7 +71,7 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
   const flow = m.top_line["3m"].without_lumps;   // the same monthly averages the Spending tab shows
-  const above = m.trends.filter((r) => r.flag && r.usual30 > 0 && r.d30 > r.usual30).sort((a, b) => b.d30 / b.usual30 - a.d30 / a.usual30).slice(0, 3);
+  const above = m.trends.filter((r) => r.usual30 > 0 && vsUsual(r.d30, r.usual30, assume(m).usual).state === "above" && r.d30 - r.usual30 >= 100).sort((a, b) => b.d30 / b.usual30 - a.d30 / a.usual30).slice(0, 3);
   const cash = plan ? simulate(file, plan).slice(0, 12) : [];
   const below = cash.filter((r) => r.cash < m.floor).length;
   return <>

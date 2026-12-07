@@ -167,13 +167,13 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     {m.trends.length ? <div className="card flush">
       <table className="mo-table">
         <thead><tr><th scope="col">{unit === "year" ? "Per year" : "Per month"}</th><th scope="col">30 days</th><th scope="col">3-mo avg</th><th scope="col">12-mo avg</th></tr></thead>
-        <tbody>{m.trends.map((r) => <tr key={r.name}>
+        <tbody>{m.trends.map((r) => { const u = vsUsual(r.d30, r.usual30, assume(m).usual), up = u.state === "above" && r.d30 - r.usual30 >= 100, down = u.state === "below" && r.usual30 - r.d30 >= 100; return <tr key={r.name}>
           <th scope="row" className="t"><button className="tap" onClick={() => setCat(r.name)} aria-label={`${r.name}: details`}>{r.name}</button></th>
-          <td className={r.flag ? "flag" : ""}>{r.flag && <span aria-hidden="true">▲ </span>}{fmtK(r.d30 * k)}{r.flag && <span className="mo-sr"> (above usual {fmtK(r.usual30)})</span>}</td>
+          <td className={up ? "flag" : down ? "okc" : ""}>{up && <span aria-hidden="true">▲ </span>}{down && <span aria-hidden="true">▼ </span>}{fmtK(r.d30 * k)}{(up || down) && <span className="mo-sr"> ({up ? "above" : "below"} usual {fmtK(r.usual30 * k)})</span>}</td>
           <td>{fmtK(r.m3 * k)}</td><td>{fmtK(r.m12 * k)}</td>
-        </tr>)}</tbody>
+        </tr>; })}</tbody>
       </table>
-      <p className="note">▲ marks 30 days running above usual.</p>
+      <p className="note">▲ or ▼ marks the last 30 days at least {assume(m).usual}% above or below usual (and by $100 or more). Usual is the average of the six 30-day periods before. Change the % in Settings.</p>
     </div> : <div className="empty">No trend figures.</div>}
 
     {lines.length > 0 && <>
@@ -186,6 +186,5 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     </details>}
     {cat && <CategorySheet m={m} name={cat} recent={recent} onClose={() => setCat(null)} />}
     {month && <MonthSheet r={month} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} onClose={() => setMonth(null)} />}
-    <p className="note">Usual is the average of the six 30-day periods before this one. A category is flagged at {assume(m).usual}% above (change it in the Money app’s Settings).</p>
   </>;
 }
