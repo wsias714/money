@@ -8,7 +8,7 @@ import type { Sender } from "./Answer.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
 import type { MoneyData } from "./lib/useMoneyData.ts";
 import { TabBar, TABS, Title } from "./Chrome.tsx";
-import type { Tab } from "./Chrome.tsx";
+import type { Go, Tab } from "./Chrome.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { MoneyOverview, MoneyOverviewBody } from "./MoneyOverview.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
@@ -28,23 +28,27 @@ export function MoneyScreens({ d, data, send, sendNote, can, onRefresh, onSettin
   const [sub, setSub] = useState<Tab>(savedSub);
   const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
   const dismiss = (key: string) => setDismissed((d) => saveDismissed([...d, key]));
-  const pick = (s: Tab) => { setSub(s); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
+  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; n: number } | null>(null);   // where a tap on a tile or insight asked to land
+  const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
+  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, n: Date.now() }); };
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
+  const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
+  const updated = file && mins != null && !Number.isNaN(mins) ? `Desk updated ${mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`}` : undefined;
   const title = TABS.find(([k]) => k === sub)![1];
 
   return <>
     {sub === "overview" && file && view
-      ? <MoneyOverview m={view} offline={offline} through={through} onRefresh={onRefresh} onSettings={onSettings} />
+      ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onRefresh={onRefresh} onSettings={onSettings} go={go} />
       : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
     <div className="screen">
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
       {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending m={view} />}
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} />}
         {sub === "invest" && <MoneyInvest m={view} />}
         {sub === "plan" && plan && <>
-          <MoneyPlan m={file} plan={plan} setPlan={d.setPlan} />
+          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} />
           <div className="card mp-send">
             <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
             {draft && <div className="row">
@@ -53,7 +57,7 @@ export function MoneyScreens({ d, data, send, sendNote, can, onRefresh, onSettin
             </div>}
           </div>
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, dismissed).length} onGo={pick} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, dismissed).length} onGo={go} />}
       </>}
     </div>
     <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, dismissed).length }} />

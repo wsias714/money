@@ -121,17 +121,26 @@ function inPlanYear(m: MoneyFile): (x: PlanItem) => boolean {
 }
 
 /** What is still due in the month in progress (after-tax income and spending), and which month that is. */
-export const restOfMonth = (m: MoneyFile) => ({ month: String(m.current?.month ?? ""), income: num(m.current?.income_net), spend: num(m.current?.spend) });
+export const restOfMonth = (m: MoneyFile) => ({ month: String(m.current?.month ?? ""), income: num(m.current?.income_net), spend: num(m.current?.spend), lump: num(m.current?.lump_net) });
 /** A plan item dated in the month in progress: before the first forecast month, but not yet in the past. */
 export const isThisMonth = (m: MoneyFile, x: PlanItem): boolean => !!m.current?.month && itemMonth(m, x) === m.current.month;
 
-/** After-tax income and usual spending for the plan year, with what is still due this month added when this month is in it
-    (the month in progress is actuals so far in the file, which leaves out the month-end bonus and the rest of the pay). */
+/** One-off pay (bonus, LTIP, extra payments) in the plan year, after tax: what has landed plus what is still due this month. The
+    planner leaves it out (it is forecasting); Outlook shows it. */
+export function oneOffPay(m: MoneyFile): number {
+  const cur = restOfMonth(m);
+  const label = String(m.year?.label ?? "");
+  return num(m.year?.lump_net) + (!!label && cur.month.startsWith(label) ? cur.lump : 0);
+}
+
+/** After-tax REGULAR income and usual spending for the plan year, with what is still due this month added when this month is in
+    it (the month in progress is actuals so far in the file, which leaves out the rest of the pay). One-off pay is taken out of
+    the income: a month-end bonus is no part of what a year of ordinary spending is planned against. */
 export function planYearBase(m: MoneyFile): { income: number; usual: number } {
   const cur = restOfMonth(m);
   const label = String(m.year?.label ?? "");
   const curInYear = !!label && cur.month.startsWith(label);
-  return { income: num(m.year?.income_net) + (curInYear ? cur.income : 0), usual: num(m.year?.usual_spend) + (curInYear ? cur.spend : 0) };
+  return { income: num(m.year?.income_net) - num(m.year?.lump_net) + (curInYear ? cur.income - cur.lump : 0), usual: num(m.year?.usual_spend) + (curInYear ? cur.spend : 0) };
 }
 
 export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {

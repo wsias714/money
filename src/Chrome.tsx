@@ -1,4 +1,5 @@
 /* The frame the mock draws: a screen title row ("Through Dec 3" on the right) and the bottom tab bar with icons and a badge. */
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 
 export type Tab = "overview" | "spending" | "invest" | "plan" | "activity";
@@ -30,6 +31,24 @@ export function Title({ title, right, onRefresh, onSettings }: { title: string; 
     <div className="r">{right}
       {onRefresh && <button className="icon" onClick={onRefresh} aria-label="Refresh"><RefreshIcon /></button>}
       {onSettings && <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button>}
+    </div>
+  </div>;
+}
+
+/** Where a tap goes: a tab, optionally a Plan view or a spending category. */
+export type Go = { tab: Tab; sub?: "spend" | "bal" | "tax" | "mix" | "out"; cat?: string };
+
+/** A bottom sheet for a drill-down. Tapping outside or pressing Escape closes it. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return <div className="scrim" onClick={onClose}>
+    <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="sheet-head"><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Close">×</button></div>
+      {children}
     </div>
   </div>;
 }

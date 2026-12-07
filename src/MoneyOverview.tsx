@@ -1,5 +1,6 @@
 import "./moneyScreens.css";
 import { GearIcon, RefreshIcon } from "./Chrome.tsx";
+import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import { simulate } from "./lib/moneyEngine.ts";
 import { CashChart } from "./MoneyPlan.tsx";
@@ -22,11 +23,17 @@ const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }>
   info: { cls: "info", icon: "●", word: "Note" },
 };
 
-const Tile = ({ label, value, sub, bad = false }: { label: string; value: string; sub: string; bad?: boolean }) => (
-  <div className={`mo-tile${bad ? " bad" : ""}`} role="group" aria-label={`${label}: ${value}, ${sub}`}>
-    <span>{label}</span><b>{value}</b><em>{sub}</em>
-  </div>
-);
+const Tile = ({ label, value, sub, bad = false, go }: { label: string; value: string; sub: string; bad?: boolean; go?: () => void }) => go
+  ? <button className={`mo-tile tap${bad ? " bad" : ""}`} onClick={go} aria-label={`${label}: ${value}, ${sub}. Open details`}><span>{label}</span><b>{value}</b><em>{sub}</em></button>
+  : <div className={`mo-tile${bad ? " bad" : ""}`} role="group" aria-label={`${label}: ${value}, ${sub}`}><span>{label}</span><b>{value}</b><em>{sub}</em></div>;
+
+/** Where a desk insight sends you: the screen the desk named, else the one that explains its id. */
+const insightGo = (x: Insight): Go | null => {
+  const tab = x.go_tab === "spending" || x.go_tab === "plan" || x.go_tab === "invest" || x.go_tab === "activity" || x.go_tab === "overview" ? x.go_tab : null;
+  if (!tab) return null;
+  const sub = x.go_sub === "spend" || x.go_sub === "bal" || x.go_sub === "tax" || x.go_sub === "mix" || x.go_sub === "out" ? x.go_sub : undefined;
+  return { tab, sub, cat: x.go_cat };
+};
 
 /** The mock's insight shape: a pill, a bold title, a grey explanation. The desk sends `title`; without one, the first clause stands in. */
 const split = (x: Insight): [string, string] => {
@@ -41,7 +48,7 @@ const sparkPath = (v: number[]) => {
 };
 
 /** The navy hero: net worth, its 12-month change and a sparkline. */
-export function MoneyOverview({ m, offline = false, through, onRefresh, onSettings }: { m: MoneyFile; offline?: boolean; through: string; onRefresh: () => void; onSettings: () => void }) {
+export function MoneyOverview({ m, offline = false, through, updated, onRefresh, onSettings, go }: { m: MoneyFile; offline?: boolean; through: string; updated?: string; onRefresh: () => void; onSettings: () => void; go?: (g: Go) => void }) {
   const nw = m.balance_sheet.now.net_worth;
   const trend = m.net_worth?.trend ?? [];
   const chg = m.net_worth?.change_12m;
@@ -52,12 +59,14 @@ export function MoneyOverview({ m, offline = false, through, onRefresh, onSettin
         <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button></span></div>
     <div className="big">{fmtFull(nw)}</div>
     {chg != null && <div className="chg">{chg >= 0 ? "+" : "−"}{fmtFull(Math.abs(chg))} in 12 months{nw - chg > 0 ? ` (${(Math.abs(chg) / (nw - chg) * 100).toFixed(1)}%)` : ""}</div>}
+    {go && <button className="lnk hero-link" onClick={() => go({ tab: "plan", sub: "out" })}>Balance sheet and outlook ›</button>}
+    {updated && <div className="chg upd">{updated}</div>}
     {trend.length > 1 && <svg className="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d={sparkPath(trend)} vectorEffect="non-scaling-stroke" /></svg>}
   </div>;
 }
 
 /** Overview below the hero: tiles, insights and business totals. Bills live in Activity. */
-export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: MoneyFile; file: MoneyFile; plan: PlanState | null | undefined; reviewCount: number; onGo: (tab: "spending" | "plan" | "activity") => void }) {
+export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: MoneyFile; file: MoneyFile; plan: PlanState | null | undefined; reviewCount: number; onGo: (g: Go) => void }) {
   const [saved, spent] = savedSpent(m);
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
@@ -67,25 +76,27 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
   const below = cash.filter((r) => r.cash < m.floor).length;
   return <>
     <div className="mo-tiles">
-      <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="saved / spent, after tax, incl. what is due this month" />
-      <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "plans are over budget" : `at a ${m.plan.target}% savings rate`} bad={free < 0} />
-      <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} />
-      <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} />
+      <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="of regular after-tax pay, year to date and what is due this month" go={() => onGo({ tab: "spending" })} />
+      <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "regular pay does not cover it" : `from regular pay at a ${m.plan.target}% savings rate`} bad={free < 0} go={() => onGo({ tab: "plan", sub: "spend" })} />
+      <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} go={() => onGo({ tab: "plan", sub: "tax" })} />
+      <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} go={() => onGo({ tab: "invest" })} />
     </div>
 
     <h2>Insights</h2>
     {m.insights.length ? <div className="card flush">{m.insights.map((x) => {
       const t = TONE[x.tone] ?? TONE.info;
       const [title, text] = split(x);
-      return <div className="mo-ins" key={x.id}><span className={`chip ${t.cls}`}><span aria-hidden="true">{t.icon} </span>{t.word}</span>
-        <span className="ti">{title}</span>{text && <span className="tx">{text}</span>}</div>;
+      const g = insightGo(x);
+      const body = <><span className={`chip ${t.cls}`}><span aria-hidden="true">{t.icon} </span>{t.word}</span>
+        <span className="ti">{title}</span>{text && <span className="tx">{text}</span>}{g && <span className="go">See details ›</span>}</>;
+      return g ? <button className="mo-ins tap" key={x.id} onClick={() => onGo(g)}>{body}</button> : <div className="mo-ins" key={x.id}>{body}</div>;
     })}</div> : <div className="empty">No insights today.</div>}
 
-    <h2>Monthly average<small>last 3 full months</small></h2>
+    <h2>Monthly average<small>last 3 full months, one-off pay left out</small></h2>
     <div className="mo-tiles t3">
-      <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="regular pay, after tax" />
-      <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="all personal" />
-      <Tile label="Net" value={fmtK(flow.left)} sub="saved" />
+      <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="a month, regular pay, after tax" go={() => onGo({ tab: "spending" })} />
+      <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="a month, all personal" go={() => onGo({ tab: "spending" })} />
+      <Tile label="Net" value={fmtK(flow.left)} sub="a month saved" go={() => onGo({ tab: "spending" })} />
     </div>
 
     {m.businesses.length > 0 && <>
@@ -97,16 +108,16 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
     </>}
 
     {above.length > 0 && <>
-      <h2>Running above usual<button className="lnk" onClick={() => onGo("spending")}>All spending</button></h2>
-      <div className="card flush">{above.map((r) => <div className="mo-step" key={r.name}>
+      <h2>Running above usual<button className="lnk" onClick={() => onGo({ tab: "spending" })}>All spending</button></h2>
+      <div className="card flush">{above.map((r) => <button className="mo-step tap" key={r.name} onClick={() => onGo({ tab: "spending", cat: r.name })}>
         <div className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.d30)}</span></div>
         <Bar value={r.d30} max={Math.max(r.d30, r.usual30)} tone="warn" ticks={[(r.usual30 / Math.max(r.d30, r.usual30)) * 100]} label={`${r.name}: ${fmtFull(r.d30)} in 30 days, usual ${fmtFull(r.usual30)}`} />
         <div className="mo-split"><span className="meta">usual {fmtFull(r.usual30)}</span><span className="chip warn">▲ {Math.round((r.d30 / r.usual30 - 1) * 100)}% above</span></div>
-      </div>)}</div>
+      </button>)}</div>
     </>}
 
     {cash.length > 1 && <>
-      <h2>Cash flow ahead<button className="lnk" onClick={() => onGo("plan")}>Plan</button></h2>
+      <h2>Cash flow ahead<button className="lnk" onClick={() => onGo({ tab: "plan", sub: "out" })}>Plan</button></h2>
       <div className="card">
         <CashChart rows={cash} floor={m.floor} ceiling={m.ceiling} />
         <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}</div>
@@ -114,7 +125,7 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
     </>}
 
     <h2>Needs a look</h2>
-    <button className="card nav-card" onClick={() => onGo("activity")}>
+    <button className="card nav-card" onClick={() => onGo({ tab: "activity" })}>
       <span><b>{reviewCount ? `${reviewCount} charge${reviewCount === 1 ? "" : "s"} to review` : "Nothing to review"}</b>
         <span className="meta">{reviewCount ? "new merchants, large charges, possible duplicates" : "new merchants and large charges show up here"}</span></span>
       <span aria-hidden="true">›</span>

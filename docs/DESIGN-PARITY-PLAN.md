@@ -110,3 +110,18 @@ desk-side change first. For the autoship pipeline: one branch per phase, before 
   Recommendation: follow the mock (navy hero, blue series); keep the green icon only if the two apps must be distinguishable on the home screen.
 - Businesses totals (NCPT, AWT): under Plan > Balance, or dropped from the phone (they are on the desk dashboard)?
 - Insight titles: write them in the desk rules (deterministic, no model), as in the mock.
+
+
+## Round 3 (2026-12-07): clarity, planner scope, drill-downs
+
+Wade: data looked wrong (####, income totals), LTIP out of the spending planner, 3-mo vs 12-mo only make sense as monthly averages with an
+annualized option, more tappable drill-downs.
+- **####**: Bench's label mask turned every 4+ digit run into ####, including years ("LTIP arrives ####-03"). Now only non-year runs.
+- **Income**: one-off pay is judged on the wage line (gross less NCPT's pay-out and AWT), months above 1.35 x the median. May and October
+  each carried about $10k extra, which made 3-month regular-pay savings read 13% when it was about 2%. Spending > Month by month shows all
+  12 months with the wages / NCPT / AWT split, tax, spending and what was left; tap a month for the detail.
+- **Planner**: Plan > Spend runs on regular pay only (`year.lump_net`, `current.lump_net` from the desk). Bonus, LTIP and one-off pay, and the
+  month-by-month cash calendar, moved to Plan > Outlook.
+- **Units**: Spending has Monthly average | Annualized (x12). Columns say 3-mo avg and 12-mo avg; the month table shows totals and says so.
+- **Drill-downs**: insights, Overview tiles, "Running above usual", category rows and the short/long table go somewhere; a category opens a
+  sheet (30 days, usual, both averages, 12-month total, annualized pace, 12 monthly bars, recent charges); a month opens its waterfall.

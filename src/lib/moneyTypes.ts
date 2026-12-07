@@ -8,7 +8,11 @@
 export type Layer = 'need' | 'up' | 'rich' | 'fun';
 export type LineKind = 'habit' | 'health' | 'memory' | 'time';
 
+/** One full month of the household waterfall: where the gross came from, tax, spending, what was left. `lump` = one-off pay month. */
+export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; left: number; lump: boolean }
 export interface SpendLine {
+  series?: number[];      // the 12 full months, oldest first (absent in an older file)
+  cats?: string[];        // the bank categories this line counts, to match its recent charges
   key: string;            // stable id, e.g. "clothing"
   name: string;           // "Clothing"
   layer: Layer;           // need lines are not scored; up, rich, fun are
@@ -33,7 +37,7 @@ export interface Investments {
   fees_year?: number; fees_covered_pct?: number; idle_cash?: number; as_of?: string;
 }
 export interface NoteItem { id: string; nkind: string; bucket: string; date: string; text: string; amount: number | null; miles: number | null; photos: number }
-export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string }
+export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string; go_tab?: string; go_sub?: string; go_cat?: string }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
@@ -55,7 +59,7 @@ export interface MoneyFile {
     match_january: number;   // 401(k) match invested each January
   };
   year: {                    // the plan year (next calendar year, or this one until it ends)
-    label: string; income_net: number; usual_spend: number; saved_base: number; rate_base: number;
+    label: string; income_net: number; lump_net?: number; usual_spend: number; saved_base: number; rate_base: number;
   };
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[] };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[] };
@@ -76,7 +80,8 @@ export interface MoneyFile {
   plan: PlanState;           // saved plan; the editable part
   // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
   // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
-  current?: { month: string; income_net: number; spend: number };
+  current?: { month: string; income_net: number; spend: number; lump_net?: number };
+  monthly?: MonthRow[];      // the last 12 full months, oldest first. Absent in an older file.
 }
 
 // m = index into forecast.months (0-23) when the item was set; ym = its calendar month. `m` shifts as the forecast rolls

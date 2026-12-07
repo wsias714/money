@@ -4,14 +4,15 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, balanceSolve, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 
 type View = "spend" | "bal" | "tax" | "mix" | "out";
 const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"]];
-type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void };
+import type { Go } from "./Chrome.tsx";
+type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void };
 
 const numIn = (s: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
 const sumOf = (a: number[]) => a.reduce((s, v) => s + v, 0);
@@ -22,8 +23,8 @@ function Seg<T extends string | number>({ value, opts, set, label }: { value: T;
   </div>;
 }
 
-function Spend({ m, plan, setPlan }: P) {
-  const rows = simulate(m, plan), y = yearSummary(m, plan);
+function Spend({ m, plan, setPlan, go }: P) {
+  const rows = simulate(m, plan), y = yearSummary(m, plan), oneOff = oneOffPay(m);
   const months = m.forecast.months.slice(0, 12);
   const [name, setName] = useState(""), [amt, setAmt] = useState(""), [mon, setMon] = useState(0);   // mon -1 is the month in progress
   const cur = restOfMonth(m);
@@ -35,7 +36,6 @@ function Spend({ m, plan, setPlan }: P) {
     setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: Math.max(0, mon), ym: mon < 0 ? cur.month : m.forecast.months[mon]?.month, on: true }], next_id: plan.next_id + 1 });
     setName(""); setAmt("");
   };
-  const over = rows.findIndex((r) => r.cash > m.ceiling);
   const lastM = Math.max(0, rows.length - 1);
   return <>
     <div className="card">
@@ -43,7 +43,8 @@ function Spend({ m, plan, setPlan }: P) {
       <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(y.left)}</div>
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
-      {(cur.income > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income)} of pay in (the bonus lands at month end) and {fmtK(cur.spend)} out, in the year and in cash.</div>}
+      {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, in the year and in cash.</div>}
+      <div className="meta">Built on regular pay. One-off pay (bonus, LTIP, extra payments) is forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings rate target</span><span className="mp-ctl">
@@ -84,21 +85,6 @@ function Spend({ m, plan, setPlan }: P) {
         <button className="primary" onClick={add} aria-label="Add plan">Add</button>
       </div>
     </div>
-    <h2>Calendar</h2>
-    <div className="card">
-      {rows.slice(0, 12).map((r) => {
-        const chips: [string, string][] = [];
-        for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
-        if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
-        for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
-        return <div className="mp-cal" key={r.month}>
-          <span className="mp-mon">{monthLabel(r.month)}</span>
-          <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>
-          <b className={r.cash < m.floor ? "bad" : ""}>{fmtK(r.cash)}</b>
-        </div>;
-      })}
-    </div>
-    {over >= 0 && <p className="note">Cash passes your {fmtK(m.ceiling)} ceiling in {monthLabel(rows[over].month)}. The extra is a candidate to invest.</p>}
   </>;
 }
 
@@ -236,7 +222,7 @@ export function CashChart({ rows, floor, ceiling }: { rows: { cash: number; mont
 
 function Outlook({ m, plan }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
-  const rows = simulate(m, plan), shown = rows.slice(0, hz);
+  const rows = simulate(m, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
   const below = shown.filter((r) => r.cash < m.floor).length;
   const bs = m.balance_sheet, keys = Array.from(new Set([...Object.keys(bs.now), ...Object.keys(bs.dec_this), ...Object.keys(bs.dec_next)]));
   const decThis = rows[11], decNext = rows[23];
@@ -253,6 +239,29 @@ function Outlook({ m, plan }: P) {
       <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
+    {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
+      <h2>Bonus, LTIP and one-off pay<small>after tax</small></h2>
+      <div className="card flush">
+        {cur.lump > 0 && <div className="mo-row"><span><span className="t">{monthLabel(cur.month)} month-end pay</span><span className="meta"> · still to land</span></span><span className="mo-num">{fmtK(cur.lump)}</span></div>}
+        {m.income.arrivals.map((a) => <div className="mo-row" key={`${a.kind}-${a.month}`}><span><span className="t">{a.kind}</span><span className="meta"> · {monthLabel(a.month)} · {fmtK(a.gross)} before tax</span></span><span className="mo-num">{fmtK(a.net)}</span></div>)}
+      </div>
+      <p className="note">These are in the cash runway above and the balance sheet below, and left out of the Spend planner, which runs on regular pay.</p>
+    </>}
+    <h2>Month by month<small>cash at month end, with your plans</small></h2>
+    <div className="card">
+      {rows.slice(0, 12).map((r) => {
+        const chips: [string, string][] = [];
+        for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
+        if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
+        for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
+        return <div className="mp-cal" key={r.month}>
+          <span className="mp-mon">{monthLabel(r.month)}</span>
+          <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>
+          <b className={r.cash < m.floor ? "bad" : ""}>{fmtK(r.cash)}</b>
+        </div>;
+      })}
+    </div>
+    {rows.findIndex((r) => r.cash > m.ceiling) >= 0 && <p className="note">Cash passes your {fmtK(m.ceiling)} ceiling in {monthLabel(rows[rows.findIndex((r) => r.cash > m.ceiling)].month)}. The extra is a candidate to invest.</p>}
     <h2>Projected balance sheet</h2>
     <div className="card"><table className="mo-table">
       <thead><tr><th>Line</th><th>Now</th><th>Dec</th><th>Next Dec</th></tr></thead>
@@ -262,8 +271,8 @@ function Outlook({ m, plan }: P) {
   </>;
 }
 
-export default function MoneyPlan(props: P) {
-  const [view, setView] = useState<View>("spend");
+export default function MoneyPlan(props: P & { initial?: View }) {
+  const [view, setView] = useState<View>(props.initial ?? "spend");
   return <div className="mp">
     <Seg label="Plan views" value={view} opts={VIEWS} set={setView} />
     {view === "spend" && <Spend {...props} />}

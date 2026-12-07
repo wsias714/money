@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -171,7 +171,7 @@ test("what is still due this month counts in the plan year and shifts every cash
   const cur = { month: "2029-12", income_net: 100000, spend: 8000 };
   const m = file({ year: { ...base.year, label: "2029" }, current: cur });
   const plain = file({ year: { ...base.year, label: "2029" } });
-  assert.deepEqual(restOfMonth(m), { month: "2029-12", income: 100000, spend: 8000 });
+  assert.deepEqual(restOfMonth(m), { month: "2029-12", income: 100000, spend: 8000, lump: 0 });
   assert.equal(yearSummary(m, plan()).income, 150000 + 100000);
   assert.equal(yearSummary(m, plan()).usual, 90000 + 8000);
   const lift = simulate(m, plan())[0].cash - simulate(plain, plan())[0].cash;
@@ -187,4 +187,13 @@ test("a plan dated this month comes out of cash from the first forecast month an
   assert.equal(itemIndex(m, item), -1);
   assert.equal(simulate(m, plan({ plans: [item] }))[0].cash, simulate(m, plan())[0].cash - 6000);
   assert.equal(yearSummary(m, plan({ plans: [item] })).planned, 6000);
+});
+
+
+test("the planner is built on regular pay: one-off pay in the year and in the month in progress is left out, and shown as its own figure", () => {
+  const m = file({ year: { label: "2030", income_net: 150000, lump_net: 30000, usual_spend: 90000, saved_base: 60000, rate_base: 0.4 },
+                   current: { month: "2030-12", income_net: 100000, spend: 8000, lump_net: 90000 } });
+  assert.equal(yearSummary(m, plan()).income, 150000 - 30000 + (100000 - 90000));
+  assert.equal(oneOffPay(m), 30000 + 90000);
+  assert.equal(oneOffPay(file({ year: { label: "2030", income_net: 1, lump_net: 5, usual_spend: 1, saved_base: 0, rate_base: 0 }, current: { month: "2029-12", income_net: 9, spend: 1, lump_net: 9 } })), 5);   // a month outside the plan year is not in it
 });
