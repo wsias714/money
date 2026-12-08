@@ -8,6 +8,7 @@ import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from 
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { CategoryPage, VendorPage } from "./MoneyDrill.tsx";
+import type { Sender } from "./Answer.tsx";
 import { monthName } from "./lib/moneyCharges.ts";
 
 type Per = "3m" | "12m";
@@ -96,7 +97,7 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
 }
 
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string }) {
+export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
@@ -139,8 +140,8 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
         <h2>{top.name}</h2>
       </div>
       {top.k === "cat"
-        ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
-        : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
+        ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} can={can} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
+        : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} can={can} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
     </>;
   }
   return <>

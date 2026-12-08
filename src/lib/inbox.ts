@@ -22,7 +22,9 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; label: string }     // a new group, made and linked
-  | { v: 1; id: string; kind: "money_link"; created: string; txn: string; note: string }      // the row's note ("" clears it)
+  | { v: 1; id: string; kind: "money_link"; created: string; txn: string; note: string }
+  | { v: 1; id: string; kind: "money_group"; created: string; group: string; label: string }   // rename a group made on the phone
+  | { v: 1; id: string; kind: "money_group"; created: string; group: string; delete: true }    // delete it (its charges are unlinked)      // the row's note ("" clears it)
   | { v: 1; id: string; kind: "money_unrule"; created: string; key: string; revert: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
@@ -87,6 +89,11 @@ export const moneyGroup = (txn: string, label: string, now = new Date(), id = uu
 /** A note on one bank row (Wade 12-08); an empty one clears it. */
 export const moneyTxnNote = (txn: string, note: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_link", txn, note: note.trim().slice(0, 200) });
+
+export const moneyGroupRename = (group: string, label: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_group", group, label: label.trim().replace(/\s+/g, " ").slice(0, 40) });
+export const moneyGroupDelete = (group: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_group", group, delete: true });
 
 /** The whole editable Money plan; Bench refuses it when base_version is not the plan version it holds. */
 export const moneyPlan = (state: PlanState, base_version: number, now = new Date(), id = uuid()): Payload =>

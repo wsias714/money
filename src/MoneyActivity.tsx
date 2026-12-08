@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
+import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -12,11 +12,13 @@ import type { DocSender } from "./MoneyTaxDocs.tsx";
 
 const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
-function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean }) {
+export type ChargeRow = { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string };
+
+/** Everything you can do to one charge: recategorize (and make a merchant rule), put it in a group, leave a note. Works on any charge with an id, whatever its age. */
+export function ChargeEditor({ row, data, send, can }: { row: ChargeRow; data: Money; send: Sender; can: boolean }) {
   const choices = data.choices;
   const startBucket = choices && row.bucket in choices ? row.bucket : Object.keys(choices ?? {})[0] ?? row.bucket;
   const inList = (b: string, c: string) => (choices?.[b] ?? []).includes(c);
-  const [open, setOpen] = useState(false);
   const [bucket, setBucket] = useState(startBucket);
   // start on the row's own category only when the picker offers it, so what is shown is what gets sent
   const [category, setCategory] = useState(inList(startBucket, row.category) ? row.category : choices?.[startBucket]?.[0] ?? "");
@@ -32,7 +34,6 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
     setSent(!message);
   };
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
-  const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
   const [rule, setRule] = useState(false);
   const key = merchantKey(row.merchant);
   const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
@@ -46,15 +47,7 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   const saveNote = () => go(moneyTxnNote(row.id, note));
   const makeGroup = () => go(moneyGroup(row.id, group));
   const undo = () => go(moneyUndo(row.id));
-  return <div className="hs-rec">
-    <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-      <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
-    </button>
-    <div className="meta money-meta">{row.bucket} / {row.category}
-      {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
-      {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void link(suggestedFor)} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
-    {savedNote && !open && <div className="meta money-meta money-note">Note: {savedNote}</div>}
-    {open && <div className="hs-rec-body">
+  return <div className="hs-rec-body">
       {canEdit ? <>
         <label className="field">Bucket<select className="ans" value={bucket} onChange={(e) => { setBucket(e.target.value); setCategory(choices?.[e.target.value]?.[0] ?? ""); }}>
           {Object.keys(choices ?? {}).map((key) => <option key={key} value={key}>{key}</option>)}
@@ -81,7 +74,40 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
         <div className="row"><button disabled={!can || note.trim() === savedNote.trim()} onClick={() => void saveNote()}>{note.trim() || !savedNote ? "Save note" : "Clear note"}</button></div></div>
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
       {err && <div className="meta err">{err}</div>}
-    </div>}
+    </div>;
+}
+
+/** Rename or delete a group made on the phone. Delete asks twice; the charges stay, only the grouping goes. */
+function GroupTools({ gkey, label, send, can }: { gkey: string; label: string; send: Sender; can: boolean }) {
+  const [name, setName] = useState(label);
+  const [sure, setSure] = useState(false);
+  const [msg, setMsg] = useState("");
+  const run = async (p: Parameters<Sender>[0], ok: string) => { const m = await send(p); setMsg(m || ok); setSure(false); };
+  return <div className="hs-link">
+    <div className="row mo-newgroup"><input className="ans" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={`New name for ${label}`} />
+      <button disabled={!can || !name.trim() || name.trim() === label} onClick={() => void run(moneyGroupRename(gkey, name), "Rename sent. The desk applies it within 15 minutes.")}>Rename</button></div>
+    <div className="row">{sure
+      ? <><button className="danger" disabled={!can} onClick={() => void run(moneyGroupDelete(gkey), "Delete sent. The desk applies it within 15 minutes.")}>Yes, delete {label}</button><button onClick={() => setSure(false)}>Keep it</button></>
+      : <button disabled={!can} onClick={() => setSure(true)}>Delete this group</button>}</div>
+    {sure && <div className="meta">The charges stay; they just stop being in this group.</div>}
+    {msg && <div className="meta ok">{msg}</div>}
+  </div>;
+}
+
+function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean }) {
+  const [open, setOpen] = useState(false);
+  const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
+  const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
+  const savedNote = lk?.notes?.[row.id] ?? "";
+  return <div className="hs-rec">
+    <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
+    </button>
+    <div className="meta money-meta">{row.bucket} / {row.category}
+      {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
+      {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void send(moneyLink(row.id, suggestedFor, false))} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
+    {savedNote && !open && <div className="meta money-meta money-note">Note: {savedNote}</div>}
+    {open && <ChargeEditor row={row} data={data} send={send} can={can} />}
   </div>;
 }
 
@@ -127,6 +153,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
           {(s.rows?.length ?? 0) > 0 ? <div className="card flush">{s.rows!.map((r, i) => <div className="mo-row" key={`${r.date}-${i}`}>
             <span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{money(r.amount)}</span></div>)}</div>
             : s.rows ? <div className="empty">No charges linked yet.</div> : null}
+          {data!.links!.targets.find((t) => t.key === s.key)?.own && <GroupTools gkey={s.key} label={s.label} send={send} can={can} />}
         </details>)}
         <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>

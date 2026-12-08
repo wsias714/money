@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyGroup, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -118,4 +118,9 @@ test("a tax document is uploaded first and the request that names it second", as
 test("moneyUnrule names the merchant rule key and whether to put its changes back", () => {
   assert.deepEqual(moneyUnrule("sprouts farmers mkt", true, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_unrule", key: "sprouts farmers mkt", revert: true });
   assert.equal(moneyUnrule("sprouts farmers mkt", false, now, ID).revert, false);
+});
+
+test("moneyGroupRename and moneyGroupDelete are money_group messages", () => {
+  assert.deepEqual(moneyGroupRename("trip", "  Disney   2026 ", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", label: "Disney 2026" });
+  assert.deepEqual(moneyGroupDelete("trip", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", delete: true });
 });

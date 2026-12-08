@@ -314,3 +314,4 @@ label.check input { margin-top: 3px; width: 18px; height: 18px; }
 .hs-link textarea.ans { width: 100%; min-height: 64px; resize: vertical; }
 .mo-col.dim .mo-colbar i { opacity: .25; }
 tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
+.sheet .hs-rec-body { padding-left: 0; }
