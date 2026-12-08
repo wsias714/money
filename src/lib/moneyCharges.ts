@@ -1,0 +1,59 @@
+// Pure helpers for the spending drill-down pages: everything is worked out from the desk's list of charges
+// (spend.charges, newest first). No DOM.
+import type { Charge } from "./moneyTypes.ts";
+
+const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const mon3 = (ym: string) => MON3[Number(ym.slice(5, 7)) - 1] ?? ym;
+export const monthName = (ym: string) => `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][Number(ym.slice(5, 7)) - 1] ?? ym} ${ym.slice(0, 4)}`;
+
+/** The 12 full months before the month of `through` (oldest first), then that month itself (so far). */
+export function monthsThrough(through: string): string[] {
+  const m = /^(\d{4})-(\d{2})/.exec(through);
+  if (!m) return [];
+  let y = Number(m[1]), mo = Number(m[2]);
+  const out = [`${y}-${String(mo).padStart(2, "0")}`];
+  for (let i = 0; i < 12; i++) {
+    mo -= 1;
+    if (mo < 1) { mo = 12; y -= 1; }
+    out.unshift(`${y}-${String(mo).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+/** Dollars per month, in the order of `months`. */
+export function seriesOf(charges: Charge[], months: string[]): number[] {
+  const at = new Map(months.map((ym, i) => [ym, i] as const));
+  const out = months.map(() => 0);
+  for (const c of charges) { const i = at.get(c.d.slice(0, 7)); if (i != null) out[i] += c.a; }
+  return out.map((v) => Math.round(v * 100) / 100);
+}
+
+export interface VendorRow { name: string; n12: number; n3: number; count: number; last: string }
+/** Vendors in these charges, biggest 12-month total first. `months` is the 13-month list (last = month so far, left out of totals). */
+export function vendorsOf(charges: Charge[], months: string[]): VendorRow[] {
+  const full = new Set(months.slice(0, 12)), last3 = new Set(months.slice(9, 12));
+  const by = new Map<string, VendorRow>();
+  for (const c of charges) {
+    const r = by.get(c.v) ?? { name: c.v, n12: 0, n3: 0, count: 0, last: "" };
+    const ym = c.d.slice(0, 7);
+    if (full.has(ym)) r.n12 += c.a;
+    if (last3.has(ym)) r.n3 += c.a / 3;
+    r.count += 1;
+    if (c.d > r.last) r.last = c.d;
+    by.set(c.v, r);
+  }
+  return [...by.values()].sort((a, b) => b.n12 - a.n12 || b.count - a.count);
+}
+
+export interface MonthGroup { month: string; total: number; rows: Charge[] }
+/** Charges grouped by month, newest first (the input is already newest first). */
+export function groupByMonth(charges: Charge[]): MonthGroup[] {
+  const out: MonthGroup[] = [];
+  for (const c of charges) {
+    const ym = c.d.slice(0, 7);
+    let g = out[out.length - 1];
+    if (!g || g.month !== ym) { g = { month: ym, total: 0, rows: [] }; out.push(g); }
+    g.total += c.a; g.rows.push(c);
+  }
+  return out;
+}

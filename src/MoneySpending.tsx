@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./moneyScreens.css";
 import type { FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
-import { centsSaved, fmtFull, fmtK, LAYER_LABEL, shortDate, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
+import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { CategoryPage, VendorPage } from "./MoneyDrill.tsx";
 
 type Per = "3m" | "12m";
 type Unit = "month" | "year";   // every average is per month; "year" multiplies it by twelve and says so
@@ -61,73 +62,13 @@ function LineRow({ l, band, k, open }: { l: SpendLine; band: number; k: number; 
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 
-/** Vendor rows: name, 12-month total, 3-month monthly pace. Totals only; a tap (when given) opens the 12-month bars. */
+/** Vendor rows: name, 12-month total, 3-month monthly pace. A tap (when given) opens the vendor's page. */
 function VendorRows({ rows, open }: { rows: VendorTotal[]; open?: (v: VendorTotal) => void }) {
   return <div className="card flush">{rows.map((v) => {
     const body = <><span className="t">{v.name}</span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></>;
     return open && v.series?.length ? <button key={v.name} className="mo-row tap" onClick={() => open(v)} aria-label={`${v.name}: details`}><span className="mo-split">{body}</span></button>
       : <div className="mo-row" key={v.name}>{body}</div>;
   })}</div>;
-}
-
-/** One vendor: 12 months of bars with the totals. */
-function VendorSheet({ v, months, onClose }: { v: VendorTotal; months: string[]; onClose: () => void }) {
-  const series = v.series ?? [];
-  const top = Math.max(1, ...series);
-  return <Sheet title={v.name} onClose={onClose}>
-    <div className="card flush">
-      <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(v.n12)}</span></div>
-      <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(v.n12 / 12)}</span></div>
-      <div className="mo-row"><span className="t">3-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(v.n3)}</span></div>
-    </div>
-    {series.length > 0 && <>
-      <h2>Month by month</h2>
-      <div className="card"><div className="mo-bars" role="img" aria-label={`${v.name} by month, highest ${fmtFull(top)}`}>
-        {series.map((x, i) => <i key={i} className={i === series.length - 1 ? "cur" : ""} data-h={Math.round((x / top) * 100)} />)}
-      </div>
-      {series.length === 12 && months.length === 12 && <div className="mo-split meta"><span>{monthLabel(months[0])}</span><span>{monthLabel(months[11])}: {fmtFull(series[11])}</span></div>}</div>
-    </>}
-    <p className="note">Totals over the last 12 full months for this vendor, across every spending line. NCPT and the nanny are left out.</p>
-  </Sheet>;
-}
-
-/** One spending line: this month against usual, the averages both ways, 12 months of bars, and the recent charges that count in it. */
-function CategorySheet({ m, name, recent, onClose }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; onClose: () => void }) {
-  const l = m.spend.lines.find((x) => x.name === name);
-  const tr = m.trends.find((x) => x.name === name);
-  const d30 = l?.n30 ?? tr?.d30 ?? 0, usual = l?.usual30 ?? tr?.usual30 ?? 0, a3 = l?.n3 ?? tr?.m3 ?? 0, a12 = l ? l.n12 / 12 : tr?.m12 ?? 0;
-  const series = l?.series ?? [];
-  const top = Math.max(1, ...series);
-  const cats = new Set((l?.cats ?? []).map((c) => c.toLowerCase()));
-  const charges = cats.size ? recent.filter((r) => cats.has(r.category.toLowerCase())).slice(0, 8) : [];
-  const months = m.monthly?.map((r) => r.month) ?? [];
-  const labels = series.length === 12 && months.length === 12 ? months : [];
-  return <Sheet title={name} onClose={onClose}>
-    <div className="card flush">
-      <div className="mo-row"><span className="t">Last 30 days</span><span className="mo-num">{fmtFull(d30)}</span></div>
-      <div className="mo-row"><span className="t">Usual for 30 days</span><span className="mo-num">{fmtFull(usual)}</span></div>
-      <div className="mo-row"><span className="t">3-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(a3)}</span></div>
-      <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(a12)}</span></div>
-      <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(a12 * 12)}</span></div>
-      <div className="mo-row"><span className="t">3-month pace<span className="meta"> annualized</span></span><span className="mo-num">{fmtFull(a3 * 12)}</span></div>
-    </div>
-    {series.length > 0 && <>
-      <h2>Month by month</h2>
-      <div className="card"><div className="mo-bars" role="img" aria-label={`${name} by month, highest ${fmtFull(top)}`}>
-        {series.map((v, i) => <i key={i} className={i === series.length - 1 ? "cur" : ""} data-h={Math.round((v / top) * 100)} />)}
-      </div>
-      {labels.length > 0 && <div className="mo-split meta"><span>{monthLabel(labels[0])}</span><span>{monthLabel(labels[11])}: {fmtFull(series[11])}</span></div>}</div>
-    </>}
-    {(l?.merchants?.length ?? 0) > 0 && <>
-      <h2>Top vendors<span className="meta"> last 12 months</span></h2>
-      <VendorRows rows={l!.merchants!} />
-    </>}
-    {charges.length > 0 && <>
-      <h2>Recent charges</h2>
-      <div className="card flush">{charges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div>
-    </>}
-    {!l && <p className="note">Needs is everything that is not one of the ten lines: mortgage interest, insurance, utilities, taxes spread over the year.</p>}
-  </Sheet>;
 }
 
 /** One month: where the gross came from, what went out, what was kept, and why it is called one-off pay. */
@@ -151,9 +92,21 @@ function MonthSheet({ r, regular, onClose }: { r: MonthRow; regular: number; onC
 export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
-  const [cat, setCat] = useState<string | null>(focusCat ?? null);
   const [month, setMonth] = useState<MonthRow | null>(null);
-  const [vendor, setVendor] = useState<VendorTotal | null>(null);
+  // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
+  // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
+  type Drill = { k: "cat" | "vendor"; name: string };
+  const [stack, setStack] = useState<Drill[]>(focusCat ? [{ k: "cat", name: focusCat }] : []);
+  const scrolls = useRef<number[]>([]);
+  useEffect(() => { if (focusCat) window.history.pushState({ moDrill: 1 }, ""); }, [focusCat]);
+  useEffect(() => {
+    const pop = () => setStack((s) => { if (!s.length) return s; const y = scrolls.current.pop() ?? 0; requestAnimationFrame(() => window.scrollTo(0, y)); return s.slice(0, -1); });
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  const drill = (d: Drill) => { scrolls.current.push(window.scrollY); window.history.pushState({ moDrill: 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
+  const setCat = (name: string) => drill({ k: "cat", name });
+  const setVendor = (v: VendorTotal) => drill({ k: "vendor", name: v.name });
   const k = unit === "year" ? 12 : 1;
   const [lumps, setLumps] = useState<"without" | "with">("without");
   const raw = m.top_line[per]?.[lumps === "with" ? "with_lumps" : "without_lumps"];
@@ -162,6 +115,19 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
   const last30 = m.trends.reduce((s, r) => s + r.d30, 0), usual30 = m.trends.reduce((s, r) => s + r.usual30, 0);
   const vs = last30 - usual30;
   const f3 = m.top_line["3m"].without_lumps, f12 = m.top_line["12m"].without_lumps;
+  const top = stack[stack.length - 1];
+  if (top) {
+    const prev = stack.length > 1 ? stack[stack.length - 2].name : "Spending";
+    return <>
+      <div className="mo-pagehead">
+        <button className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
+        <h2>{top.name}</h2>
+      </div>
+      {top.k === "cat"
+        ? <CategoryPage key={`c-${top.name}`} m={m} name={top.name} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
+        : <VendorPage key={`v-${top.name}`} m={m} name={top.name} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
+    </>;
+  }
   return <>
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
@@ -222,14 +188,12 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
       {m.spend.merchants!.length > 8 && <details className="more"><summary>All vendors ({m.spend.merchants!.length})</summary>
         <VendorRows rows={m.spend.merchants!.slice(8)} open={setVendor} />
       </details>}
-      <p className="note">Per vendor, across every spending line; the small figure is the 3-month monthly pace. NCPT and the nanny are left out. Tap one for its 12 months.</p>
+      <p className="note">Per vendor, across every spending line; the small figure is the 3-month monthly pace. NCPT and the nanny are left out. Tap one for its page: the bars, and every charge.</p>
     </>}
 
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
       <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} k={k} open={() => setCat(l.name)} />)}</div>
     </details>}
-    {cat && <CategorySheet m={m} name={cat} recent={recent} onClose={() => setCat(null)} />}
-    {vendor && <VendorSheet v={vendor} months={m.monthly?.map((r) => r.month) ?? []} onClose={() => setVendor(null)} />}
     {month && <MonthSheet r={month} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} onClose={() => setMonth(null)} />}
   </>;
 }
