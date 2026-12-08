@@ -8,6 +8,7 @@ import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from 
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { CategoryPage, VendorPage } from "./MoneyDrill.tsx";
+import { monthName } from "./lib/moneyCharges.ts";
 
 type Per = "3m" | "12m";
 type Unit = "month" | "year";   // every average is per month; "year" multiplies it by twelve and says so
@@ -72,7 +73,10 @@ function VendorRows({ rows, open }: { rows: VendorTotal[]; open?: (v: VendorTota
 }
 
 /** One month: where the gross came from, what went out, what was kept, and why it is called one-off pay. */
-function MonthSheet({ r, regular, onClose }: { r: MonthRow; regular: number; onClose: () => void }) {
+function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: number; m: MoneyFile; open: (line: string, month: string) => void; onClose: () => void }) {
+  const where = new Map<string, number>();
+  for (const c of m.spend.charges ?? []) if (c.d.startsWith(r.month)) where.set(c.k, (where.get(c.k) ?? 0) + c.a);
+  const name = (k: string) => k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === k)?.name ?? k;
   const rate = r.gross - r.taxes > 0 ? Math.round((r.left / (r.gross - r.taxes)) * 100) : 0;
   return <Sheet title={monthLabel(r.month)} onClose={onClose}>
     <div className="card flush">
@@ -84,6 +88,9 @@ function MonthSheet({ r, regular, onClose }: { r: MonthRow; regular: number; onC
       <div className="mo-row"><span className="t">Spent</span><span className="mo-num">{fmtFull(r.spend)}</span></div>
       <div className="mo-row"><span className="t">Left</span><b className={`mo-num ${r.left < 0 ? "down" : ""}`}>{fmtFull(r.left)}</b></div>
     </div>
+    {where.size > 0 && <><h2>Where it went<small>tap a line for its charges</small></h2>
+      <div className="card flush">{[...where.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => open(name(k), r.month)}><span className="mo-split"><span className="t">{name(k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div>
+      <p className="note">{monthName(r.month)} charges by spending line: money out of the bank, NCPT and the nanny left out. It can add up to less than Spent above, which also spreads some costs (mortgage interest, taxes) across the year.</p></>}
     <p className="note">{rate}% of after-tax income kept this month.{r.lump ? (r.paychecks ?? 0) >= 3 ? ` Three paychecks landed this month (pay is every other Friday, so two months a year have three). That is ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}). It is real pay and it counts in the year; the typical-month figures leave it out so one month does not flatter them.` : ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
   </Sheet>;
 }
@@ -95,7 +102,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
   const [month, setMonth] = useState<MonthRow | null>(null);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
-  type Drill = { k: "cat" | "vendor"; name: string };
+  type Drill = { k: "cat" | "vendor"; name: string; month?: string };
   const [stack, setStack] = useState<Drill[]>(focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
   useEffect(() => { if (focusCat) window.history.pushState({ moDrill: 1 }, ""); }, [focusCat]);
@@ -124,8 +131,8 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
         <h2>{top.name}</h2>
       </div>
       {top.k === "cat"
-        ? <CategoryPage key={`c-${top.name}`} m={m} name={top.name} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
-        : <VendorPage key={`v-${top.name}`} m={m} name={top.name} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
+        ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
+        : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
     </>;
   }
   return <>
@@ -152,8 +159,8 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
       <div className="card flush">
         <table className="mo-table">
           <thead><tr><th scope="col">Month</th><th scope="col">Gross</th><th scope="col">Tax</th><th scope="col">Spent</th><th scope="col">Left</th></tr></thead>
-          <tbody>{m.monthly!.map((r) => <tr key={r.month} className={r.lump ? "lump" : ""}>
-            <th scope="row" className="t"><button className="tap" onClick={() => setMonth(r)} aria-label={`${monthLabel(r.month)}: details`}>{monthLabel(r.month).replace(/ \d{4}$/, "")}{r.lump && <span className="chip warn">{(r.paychecks ?? 0) >= 3 ? "3 paychecks" : "one-off"}</span>}</button></th>
+          <tbody>{m.monthly!.map((r) => <tr key={r.month} className={r.lump ? "lump tapr" : "tapr"} onClick={() => setMonth(r)}>
+            <th scope="row" className="t"><button className="tap" onClick={(e) => { e.stopPropagation(); setMonth(r); }} aria-label={`${monthLabel(r.month)}: details`}>{monthLabel(r.month).replace(/ \d{4}$/, "")}{r.lump && <span className="chip warn">{(r.paychecks ?? 0) >= 3 ? "3 paychecks" : "one-off"}</span>}</button></th>
             <td>{fmtK(r.gross)}</td><td>{fmtK(r.taxes)}</td><td>{fmtK(r.spend)}</td><td className={r.left < 0 ? "flag" : ""}>{fmtK(r.left)}</td>
           </tr>)}
           <tr className="tot"><th scope="row" className="t">12-month total</th>
@@ -168,8 +175,8 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     {m.trends.length ? <div className="card flush">
       <table className="mo-table">
         <thead><tr><th scope="col">{unit === "year" ? "Per year" : "Per month"}</th><th scope="col">30 days</th><th scope="col">3-mo avg</th><th scope="col">12-mo avg</th></tr></thead>
-        <tbody>{m.trends.map((r) => { const u = vsUsual(r.d30, r.usual30, assume(m).usual), up = u.state === "above" && r.d30 - r.usual30 >= 100, down = u.state === "below" && r.usual30 - r.d30 >= 100; return <tr key={r.name}>
-          <th scope="row" className="t"><button className="tap" onClick={() => setCat(r.name)} aria-label={`${r.name}: details`}>{r.name}</button></th>
+        <tbody>{m.trends.map((r) => { const u = vsUsual(r.d30, r.usual30, assume(m).usual), up = u.state === "above" && r.d30 - r.usual30 >= 100, down = u.state === "below" && r.usual30 - r.d30 >= 100; return <tr key={r.name} className="tapr" onClick={() => setCat(r.name)}>
+          <th scope="row" className="t"><button className="tap" onClick={(e) => { e.stopPropagation(); setCat(r.name); }} aria-label={`${r.name}: details`}>{r.name}</button></th>
           <td className={up ? "flag" : down ? "okc" : ""}>{up && <span aria-hidden="true">▲ </span>}{down && <span aria-hidden="true">▼ </span>}{fmtK(r.d30 * k)}{(up || down) && <span className="mo-sr"> ({up ? "above" : "below"} usual {fmtK(r.usual30 * k)})</span>}</td>
           <td>{fmtK(r.m3 * k)}</td><td>{fmtK(r.m12 * k)}</td>
         </tr>; })}</tbody>
@@ -194,6 +201,6 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
       <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} k={k} open={() => setCat(l.name)} />)}</div>
     </details>}
-    {month && <MonthSheet r={month} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} onClose={() => setMonth(null)} />}
+    {month && <MonthSheet r={month} m={m} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} open={(line, ym) => { setMonth(null); drill({ k: "cat", name: line, month: ym }); }} onClose={() => setMonth(null)} />}
   </>;
 }

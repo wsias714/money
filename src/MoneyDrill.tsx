@@ -7,26 +7,27 @@ import type { VendorRow } from "./lib/moneyCharges.ts";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
 
-/** Twelve full months and the month so far as tappable bars: the tapped month's figure sits above, the 12-month average beside it. */
-export function MonthBars({ vals, months, label, partial }: { vals: number[]; months: string[]; label: string; partial: boolean }) {
-  const [sel, setSel] = useState(partial ? vals.length - 2 : vals.length - 1);   // start on the last full month; the month so far is one tap away
+/** Twelve full months and the month so far as tappable bars. Tap a month to see its charges (the page lists them under the chart); tap it again to clear. */
+export function MonthBars({ vals, months, label, partial, sel, setSel }: { vals: number[]; months: string[]; label: string; partial: boolean; sel: number | null; setSel: (i: number | null) => void }) {
   const top = Math.max(1, ...vals);
   const full = partial ? vals.slice(0, -1) : vals;
   const avg = full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0;
-  const i = Math.min(sel, vals.length - 1);
+  const last = vals.length - 1;
   return <div className="card mo-chartcard">
     <div className="mo-readout">
-      <span><b>{fmtFull(vals[i] ?? 0)}</b> <span className="meta">{monthName(months[i] ?? "")}{partial && i === vals.length - 1 ? " so far" : ""}</span></span>
+      {sel == null
+        ? <span><b>{fmtFull(full.reduce((a, b) => a + b, 0))}</b> <span className="meta">last 12 months</span></span>
+        : <span><b>{fmtFull(vals[sel] ?? 0)}</b> <span className="meta">{monthName(months[sel] ?? "")}{partial && sel === last ? " so far" : ""}</span></span>}
       <span className="meta">avg {fmtFull(avg)}/mo</span>
     </div>
-    <div className="mo-cols" role="group" aria-label={`${label} by month, tap a month. Highest ${fmtFull(top)}`}>
-      {vals.map((v, j) => <button key={months[j] ?? j} className={`mo-col${j === i ? " on" : ""}${partial && j === vals.length - 1 ? " part" : ""}`}
-        aria-pressed={j === i} aria-label={`${monthName(months[j] ?? "")}: ${fmtFull(v)}`} onClick={() => setSel(j)}>
+    <div className="mo-cols" role="group" aria-label={`${label} by month. Tap a month to list its charges. Highest ${fmtFull(top)}`}>
+      {vals.map((v, j) => <button key={months[j] ?? j} className={`mo-col${j === sel ? " on" : ""}${sel != null && j !== sel ? " dim" : ""}${partial && j === last ? " part" : ""}`}
+        aria-pressed={j === sel} aria-label={`${monthName(months[j] ?? "")}: ${fmtFull(v)}. Show its charges`} onClick={() => setSel(j === sel ? null : j)}>
         <span className="mo-colbar"><i data-h={v > 0 ? Math.max(2, Math.round((v / top) * 100)) : 0} /></span>
         <span className="mo-colm">{mon3(months[j] ?? "").slice(0, 3)}</span>
       </button>)}
     </div>
-    <div className="mo-split meta"><span>{fmtFull(top)} at the top</span><span>{partial ? "last bar: month so far" : ""}</span></div>
+    <div className="mo-split meta"><span>{sel == null ? "Tap a month to see its charges" : "Tap it again to clear"}</span><span>{partial ? "last bar: month so far" : ""}</span></div>
   </div>;
 }
 
@@ -60,10 +61,24 @@ function ChargeHistory({ charges, title, meta, open, filterable }: { charges: Ch
   </>;
 }
 
+/** The charges of the month picked on the bars, right under the chart. */
+function MonthCharges({ charges, month, title, meta, open, clear }: { charges: Charge[]; month: string; title: (c: Charge) => string; meta: (c: Charge) => string; open?: (c: Charge) => void; clear: () => void }) {
+  const rows = charges.filter((c) => c.d.startsWith(month));
+  const total = rows.reduce((a, c) => a + c.a, 0);
+  return <>
+    <div className="mo-mh"><span>{monthName(month)}<span className="meta"> · {rows.length} charge{rows.length === 1 ? "" : "s"}</span></span><span>{fmtFull(total)}</span></div>
+    {rows.length ? <div className="card flush">{rows.map((c, i) => {
+      const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>;
+      return open ? <button key={`${c.d}-${i}`} className="mo-row tap" onClick={() => open(c)}>{body}</button> : <div className="mo-row" key={`${c.d}-${i}`}>{body}</div>;
+    })}</div> : <div className="empty">No charges that month.</div>}
+    <button className="btn mo-more" onClick={clear}>Show all months</button>
+  </>;
+}
+
 const lineName = (m: MoneyFile, k: string) => k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === k)?.name ?? k;
 
 /** One spending line (or Needs): this month against usual, the bars, its vendors, and every charge. */
-export function CategoryPage({ m, name, recent, openVendor }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; openVendor: (v: string) => void }) {
+export function CategoryPage({ m, name, recent, openVendor, month }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; openVendor: (v: string) => void; month?: string }) {
   const l = m.spend.lines.find((x) => x.name === name);
   const key = l?.key ?? (name === "Needs" ? "needs" : "");
   const tr = m.trends.find((x) => x.name === name);
@@ -75,6 +90,7 @@ export function CategoryPage({ m, name, recent, openVendor }: { m: MoneyFile; na
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
   const vendors = useMemo(() => vendorsOf(charges, months), [charges, months]);
   const cats = new Set((l?.cats ?? []).map((c) => c.toLowerCase()));
+  const [sel, setSel] = useState<number | null>(() => { const i = month ? months.indexOf(month) : -1; return i >= 0 ? i : null; });
   const oldCharges = !have && cats.size ? recent.filter((r) => cats.has(r.category.toLowerCase())).slice(0, 8) : [];
   return <>
     <div className="card flush">
@@ -84,7 +100,8 @@ export function CategoryPage({ m, name, recent, openVendor }: { m: MoneyFile; na
       <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(a12)}</span></div>
       <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(a12 * 12)}</span></div>
     </div>
-    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} /></>}
+    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} sel={sel} setSel={setSel} />
+      {have && sel != null && <MonthCharges charges={charges} month={months[sel]} open={(c) => openVendor(c.v)} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSel(null)} />}</>}
     {vendors.length > 0 && <><h2>Vendors<span className="meta"> last 12 months</span></h2><VendorList rows={vendors} open={openVendor} /></>}
     {charges.length > 0 && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>
       <ChargeHistory charges={charges} filterable open={(c) => openVendor(c.v)} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}`} /></>}
@@ -96,7 +113,7 @@ export function CategoryPage({ m, name, recent, openVendor }: { m: MoneyFile; na
 }
 
 /** One vendor: totals, the bars, which lines it counts in, and every charge. */
-export function VendorPage({ m, name, vt, openCat }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void }) {
+export function VendorPage({ m, name, vt, openCat, month }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void; month?: string }) {
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
   const charges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.v === name), [m.spend.charges, name]);
   const have = charges.length > 0;
@@ -106,6 +123,7 @@ export function VendorPage({ m, name, vt, openCat }: { m: MoneyFile; name: strin
   const n12 = full.reduce((a, b) => a + b, 0), n3 = full.slice(-3).reduce((a, b) => a + b, 0) / 3;
   const biggest = charges.reduce((a, c) => Math.max(a, c.a), 0);
   const count12 = charges.filter((c) => months.slice(0, 12).includes(c.d.slice(0, 7))).length;
+  const [sel, setSel] = useState<number | null>(() => { const i = month ? months.indexOf(month) : -1; return i >= 0 ? i : null; });
   const byLine = useMemo(() => {
     const t = new Map<string, number>();
     for (const c of charges) t.set(c.k, (t.get(c.k) ?? 0) + c.a);
@@ -119,7 +137,8 @@ export function VendorPage({ m, name, vt, openCat }: { m: MoneyFile; name: strin
       {have && <div className="mo-row"><span className="t">Charges<span className="meta"> last 12 months</span></span><span className="mo-num">{count12}{count12 ? <small> avg {fmtFull(n12 / count12)}</small> : null}</span></div>}
       {have && <div className="mo-row"><span className="t">Biggest charge</span><span className="mo-num">{fmtFull(biggest)}</span></div>}
     </div>
-    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} /></>}
+    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} sel={sel} setSel={setSel} />
+      {have && sel != null && <MonthCharges charges={charges} month={months[sel]} open={(c) => openCat(lineName(m, c.k))} title={(c) => lineName(m, c.k)} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSel(null)} />}</>}
     {byLine.length > 1 && <><h2>Counted in</h2>
       <div className="card flush">{byLine.map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => openCat(lineName(m, k))}><span className="mo-split"><span className="t">{lineName(m, k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div></>}
     {have && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>
