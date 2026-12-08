@@ -4,13 +4,18 @@ import { clearCached } from "./lib/store.ts";
 
 /** Reset without losing the Dropbox connection: clears the cached snapshot and the service worker. */
 export async function resetApp() {
-  try {
-    clearCached();
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
-    for (const k of (await caches?.keys?.()) ?? []) await caches.delete(k);
-  } catch {
-    /* best effort */
-  }
+  clearCached();
+  // A busy service worker can leave unregister() or caches.delete() waiting forever (a phone reset sat
+  // there on 12-08). Give the cleanup three seconds, then reload either way.
+  const cleanup = (async () => {
+    try {
+      for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
+      for (const k of (await caches?.keys?.()) ?? []) await caches.delete(k);
+    } catch {
+      /* best effort */
+    }
+  })();
+  await Promise.race([cleanup, new Promise((res) => setTimeout(res, 3000))]);
   window.location.reload();
 }
 
