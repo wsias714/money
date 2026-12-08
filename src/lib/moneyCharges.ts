@@ -36,13 +36,12 @@ export function vendorsOf(charges: Charge[], months: string[]): VendorRow[] {
   for (const c of charges) {
     const r = by.get(c.v) ?? { name: c.v, n12: 0, n3: 0, count: 0, last: "" };
     const ym = c.d.slice(0, 7);
-    if (full.has(ym)) r.n12 += c.a;
+    if (full.has(ym)) { r.n12 += c.a; r.count += 1; }
     if (last3.has(ym)) r.n3 += c.a / 3;
-    r.count += 1;
     if (c.d > r.last) r.last = c.d;
     by.set(c.v, r);
   }
-  return [...by.values()].sort((a, b) => b.n12 - a.n12 || b.count - a.count);
+  return [...by.values()].filter((r) => r.count > 0).sort((a, b) => b.n12 - a.n12 || b.count - a.count);
 }
 
 export interface MonthGroup { month: string; total: number; rows: Charge[] }

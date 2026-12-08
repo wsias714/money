@@ -86,7 +86,7 @@ export const moneyGroup = (txn: string, label: string, now = new Date(), id = uu
 
 /** A note on one bank row (Wade 12-08); an empty one clears it. */
 export const moneyTxnNote = (txn: string, note: string, now = new Date(), id = uuid()): Payload =>
-  ({ ...head(now, id), kind: "money_link", txn, note: note.trim().slice(0, 300) });
+  ({ ...head(now, id), kind: "money_link", txn, note: note.trim().slice(0, 200) });
 
 /** The whole editable Money plan; Bench refuses it when base_version is not the plan version it holds. */
 export const moneyPlan = (state: PlanState, base_version: number, now = new Date(), id = uuid()): Payload =>

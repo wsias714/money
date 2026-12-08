@@ -8,7 +8,9 @@ import type { VendorRow } from "./lib/moneyCharges.ts";
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
 
 /** Twelve full months and the month so far as tappable bars. Tap a month to see its charges (the page lists them under the chart); tap it again to clear. */
-export function MonthBars({ vals, months, label, partial, sel, setSel }: { vals: number[]; months: string[]; label: string; partial: boolean; sel: number | null; setSel: (i: number | null) => void }) {
+export function MonthBars({ vals, months, label, partial, selMonth, setSelMonth }: { vals: number[]; months: string[]; label: string; partial: boolean; selMonth: string | null; setSelMonth: (ym: string | null) => void }) {
+  const found = selMonth ? months.indexOf(selMonth) : -1;
+  const sel = found >= 0 ? found : null;
   const top = Math.max(1, ...vals);
   const full = partial ? vals.slice(0, -1) : vals;
   const avg = full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0;
@@ -22,7 +24,7 @@ export function MonthBars({ vals, months, label, partial, sel, setSel }: { vals:
     </div>
     <div className="mo-cols" role="group" aria-label={`${label} by month. Tap a month to list its charges. Highest ${fmtFull(top)}`}>
       {vals.map((v, j) => <button key={months[j] ?? j} className={`mo-col${j === sel ? " on" : ""}${sel != null && j !== sel ? " dim" : ""}${partial && j === last ? " part" : ""}`}
-        aria-pressed={j === sel} aria-label={`${monthName(months[j] ?? "")}: ${fmtFull(v)}. Show its charges`} onClick={() => setSel(j === sel ? null : j)}>
+        aria-pressed={j === sel} aria-label={`${monthName(months[j] ?? "")}: ${fmtFull(v)}. Show its charges`} onClick={() => setSelMonth(j === sel ? null : months[j])}>
         <span className="mo-colbar"><i data-h={v > 0 ? Math.max(2, Math.round((v / top) * 100)) : 0} /></span>
         <span className="mo-colm">{mon3(months[j] ?? "").slice(0, 3)}</span>
       </button>)}
@@ -46,11 +48,12 @@ function ChargeHistory({ charges, title, meta, open, filterable }: { charges: Ch
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(40);
   const list = useMemo(() => { const n = q.trim().toLowerCase(); return n ? charges.filter((c) => c.v.toLowerCase().includes(n)) : charges; }, [charges, q]);
+  const totals = useMemo(() => new Map(groupByMonth(list).map((g) => [g.month, g.total])), [list]);   // a month's total is the whole month, not just the rows shown
   const groups = groupByMonth(list.slice(0, shown));
   return <>
     {filterable && <input className="search" type="search" value={q} onChange={(e) => { setQ(e.target.value); setShown(40); }} placeholder="Filter charges by vendor" aria-label="Filter charges by vendor" autoCapitalize="off" autoCorrect="off" spellCheck={false} />}
     {groups.map((g) => <div key={g.month}>
-      <div className="mo-mh"><span>{monthName(g.month)}</span><span>{fmtFull(g.total)}</span></div>
+      <div className="mo-mh"><span>{monthName(g.month)}</span><span>{fmtFull(totals.get(g.month) ?? g.total)}</span></div>
       <div className="card flush">{g.rows.map((c, i) => {
         const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>;
         return open ? <button key={`${c.d}-${i}`} className="mo-row tap" onClick={() => open(c)}>{body}</button> : <div className="mo-row" key={`${c.d}-${i}`}>{body}</div>;
@@ -90,7 +93,7 @@ export function CategoryPage({ m, name, recent, openVendor, month }: { m: MoneyF
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
   const vendors = useMemo(() => vendorsOf(charges, months), [charges, months]);
   const cats = new Set((l?.cats ?? []).map((c) => c.toLowerCase()));
-  const [sel, setSel] = useState<number | null>(() => { const i = month ? months.indexOf(month) : -1; return i >= 0 ? i : null; });
+  const [selMonth, setSelMonth] = useState<string | null>(month ?? null);   // a month, not an index: the list of months moves when the data rolls forward
   const oldCharges = !have && cats.size ? recent.filter((r) => cats.has(r.category.toLowerCase())).slice(0, 8) : [];
   return <>
     <div className="card flush">
@@ -100,8 +103,8 @@ export function CategoryPage({ m, name, recent, openVendor, month }: { m: MoneyF
       <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(a12)}</span></div>
       <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(a12 * 12)}</span></div>
     </div>
-    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} sel={sel} setSel={setSel} />
-      {have && sel != null && <MonthCharges charges={charges} month={months[sel]} open={(c) => openVendor(c.v)} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSel(null)} />}</>}
+    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
+      {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={(c) => openVendor(c.v)} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSelMonth(null)} />}</>}
     {vendors.length > 0 && <><h2>Vendors<span className="meta"> last 12 months</span></h2><VendorList rows={vendors} open={openVendor} /></>}
     {charges.length > 0 && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>
       <ChargeHistory charges={charges} filterable open={(c) => openVendor(c.v)} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}`} /></>}
@@ -120,10 +123,11 @@ export function VendorPage({ m, name, vt, openCat, month }: { m: MoneyFile; name
   const vals = have ? seriesOf(charges, months) : vt?.series ?? [];
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
   const full = have ? vals.slice(0, 12) : vals;
-  const n12 = full.reduce((a, b) => a + b, 0), n3 = full.slice(-3).reduce((a, b) => a + b, 0) / 3;
+  const n12 = have || vt?.series ? full.reduce((a, b) => a + b, 0) : vt?.n12 ?? 0;
+  const n3 = have || vt?.series ? full.slice(-3).reduce((a, b) => a + b, 0) / 3 : vt?.n3 ?? 0;
   const biggest = charges.reduce((a, c) => Math.max(a, c.a), 0);
   const count12 = charges.filter((c) => months.slice(0, 12).includes(c.d.slice(0, 7))).length;
-  const [sel, setSel] = useState<number | null>(() => { const i = month ? months.indexOf(month) : -1; return i >= 0 ? i : null; });
+  const [selMonth, setSelMonth] = useState<string | null>(month ?? null);   // a month, not an index: the list of months moves when the data rolls forward
   const byLine = useMemo(() => {
     const t = new Map<string, number>();
     for (const c of charges) t.set(c.k, (t.get(c.k) ?? 0) + c.a);
@@ -137,8 +141,8 @@ export function VendorPage({ m, name, vt, openCat, month }: { m: MoneyFile; name
       {have && <div className="mo-row"><span className="t">Charges<span className="meta"> last 12 months</span></span><span className="mo-num">{count12}{count12 ? <small> avg {fmtFull(n12 / count12)}</small> : null}</span></div>}
       {have && <div className="mo-row"><span className="t">Biggest charge</span><span className="mo-num">{fmtFull(biggest)}</span></div>}
     </div>
-    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} sel={sel} setSel={setSel} />
-      {have && sel != null && <MonthCharges charges={charges} month={months[sel]} open={(c) => openCat(lineName(m, c.k))} title={(c) => lineName(m, c.k)} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSel(null)} />}</>}
+    {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
+      {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={(c) => openCat(lineName(m, c.k))} title={(c) => lineName(m, c.k)} meta={(c) => ` · ${shortDate(c.d)}`} clear={() => setSelMonth(null)} />}</>}
     {byLine.length > 1 && <><h2>Counted in</h2>
       <div className="card flush">{byLine.map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => openCat(lineName(m, k))}><span className="mo-split"><span className="t">{lineName(m, k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div></>}
     {have && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>

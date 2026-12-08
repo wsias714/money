@@ -29,10 +29,15 @@ test("vendorsOf totals the full months only and paces the last three", () => {
   assert.equal(v[0].name, "Shop B");
   const b = v.find((r) => r.name === "Shop B")!;
   assert.equal(b.n12, 185); assert.equal(b.n3, 160 / 3); assert.equal(b.count, 3); assert.equal(b.last, "2026-11-20");
-  assert.equal(v.find((r) => r.name === "Shop A")!.n12, 0);   // this month so far is not in the 12-month total
+  assert.equal(v.find((r) => r.name === "Shop A"), undefined);   // seen only this month so far: not in the 12-month list
 });
 
 test("groupByMonth keeps the order and totals each month", () => {
   const g = groupByMonth(C);
   assert.deepEqual(g.map((x) => [x.month, x.total, x.rows.length]), [["2026-12", 40, 1], ["2026-11", 100, 1], ["2026-10", 60, 1], ["2025-12", 25, 1], ["2025-11", 999, 1]]);
+});
+
+test("vendorsOf counts only the full months, and a vendor seen only this month is left out of the 12-month list", () => {
+  const v = vendorsOf([{ d: "2026-12-03", a: 40, v: "New Shop", k: "x" }, { d: "2026-11-01", a: 10, v: "Old Shop", k: "x" }], monthsThrough("2026-12-05"));
+  assert.deepEqual(v.map((r) => [r.name, r.count]), [["Old Shop", 1]]);
 });

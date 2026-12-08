@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import { merchantKey, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
@@ -40,6 +40,8 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
   const savedNote = lk?.notes?.[row.id] ?? "";
   const [note, setNote] = useState(savedNote);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => { if (!touched) setNote(savedNote); }, [savedNote, touched]);   // a note that arrives after the row opened fills the box unless Wade is already typing
   const [group, setGroup] = useState("");
   const saveNote = () => go(moneyTxnNote(row.id, note));
   const makeGroup = () => go(moneyGroup(row.id, group));
@@ -48,10 +50,10 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
     <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
       <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
-    {savedNote && !open && <div className="meta money-note">Note: {savedNote}</div>}
     <div className="meta money-meta">{row.bucket} / {row.category}
       {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
       {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void link(suggestedFor)} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
+    {savedNote && !open && <div className="meta money-meta money-note">Note: {savedNote}</div>}
     {open && <div className="hs-rec-body">
       {canEdit ? <>
         <label className="field">Bucket<select className="ans" value={bucket} onChange={(e) => { setBucket(e.target.value); setCategory(choices?.[e.target.value]?.[0] ?? ""); }}>
@@ -75,7 +77,7 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
           {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div>
         <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
           <button disabled={!can || !group.trim()} onClick={() => void makeGroup()}>Create and link</button></div></div>
-      <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What was this for?" aria-label="Note on this charge" /></label>
+      <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => { setTouched(true); setNote(e.target.value); }} maxLength={200} placeholder="What was this for?" aria-label="Note on this charge" /></label>
         <div className="row"><button disabled={!can || note.trim() === savedNote.trim()} onClick={() => void saveNote()}>{note.trim() || !savedNote ? "Save note" : "Clear note"}</button></div></div>
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
       {err && <div className="meta err">{err}</div>}
@@ -124,7 +126,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
         {data!.links!.spent.map((s) => <details className="more" key={s.key}><summary><span>{s.label}<span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"}</span></span><span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></summary>
           {(s.rows?.length ?? 0) > 0 ? <div className="card flush">{s.rows!.map((r, i) => <div className="mo-row" key={`${r.date}-${i}`}>
             <span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{money(r.amount)}</span></div>)}</div>
-            : <div className="empty">No charges linked yet.</div>}
+            : s.rows ? <div className="empty">No charges linked yet.</div> : null}
         </details>)}
         <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>

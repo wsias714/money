@@ -105,13 +105,21 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
   type Drill = { k: "cat" | "vendor"; name: string; month?: string };
   const [stack, setStack] = useState<Drill[]>(focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
-  useEffect(() => { if (focusCat) window.history.pushState({ moDrill: 1 }, ""); }, [focusCat]);
+  useEffect(() => { if (focusCat) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat]);
   useEffect(() => {
-    const pop = () => setStack((s) => { if (!s.length) return s; const y = scrolls.current.pop() ?? 0; requestAnimationFrame(() => window.scrollTo(0, y)); return s.slice(0, -1); });
+    // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
+    const pop = (e: PopStateEvent) => setStack((s) => {
+      const depth = Math.min(s.length, Number((e.state as { moDepth?: number } | null)?.moDepth ?? 0));
+      if (depth >= s.length) return s;
+      const y = scrolls.current[depth] ?? 0; scrolls.current.length = depth; requestAnimationFrame(() => window.scrollTo(0, y));
+      return s.slice(0, depth);
+    });
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  const drill = (d: Drill) => { scrolls.current.push(window.scrollY); window.history.pushState({ moDrill: 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
+  const drill = (d: Drill) => { scrolls.current.push(window.scrollY); window.history.pushState({ moDepth: stack.length + 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (stack.length) backRef.current?.focus({ preventScroll: true }); }, [stack.length]);
   const setCat = (name: string) => drill({ k: "cat", name });
   const setVendor = (v: VendorTotal) => drill({ k: "vendor", name: v.name });
   const k = unit === "year" ? 12 : 1;
@@ -127,7 +135,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
     const prev = stack.length > 1 ? stack[stack.length - 2].name : "Spending";
     return <>
       <div className="mo-pagehead">
-        <button className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
+        <button ref={backRef} className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
         <h2>{top.name}</h2>
       </div>
       {top.k === "cat"
