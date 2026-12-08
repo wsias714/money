@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./moneyScreens.css";
-import type { FlowBreakdown, MonthRow, MoneyFile, SpendLine } from "./lib/moneyTypes.ts";
+import type { FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
@@ -61,6 +61,36 @@ function LineRow({ l, band, k, open }: { l: SpendLine; band: number; k: number; 
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 
+/** Vendor rows: name, 12-month total, 3-month monthly pace. Totals only; a tap (when given) opens the 12-month bars. */
+function VendorRows({ rows, open }: { rows: VendorTotal[]; open?: (v: VendorTotal) => void }) {
+  return <div className="card flush">{rows.map((v) => {
+    const body = <><span className="t">{v.name}</span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></>;
+    return open && v.series?.length ? <button key={v.name} className="mo-row tap" onClick={() => open(v)} aria-label={`${v.name}: details`}><span className="mo-split">{body}</span></button>
+      : <div className="mo-row" key={v.name}>{body}</div>;
+  })}</div>;
+}
+
+/** One vendor: 12 months of bars with the totals. */
+function VendorSheet({ v, months, onClose }: { v: VendorTotal; months: string[]; onClose: () => void }) {
+  const series = v.series ?? [];
+  const top = Math.max(1, ...series);
+  return <Sheet title={v.name} onClose={onClose}>
+    <div className="card flush">
+      <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(v.n12)}</span></div>
+      <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(v.n12 / 12)}</span></div>
+      <div className="mo-row"><span className="t">3-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(v.n3)}</span></div>
+    </div>
+    {series.length > 0 && <>
+      <h2>Month by month</h2>
+      <div className="card"><div className="mo-bars" role="img" aria-label={`${v.name} by month, highest ${fmtFull(top)}`}>
+        {series.map((x, i) => <i key={i} className={i === series.length - 1 ? "cur" : ""} data-h={Math.round((x / top) * 100)} />)}
+      </div>
+      {series.length === 12 && months.length === 12 && <div className="mo-split meta"><span>{monthLabel(months[0])}</span><span>{monthLabel(months[11])}: {fmtFull(series[11])}</span></div>}</div>
+    </>}
+    <p className="note">Totals over the last 12 full months for this vendor, across every spending line. NCPT and the nanny are left out.</p>
+  </Sheet>;
+}
+
 /** One spending line: this month against usual, the averages both ways, 12 months of bars, and the recent charges that count in it. */
 function CategorySheet({ m, name, recent, onClose }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; onClose: () => void }) {
   const l = m.spend.lines.find((x) => x.name === name);
@@ -87,6 +117,10 @@ function CategorySheet({ m, name, recent, onClose }: { m: MoneyFile; name: strin
         {series.map((v, i) => <i key={i} className={i === series.length - 1 ? "cur" : ""} data-h={Math.round((v / top) * 100)} />)}
       </div>
       {labels.length > 0 && <div className="mo-split meta"><span>{monthLabel(labels[0])}</span><span>{monthLabel(labels[11])}: {fmtFull(series[11])}</span></div>}</div>
+    </>}
+    {(l?.merchants?.length ?? 0) > 0 && <>
+      <h2>Top vendors<span className="meta"> last 12 months</span></h2>
+      <VendorRows rows={l!.merchants!} />
     </>}
     {charges.length > 0 && <>
       <h2>Recent charges</h2>
@@ -119,6 +153,7 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
   const [unit, setUnit] = useState<Unit>("month");
   const [cat, setCat] = useState<string | null>(focusCat ?? null);
   const [month, setMonth] = useState<MonthRow | null>(null);
+  const [vendor, setVendor] = useState<VendorTotal | null>(null);
   const k = unit === "year" ? 12 : 1;
   const [lumps, setLumps] = useState<"without" | "with">("without");
   const raw = m.top_line[per]?.[lumps === "with" ? "with_lumps" : "without_lumps"];
@@ -181,10 +216,20 @@ export function MoneySpending({ m, recent = [], focusCat }: { m: MoneyFile; rece
       <div className="card flush"><HorizonChart lines={lines} /></div>
     </>}
 
+    {(m.spend.merchants?.length ?? 0) > 0 && <>
+      <h2>Top vendors<span className="meta"> last 12 months</span></h2>
+      <VendorRows rows={m.spend.merchants!.slice(0, 8)} open={setVendor} />
+      {m.spend.merchants!.length > 8 && <details className="more"><summary>All vendors ({m.spend.merchants!.length})</summary>
+        <VendorRows rows={m.spend.merchants!.slice(8)} open={setVendor} />
+      </details>}
+      <p className="note">Per vendor, across every spending line; the small figure is the 3-month monthly pace. NCPT and the nanny are left out. Tap one for its 12 months.</p>
+    </>}
+
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
       <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} k={k} open={() => setCat(l.name)} />)}</div>
     </details>}
     {cat && <CategorySheet m={m} name={cat} recent={recent} onClose={() => setCat(null)} />}
+    {vendor && <VendorSheet v={vendor} months={m.monthly?.map((r) => r.month) ?? []} onClose={() => setVendor(null)} />}
     {month && <MonthSheet r={month} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} onClose={() => setMonth(null)} />}
   </>;
 }

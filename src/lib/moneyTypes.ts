@@ -10,7 +10,10 @@ export type LineKind = 'habit' | 'health' | 'memory' | 'time';
 
 /** One full month of the household waterfall: where the gross came from, tax, spending, what was left. `lump` = a month whose pay ran well above a regular one: a bonus, or a third paycheck (`paychecks` = 3, a biweekly payroll's two extra months). */
 export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; left: number; lump: boolean; paychecks?: number }
+/** A vendor's spending: 12-month total and 3-month monthly average; `series` (overall list only) is the 12 full months, oldest first. Totals only, never the charges. */
+export interface VendorTotal { name: string; n12: number; n3: number; series?: number[] }
 export interface SpendLine {
+  merchants?: VendorTotal[];   // this line's top vendors, largest first (absent in an older file)
   series?: number[];      // the 12 full months, oldest first (absent in an older file)
   cats?: string[];        // the bank categories this line counts, to match its recent charges
   key: string;            // stable id, e.g. "clothing"
@@ -65,7 +68,7 @@ export interface MoneyFile {
   };
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
     year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string } };
-  spend: { usual_year: number; needs_12m: number; lines: SpendLine[] };
+  spend: { usual_year: number; needs_12m: number; lines: SpendLine[]; merchants?: VendorTotal[] };
   trends: TrendRow[];
   top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;
   insights: Insight[];
