@@ -37,7 +37,7 @@ input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 
 .stats { margin: 10px 0 0; color: var(--muted); }
 .empty { color: var(--muted); text-align: center; padding: 28px 0; }
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
-.sheet { background: var(--card); width: 100%; max-width: 640px; border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.sheet { background: var(--card); width: 100%; max-width: 640px; border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 90vh; max-height: 90dvh; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .sheet h2 { margin: 0; font: 700 20px Georgia, serif; text-transform: none; letter-spacing: 0; color: var(--ink); }
 .field { display: block; font-size: 14px; color: var(--muted); }
 button.danger { color: var(--bad); border-color: var(--bad); }

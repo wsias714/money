@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Sheet } from "./Chrome.tsx";
 import type { Sender } from "./Answer.tsx";
 import { ChargeEditor } from "./MoneyActivity.tsx";
 import type { ChargeRow } from "./MoneyActivity.tsx";
@@ -82,17 +81,18 @@ function MonthCharges({ charges, month, title, meta, open, clear }: { charges: C
   </>;
 }
 
-/** A charge opened from a list: the same editor as Activity (category, group, note), for a charge of any age, plus a way on to its vendor or category. */
-function ChargeSheet({ c, data, send, can, other, onClose }: { c: Charge; data: Money; send: Sender; can: boolean; other: { label: string; go: () => void }; onClose: () => void }) {
+/** A charge opened from a list, as a normal scrolling page: the same editor as Activity (category, group, note), for a charge of any age, plus a way on to its vendor or category. */
+export function ChargePage({ c, data, send, can, vendor, line }: { c: Charge; data: Money; send: Sender; can: boolean; vendor: () => void; line: { label: string; go: () => void } }) {
   const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -c.a, bucket: c.b || "Personal", category: c.c ?? "" };
-  return <Sheet title={c.v} onClose={onClose}>
+  return <>
     <div className="card flush">
       <div className="mo-row"><span className="t">{shortDate(c.d)}</span><span className="mo-num">{fmtFull(c.a)}</span></div>
       <div className="mo-row"><span className="t">{row.bucket} / {row.category || "–"}</span></div>
     </div>
-    <ChargeEditor row={row} data={data} send={send} can={can} />
-    <button className="btn" onClick={other.go}>{other.label}</button>
-  </Sheet>;
+    <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} /></div>
+    <button className="btn mo-more" onClick={vendor}>All charges at {c.v}</button>
+    <button className="btn mo-more" onClick={line.go}>{line.label}</button>
+  </>;
 }
 
 /** What a charge row says besides its date: the group it is in and whether it has a note. */
@@ -105,9 +105,8 @@ const tagOf = (data: Money | undefined, c: Charge) => {
 const lineName = (m: MoneyFile, k: string) => k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === k)?.name ?? k;
 
 /** One spending line (or Needs): this month against usual, the bars, its vendors, and every charge. */
-export function CategoryPage({ m, name, recent, openVendor, month, data, send, can }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; openVendor: (v: string) => void; month?: string; data?: Money; send?: Sender; can?: boolean }) {
-  const [picked, setPicked] = useState<Charge | null>(null);
-  const pick = (c: Charge) => (c.i && data && send ? setPicked(c) : openVendor(c.v));
+export function CategoryPage({ m, name, recent, openVendor, openCharge, month, data, send }: { m: MoneyFile; name: string; recent: NonNullable<Money["recent"]>; openVendor: (v: string) => void; openCharge: (c: Charge) => void; month?: string; data?: Money; send?: Sender }) {
+  const pick = (c: Charge) => (c.i && data && send ? openCharge(c) : openVendor(c.v));
   const l = m.spend.lines.find((x) => x.name === name);
   const key = l?.key ?? (name === "Needs" ? "needs" : "");
   const tr = m.trends.find((x) => x.name === name);
@@ -138,14 +137,12 @@ export function CategoryPage({ m, name, recent, openVendor, month, data, send, c
       <div className="card flush">{oldCharges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div></>}
     {!l && <p className="note">Needs is everything that is not one of the ten lines: mortgage interest, insurance, utilities, taxes spread over the year.</p>}
     <p className="note">Charges are money out only, NCPT and the nanny left out. Refunds and money that came back in are not listed, so the list can run a little above the line's total. Tap a charge to recategorize it, put it in a group or leave a note.</p>
-    {picked && data && send && <ChargeSheet c={picked} data={data} send={send} can={can ?? false} other={{ label: `Open ${picked.v}`, go: () => { const v = picked.v; setPicked(null); openVendor(v); } }} onClose={() => setPicked(null)} />}
   </>;
 }
 
 /** One vendor: totals, the bars, which lines it counts in, and every charge. */
-export function VendorPage({ m, name, vt, openCat, month, data, send, can }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void; month?: string; data?: Money; send?: Sender; can?: boolean }) {
-  const [picked, setPicked] = useState<Charge | null>(null);
-  const pick = (c: Charge) => (c.i && data && send ? setPicked(c) : openCat(lineName(m, c.k)));
+export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void; openCharge: (c: Charge) => void; month?: string; data?: Money; send?: Sender }) {
+  const pick = (c: Charge) => (c.i && data && send ? openCharge(c) : openCat(lineName(m, c.k)));
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
   const charges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.v === name), [m.spend.charges, name]);
   const have = charges.length > 0;
@@ -178,6 +175,5 @@ export function VendorPage({ m, name, vt, openCat, month, data, send, can }: { m
       <ChargeHistory charges={charges} open={pick} title={(c) => shortDate(c.d)} meta={(c) => `${byLine.length > 1 ? ` · ${lineName(m, c.k)}` : ""}${tagOf(data, c)}`} /></>}
     {!have && <p className="note">The desk's charge list is not in this copy yet; it arrives with the next update.</p>}
     <p className="note">Money out across every spending line. NCPT and the nanny are left out. Tap a charge to recategorize it, put it in a group or leave a note.</p>
-    {picked && data && send && <ChargeSheet c={picked} data={data} send={send} can={can ?? false} other={{ label: `Open ${lineName(m, picked.k)}`, go: () => { const n = lineName(m, picked.k); setPicked(null); openCat(n); } }} onClose={() => setPicked(null)} />}
   </>;
 }

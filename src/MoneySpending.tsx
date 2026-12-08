@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import "./moneyScreens.css";
-import type { FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
+import type { Charge, FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
 import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
-import { CategoryPage, VendorPage } from "./MoneyDrill.tsx";
+import { CategoryPage, ChargePage, VendorPage } from "./MoneyDrill.tsx";
 import type { Sender } from "./Answer.tsx";
 import { monthName } from "./lib/moneyCharges.ts";
 
@@ -103,7 +103,7 @@ export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m
   const [month, setMonth] = useState<MonthRow | null>(null);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
-  type Drill = { k: "cat" | "vendor"; name: string; month?: string };
+  type Drill = { k: "cat" | "vendor" | "charge"; name: string; month?: string; charge?: Charge };
   const [stack, setStack] = useState<Drill[]>(focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
   useEffect(() => { if (focusCat) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat]);
@@ -139,9 +139,11 @@ export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m
         <button ref={backRef} className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
         <h2>{top.name}</h2>
       </div>
-      {top.k === "cat"
-        ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} can={can} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} />
-        : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} can={can} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} />}
+      {top.k === "charge" && top.charge
+        ? <ChargePage key={`x-${top.charge.i}`} c={top.charge} data={data!} send={send!} can={can ?? false} vendor={() => drill({ k: "vendor", name: top.charge!.v })} line={(() => { const n = top.charge!.k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === top.charge!.k)?.name ?? top.charge!.k; return { label: `All ${n} charges`, go: () => drill({ k: "cat", name: n }) }; })()} />
+        : top.k === "cat"
+        ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} openCharge={(c) => drill({ k: "charge", name: c.v, charge: c })} />
+        : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} openCharge={(c) => drill({ k: "charge", name: c.v, charge: c })} />}
     </>;
   }
   return <>
