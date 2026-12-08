@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupByMonth, monthsThrough, seriesOf, vendorsOf } from "./moneyCharges.ts";
+import { groupByMonth, mixOf, monthsThrough, seriesOf, vendorsOf } from "./moneyCharges.ts";
 import type { Charge } from "./moneyTypes.ts";
 
 const C: Charge[] = [
@@ -40,4 +40,32 @@ test("groupByMonth keeps the order and totals each month", () => {
 test("vendorsOf counts only the full months, and a vendor seen only this month is left out of the 12-month list", () => {
   const v = vendorsOf([{ d: "2026-12-03", a: 40, v: "New Shop", k: "x" }, { d: "2026-11-01", a: 10, v: "Old Shop", k: "x" }], monthsThrough("2026-12-05"));
   assert.deepEqual(v.map((r) => [r.name, r.count]), [["Old Shop", 1]]);
+});
+
+test("mixOf splits the last 12 full months by ledger category and folds the tail into Other", () => {
+  const months = monthsThrough("2026-12-06");
+  const ch: Charge[] = [
+    { d: "2026-11-02", a: 60, v: "Amazon", k: "needs", c: "Home Supplies" },
+    { d: "2026-10-02", a: 20, v: "Amazon", k: "needs", c: "Home Supplies" },
+    { d: "2026-09-02", a: 20, v: "Amazon", k: "needs", c: "Clothing" },
+    { d: "2026-12-03", a: 500, v: "Amazon", k: "needs", c: "Gifts" },      // month so far: left out
+    { d: "2025-10-01", a: 900, v: "Amazon", k: "needs", c: "Gifts" },      // older than 12 months: left out
+    { d: "2026-08-02", a: 10, v: "Amazon", k: "needs" },
+  ];
+  const r = mixOf(ch, months);
+  assert.deepEqual(r.map((x) => [x.name, x.total, x.count]), [["Home Supplies", 80, 2], ["Clothing", 20, 1], ["Uncategorized", 10, 1]]);
+  assert.equal(Math.round(r[0].share * 100), 73);
+  const folded = mixOf(ch, months, 2);
+  assert.deepEqual(folded.map((x) => [x.name, x.total]), [["Home Supplies", 80], ["Other", 30]]);
+  assert.deepEqual(mixOf([], months), []);
+});
+
+test("an Amazon order counts under what it was, not the ledger category", () => {
+  const months = monthsThrough("2026-12-06");
+  const ch: Charge[] = [
+    { d: "2026-11-02", a: 50, v: "Amazon", k: "needs", c: "Home Supplies", m: "Pets" },
+    { d: "2026-10-02", a: 30, v: "Amazon", k: "needs", c: "Home Supplies", m: "House" },
+    { d: "2026-09-02", a: 20, v: "Amazon", k: "needs", c: "Home Supplies" },
+  ];
+  assert.deepEqual(mixOf(ch, months).map((x) => x.name), ["Pets", "House", "Home Supplies"]);
 });

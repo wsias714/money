@@ -56,3 +56,28 @@ export function groupByMonth(charges: Charge[]): MonthGroup[] {
   }
   return out;
 }
+
+/** The category a charge counts under in a mix: what an Amazon order was when the desk has read it, else the ledger category. */
+export const mixKey = (c: Charge) => c.m || c.c || "Uncategorized";
+
+export interface MixRow { name: string; total: number; share: number; count: number }
+/** What the last 12 full months of these charges were, by ledger category (a charge with none is "Uncategorized"), biggest first. Past `max` rows the rest fold into "Other". */
+export function mixOf(charges: Charge[], months: string[], max = 8): MixRow[] {
+  const full = new Set(months.slice(0, 12));
+  const by = new Map<string, MixRow>();
+  let all = 0;
+  for (const c of charges) {
+    if (!full.has(c.d.slice(0, 7))) continue;
+    const name = mixKey(c);
+    const r = by.get(name) ?? { name, total: 0, share: 0, count: 0 };
+    r.total += c.a; r.count += 1; all += c.a;
+    by.set(name, r);
+  }
+  const rows = [...by.values()].sort((a, b) => b.total - a.total);
+  const keep = rows.length > max ? rows.slice(0, max - 1) : rows;
+  if (rows.length > max) {
+    const rest = rows.slice(max - 1);
+    keep.push({ name: "Other", total: rest.reduce((a, r) => a + r.total, 0), share: 0, count: rest.reduce((a, r) => a + r.count, 0) });
+  }
+  return keep.map((r) => ({ ...r, share: all > 0 ? r.total / all : 0 }));
+}

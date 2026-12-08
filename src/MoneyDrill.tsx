@@ -5,7 +5,7 @@ import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
-import { groupByMonth, mon3, monthName, monthsThrough, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
+import { groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
 import type { VendorRow } from "./lib/moneyCharges.ts";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
@@ -34,6 +34,26 @@ export function MonthBars({ vals, months, label, partial, selMonth, setSelMonth 
     </div>
     <div className="mo-split meta"><span>{sel == null ? "Tap a month to see its charges" : "Tap it again to clear"}</span><span>{partial ? "last bar: month so far" : ""}</span></div>
   </div>;
+}
+
+/** What these charges were, by ledger category over the last 12 months. Tap a row to narrow the page to it; tap it again to clear. */
+function Mix({ charges, months, sel, setSel }: { charges: Charge[]; months: string[]; sel: string | null; setSel: (n: string | null) => void }) {
+  const rows = useMemo(() => mixOf(charges, months), [charges, months]);
+  if (rows.length < 2) return null;
+  const top = Math.max(...rows.map((r) => r.share), 0.01);
+  return <>
+    <h2>Category mix<span className="meta"> last 12 months</span></h2>
+    <div className="card flush">{rows.map((r) => {
+      const on = sel === r.name;
+      return <button key={r.name} className={`mo-row tap mo-mix${on ? " on" : ""}${sel && !on ? " dim" : ""}`} aria-pressed={on} disabled={r.name === "Other"}
+        aria-label={`${r.name}: ${fmtFull(r.total)}, ${Math.round(r.share * 100)} percent. ${on ? "Clear filter" : "Show only these charges"}`} onClick={() => setSel(on ? null : r.name)}>
+        <span className="mo-split"><span className="t">{r.name}<span className="meta"> · {r.count} charge{r.count === 1 ? "" : "s"}</span></span><span className="mo-num">{fmtFull(r.total)}<small> {Math.round(r.share * 100)}%</small></span></span>
+        <span className="mo-mixbar"><i data-w={Math.max(1, Math.round((r.share / top) * 100))} /></span>
+      </button>;
+    })}</div>
+    {charges.some((c) => c.m) && <p className="note">Amazon charges are sorted by what was in the order (read from the order emails and your export), not by the ledger category.</p>}
+    {sel && <p className="note"><button className="chip" onClick={() => setSel(null)}>Showing only {sel} ×</button> Month bars, vendors and charges below are narrowed to it.</p>}
+  </>;
 }
 
 /** The vendors behind a page. Top 8, then the rest folded. */
@@ -112,7 +132,9 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
   const tr = m.trends.find((x) => x.name === name);
   const d30 = l?.n30 ?? tr?.d30 ?? 0, usual = l?.usual30 ?? tr?.usual30 ?? 0, a3 = l?.n3 ?? tr?.m3 ?? 0, a12 = l ? l.n12 / 12 : tr?.m12 ?? 0;
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
-  const charges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.k === key), [m.spend.charges, key]);
+  const allCharges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.k === key), [m.spend.charges, key]);
+  const [mixSel, setMixSel] = useState<string | null>(null);
+  const charges = useMemo(() => mixSel ? allCharges.filter((c) => mixKey(c) === mixSel) : allCharges, [allCharges, mixSel]);
   const have = (m.spend.charges?.length ?? 0) > 0;
   const vals = have ? seriesOf(charges, months) : l?.series ?? [];
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
@@ -128,6 +150,7 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
       <div className="mo-row"><span className="t">12-month average<span className="meta"> per month</span></span><span className="mo-num">{fmtFull(a12)}</span></div>
       <div className="mo-row"><span className="t">12-month total</span><span className="mo-num">{fmtFull(a12 * 12)}</span></div>
     </div>
+    {have && <Mix charges={allCharges} months={months} sel={mixSel} setSel={setMixSel}  />}
     {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
       {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
     {vendors.length > 0 && <><h2>Vendors<span className="meta"> last 12 months</span></h2><VendorList rows={vendors} open={openVendor} /></>}
@@ -144,8 +167,10 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
 export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void; openCharge: (c: Charge) => void; month?: string; data?: Money; send?: Sender }) {
   const pick = (c: Charge) => (c.i && data && send ? openCharge(c) : openCat(lineName(m, c.k)));
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
-  const charges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.v === name), [m.spend.charges, name]);
-  const have = charges.length > 0;
+  const allCharges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.v === name), [m.spend.charges, name]);
+  const [mixSel, setMixSel] = useState<string | null>(null);
+  const charges = useMemo(() => mixSel ? allCharges.filter((c) => mixKey(c) === mixSel) : allCharges, [allCharges, mixSel]);
+  const have = allCharges.length > 0;
   const vals = have ? seriesOf(charges, months) : vt?.series ?? [];
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
   const full = have ? vals.slice(0, 12) : vals;
@@ -167,6 +192,7 @@ export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send
       {have && <div className="mo-row"><span className="t">Charges<span className="meta"> last 12 months</span></span><span className="mo-num">{count12}{count12 ? <small> avg {fmtFull(n12 / count12)}</small> : null}</span></div>}
       {have && <div className="mo-row"><span className="t">Biggest charge</span><span className="mo-num">{fmtFull(biggest)}</span></div>}
     </div>
+    {have && <Mix charges={allCharges} months={months} sel={mixSel} setSel={setMixSel}  />}
     {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
       {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => lineName(m, c.k)} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
     {byLine.length > 1 && <><h2>Counted in</h2>
