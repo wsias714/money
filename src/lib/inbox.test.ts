@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyGroup, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -87,6 +87,12 @@ test("a note with photos uploads the photos first, then the note, and refuses a 
 test("moneyLink names the row by its opaque id and the project by its key", () => {
   assert.deepEqual(moneyLink("a1b2c3d4e5", "garage", false, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_link", txn: "a1b2c3d4e5", target: "garage", undo: false });
   assert.equal(moneyLink("a1b2c3d4e5", "leak", true, now, ID).undo, true);
+});
+
+test("moneyGroup and moneyTxnNote are money_link messages with a label or a note instead of a target", () => {
+  assert.deepEqual(moneyGroup("a1b2c3d4e5", "  Disneyland   trip ", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_link", txn: "a1b2c3d4e5", label: "Disneyland trip" });
+  assert.deepEqual(moneyTxnNote("a1b2c3d4e5", " dinner ", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_link", txn: "a1b2c3d4e5", note: "dinner" });
+  assert.equal(moneyTxnNote("a1b2c3d4e5", "", now, ID).note, "");
 });
 
 test("moneyRecat carries rule only when asked", () => {

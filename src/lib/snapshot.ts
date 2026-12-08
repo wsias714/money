@@ -119,7 +119,7 @@ export interface Money {
   choices?: Record<string, string[]> | null;
   edits?: { at: string; id: string; date: string; merchant: string; amount: number | null; from: string; to: string; undo: boolean; ok: boolean; rule?: boolean }[];
   /** Bench's open projects the phone may link a row to: a suggestion (vendor rule or the daily Haiku) per unlinked row, the rows linked, and each project's spend so far. */
-  links?: { targets: { key: string; label: string }[]; suggested: Record<string, string>; linked: Record<string, string>; spent: { key: string; label: string; amount: number | null; n: number }[] };
+  links?: { targets: { key: string; label: string }[]; suggested: Record<string, string>; linked: Record<string, string>; spent: { key: string; label: string; amount: number | null; n: number; rows?: { date: string; merchant: string; amount: number | null }[] }[]; notes?: Record<string, string> };
 }
 /** State of everything (Bench `state`): one row per domain plus System. `next.title` is null for a withheld domain. Read-only. */
 export type StateColor = "red" | "amber" | "green" | "grey";

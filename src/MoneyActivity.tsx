@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyLink, moneyRecat, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
+import { merchantKey, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -38,11 +38,17 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
   const submit = () => go(moneyRecat(row.id, bucket, category, rule && key.length >= 5));
   const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
+  const savedNote = lk?.notes?.[row.id] ?? "";
+  const [note, setNote] = useState(savedNote);
+  const [group, setGroup] = useState("");
+  const saveNote = () => go(moneyTxnNote(row.id, note));
+  const makeGroup = () => go(moneyGroup(row.id, group));
   const undo = () => go(moneyUndo(row.id));
   return <div className="hs-rec">
     <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
       <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
+    {savedNote && !open && <div className="meta money-note">Note: {savedNote}</div>}
     <div className="meta money-meta">{row.bucket} / {row.category}
       {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
       {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void link(suggestedFor)} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
@@ -59,14 +65,18 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
         <div className="row"><button className="primary" disabled={!can || !category || unchanged || !inList(bucket, category)} onClick={() => void submit()}>Send</button>
           {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
-      {targets.length > 0 && <div className="hs-link"><div className="meta">Project</div>
+      <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
         <div className="row">{targets.length > 3
-          ? <select className="ans" aria-label="Link this charge to a project" value={linkedTo ?? ""} disabled={!can} onChange={(e) => e.target.value && void link(e.target.value)}>
-            <option value="">Pick a project</option>
+          ? <select className="ans" aria-label="Link this charge to a group or project" value={linkedTo ?? ""} disabled={!can} onChange={(e) => e.target.value && void link(e.target.value)}>
+            <option value="">Pick a group</option>
             {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
           : targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
           {linkedTo && <button disabled={!can} onClick={() => void link(linkedTo, true)}>Unlink</button>}
-          {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div></div>}
+          {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div>
+        <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
+          <button disabled={!can || !group.trim()} onClick={() => void makeGroup()}>Create and link</button></div></div>
+      <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What was this for?" aria-label="Note on this charge" /></label>
+        <div className="row"><button disabled={!can || note.trim() === savedNote.trim()} onClick={() => void saveNote()}>{note.trim() || !savedNote ? "Save note" : "Clear note"}</button></div></div>
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
       {err && <div className="meta err">{err}</div>}
     </div>}
@@ -110,11 +120,13 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
 
     {seg === "all" && <>
       <input className="search" type="search" placeholder="Search merchant or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
-      {(data?.links?.spent?.length ?? 0) > 0 && !needle && <><h2>Projects<small>spent so far, from linked charges</small></h2>
-        <div className="card flush">{data!.links!.spent.map((s) => <div className="mo-row" key={s.key}>
-          <span><span className="t">{s.label}</span><span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"} linked</span></span>
-          <span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></div>)}</div>
-        <p className="note">Open a charge below and pick a project to link it. Suggestions come from the merchant name.</p></>}
+      {(data?.links?.spent?.length ?? 0) > 0 && !needle && <><h2>Groups and projects<small>spent so far, from linked charges</small></h2>
+        {data!.links!.spent.map((s) => <details className="more" key={s.key}><summary><span>{s.label}<span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"}</span></span><span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></summary>
+          {(s.rows?.length ?? 0) > 0 ? <div className="card flush">{s.rows!.map((r, i) => <div className="mo-row" key={`${r.date}-${i}`}>
+            <span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{money(r.amount)}</span></div>)}</div>
+            : <div className="empty">No charges linked yet.</div>}
+        </details>)}
+        <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
         : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div>
         : <div className="empty">{needle ? "No charges match." : "No recent transactions."}</div>}

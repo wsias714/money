@@ -308,3 +308,7 @@ label.check input { margin-top: 3px; width: 18px; height: 18px; }
 .mo-row > .mo-split { flex: 1 1 auto; min-width: 0; align-items: baseline; }
 .mo-row.tap > .mo-split { width: 100%; }
 .sheet > * { flex-shrink: 0; }
+.mo-newgroup { margin-top: 8px; align-items: stretch; }
+.mo-newgroup input { flex: 1 1 auto; min-width: 0; }
+.money-note { margin: 2px 0 0; color: var(--ink); }
+.hs-link textarea.ans { width: 100%; min-height: 64px; resize: vertical; }
