@@ -71,7 +71,7 @@ export interface FlowStep { key: keyof FlowBreakdown; label: string; value: numb
 /** Waterfall steps: gross as the full bar, each outflow stepping down from the running total, then what is left. */
 export function waterfallSteps(f: FlowBreakdown): FlowStep[] {
   const outs: [keyof FlowBreakdown, string, FlowStep["kind"]][] = [
-    ["taxes", "Taxes", "out"], ["pretax_savings", "401(k) and HSA from pay", "kept"], ["needs", "Needs", "out"], ["discretionary", "Discretionary", "out"],
+    ["taxes", "Taxes", "out"], ["pretax_savings", "401(k) and HSA from pay", "kept"], ["health", "Health premiums from pay", "out"], ["needs", "Needs", "out"], ["discretionary", "Discretionary", "out"],
   ];
   let at = f.gross;
   const steps: FlowStep[] = [{ key: "gross", label: "Gross income", value: f.gross, from: 0, kind: "total" }];

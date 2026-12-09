@@ -29,7 +29,7 @@ export interface SpendLine {
 }
 
 export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
-export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; needs: number; discretionary: number; left: number }
+export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; health?: number; invest?: number; needs: number; discretionary: number; left: number }
 /** The Invest tab. Accounts are by kind only (no names); checks are the desk's alerts with account names swapped for kinds.
  *  The detail fields (accounts onward) are absent in an older file. */
 export interface Investments {
@@ -43,6 +43,19 @@ export interface Investments {
 }
 export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
 /** What the portfolio paid out (dividends, fund interest, capital-gain distributions), by how it is taxed. Mostly reinvested where it is paid, so it is shown apart from household income. */
+/** The savings rate in full (desk src/savings_review.py), 12-08. */
+export interface SrLine { k: string; label: string; amt: number; kind: string; note?: string }
+export interface SrRate { num: number; den: number; rate: number }
+export interface SrRates { gross: SrRate; spendable: SrRate; wealth: SrRate; spend_gross: number; spend_spendable: number }
+export interface SavingsReview {
+  basis: string; months: string[]; statement: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
+  cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };
+  measures: { t12: SrRates; typical: SrRates; typical_months: number };
+  monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; rate_gross: number; lump: boolean }[];
+  match: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
+  composition?: { needs: SrPart[]; disc: SrPart[] };
+}
+export interface SrPart { name: string; m12: number; m3: number; t12: number; t3: number }
 export interface InvestmentIncome {
   basis: string; last_month: string; ytd: number;
   months: ({ month: string } & Record<TaxKind, number>)[];   // the last 12 full months, actual
@@ -94,6 +107,7 @@ export interface MoneyFile {
   tax_docs?: TaxDocs;
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
   investments?: Investments;
+  savings_review?: SavingsReview;   // absent in an older file
   investment_income?: InvestmentIncome;   // absent in an older file
   // Notes and photos the phone filed (newest 40) and what the year's notes add up to. Absent in an older file.
   notes?: { items: NoteItem[]; year: { donations: number; miles_awt: number; miles_personal: number; receipts_awt: number; receipts_personal: number; count: number; mileage_rate?: number | null; mileage_deduction_awt?: number | null; rate_confirmed?: boolean } };

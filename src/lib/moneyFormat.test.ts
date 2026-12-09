@@ -54,6 +54,14 @@ test("waterfall steps down from gross", () => {
   assert.equal(centsSaved(flow), 25);
 });
 
+test("health premiums step down like any other deduction and the steps still end at what is left", () => {
+  const f = { gross: 1000, taxes: 250, pretax_savings: 100, health: 20, invest: 10, needs: 300, discretionary: 200, left: 140 };   // 1000-250-100-20-300-200 = 130, plus 10 reinvested = 140
+  const s = waterfallSteps(f);
+  assert.deepEqual(s.map((x) => x.key), ["gross", "taxes", "pretax_savings", "health", "needs", "discretionary", "left"]);
+  assert.equal(s[s.length - 2].from, 130);
+  assert.equal(centsSaved(f), 24);   // (100 + 140) / 1000
+});
+
 test("vsUsual flags 20 percent either way", () => {
   assert.deepEqual(vsUsual(130, 100), { state: "above", pct: 30 });
   assert.deepEqual(vsUsual(70, 100), { state: "below", pct: 30 });
