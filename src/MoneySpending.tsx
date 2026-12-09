@@ -7,6 +7,7 @@ import { monthLabel } from "./lib/moneyEngine.ts";
 import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import type { Go } from "./Chrome.tsx";
 import { CategoryPage, ChargePage, VendorPage } from "./MoneyDrill.tsx";
 import type { Sender } from "./Answer.tsx";
 import { monthName } from "./lib/moneyCharges.ts";
@@ -97,16 +98,16 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
 }
 
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; data?: Money; send?: Sender; can?: boolean }) {
+export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
   type Drill = { k: "cat" | "vendor" | "charge"; name: string; month?: string; charge?: Charge };
-  const [stack, setStack] = useState<Drill[]>(focusCat ? [{ k: "cat", name: focusCat }] : []);
+  const [stack, setStack] = useState<Drill[]>(focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
-  useEffect(() => { if (focusCat) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat]);
+  useEffect(() => { if (focusCat || focusVendor) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat, focusVendor]);
   useEffect(() => {
     // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
     const pop = (e: PopStateEvent) => setStack((s) => {
@@ -132,6 +133,16 @@ export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m
   const vs = last30 - usual30;
   const f3 = m.top_line["3m"].without_lumps, f12 = m.top_line["12m"].without_lumps;
   const top = stack[stack.length - 1];
+  // Where a step of the top-line waterfall leads: the page with the figures behind it (click-through is a standing rule)
+  const toId = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const stepTarget = (key: string): { go: () => void; what: string } | null => {
+    if (key === "gross") return { go: toId("sp-months"), what: "month by month" };
+    if (key === "taxes" || key === "pretax_savings") return go ? { go: () => go({ tab: "plan", sub: "tax" }), what: "tax and retirement room" } : null;
+    if (key === "needs") return { go: () => setCat("Needs"), what: "its charges" };
+    if (key === "discretionary") return { go: toId("sp-lines"), what: "the spending lines" };
+    if (key === "left") return go ? { go: () => go({ tab: "plan", sub: "spend" }), what: "the spend planner" } : null;
+    return null;
+  };
   if (top) {
     const prev = stack.length > 1 ? stack[stack.length - 2].name : "Spending";
     return <>
@@ -157,16 +168,18 @@ export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m
     <Seg label="Units" value={unit} set={setUnit} opts={[["month", "Monthly average"], ["year", "Annualized"]]} />
     {flow && flow.gross > 0 ? <>
       <div className="mo-split meta hdr"><span>{unit === "year" ? "Per year (monthly average × 12)" : "Average per month"}, {per === "3m" ? "last 3 months" : "last 12 months"}</span></div>
-      <div className="card flush">{waterfallSteps(flow).map((s) => <div className="mo-step" key={s.key}>
-        <div className="mo-split"><span>{s.label}</span><span className="mo-num">{fmtK(s.value)} <small>{Math.round((s.value / flow.gross) * 100)}%</small></span></div>
-        <Bar from={s.from} value={s.value} max={flow.gross} tone={s.kind === "total" ? "" : s.kind === "kept" ? "ok" : "muted"}
-          label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} />
-      </div>)}</div>
+      <div className="card flush">{waterfallSteps(flow).map((s) => {
+        const to = stepTarget(s.key);
+        const body = <><div className="mo-split"><span>{s.label}</span><span className="mo-num">{fmtK(s.value)} <small>{Math.round((s.value / flow.gross) * 100)}%</small></span></div>
+          <Bar from={s.from} value={s.value} max={flow.gross} tone={s.kind === "total" ? "" : s.kind === "kept" ? "ok" : "muted"}
+            label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} /></>;
+        return to ? <button className="mo-step tap" key={s.key} onClick={to.go} aria-label={`${s.label}: ${to.what}`}>{body}</button> : <div className="mo-step" key={s.key}>{body}</div>;
+      })}</div>
       <p className="note">Of each gross dollar, about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Saving from pay into a 401(k) or HSA is not in this figure.</p>
     </> : <div className="empty">No income figures for this period.</div>}
 
     {(m.monthly?.length ?? 0) > 0 && <>
-      <h2>Month by month<small>tap a month</small></h2>
+      <h2 id="sp-months">Month by month<small>tap a month</small></h2>
       <div className="card flush">
         <table className="mo-table">
           <thead><tr><th scope="col">Month</th><th scope="col">Gross</th><th scope="col">Tax</th><th scope="col">Spent</th><th scope="col">Left</th></tr></thead>
@@ -196,7 +209,7 @@ export function MoneySpending({ m, recent = [], focusCat, data, send, can }: { m
     </div> : <div className="empty">No trend figures.</div>}
 
     {lines.length > 0 && <>
-      <h2>Spending per month</h2>
+      <h2 id="sp-lines">Spending per month</h2>
       <div className="card flush"><HorizonChart lines={lines} /></div>
     </>}
 

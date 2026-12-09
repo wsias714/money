@@ -29,9 +29,9 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
   const [sub, setSub] = useState<Tab>(savedSub);
   const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
   const dismiss = (key: string) => setDismissed((d) => saveDismissed([...d, key]));
-  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; n: number } | null>(null);   // where a tap on a tile or insight asked to land
+  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; n: number } | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
-  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, n: Date.now() }); };
+  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, n: Date.now() }); };
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
@@ -45,8 +45,8 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
     <div className="screen">
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} data={data} send={send} can={can} />}
+      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} go={go} data={data} send={send} can={can} />}
         {sub === "invest" && <MoneyInvest m={view} go={go} />}
         {sub === "plan" && plan && <>
           <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} />

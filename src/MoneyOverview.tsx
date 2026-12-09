@@ -59,7 +59,7 @@ export function MoneyOverview({ m, offline = false, through, updated, onRefresh,
         <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button></span></div>
     <div className="big">{fmtFull(nw)}</div>
     {chg != null && <div className="chg">{chg >= 0 ? "+" : "−"}{fmtFull(Math.abs(chg))} in 12 months{nw - chg > 0 ? ` (${(Math.abs(chg) / (nw - chg) * 100).toFixed(1)}%)` : ""}</div>}
-    {go && <button className="lnk hero-link" onClick={() => go({ tab: "plan", sub: "out" })}>Balance sheet and outlook ›</button>}
+    {go && <button className="lnk hero-link" onClick={() => go({ tab: "plan", sub: "nw" })}>Balance sheet and net worth forecast ›</button>}
     {updated && <div className="chg upd">{updated}</div>}
     {trend.length > 1 && <svg className="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d={sparkPath(trend)} vectorEffect="non-scaling-stroke" /></svg>}
   </div>;

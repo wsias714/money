@@ -86,7 +86,8 @@ export interface MoneyFile {
   // Notes and photos the phone filed (newest 40) and what the year's notes add up to. Absent in an older file.
   notes?: { items: NoteItem[]; year: { donations: number; miles_awt: number; miles_personal: number; receipts_awt: number; receipts_personal: number; count: number; mileage_rate?: number | null; mileage_deduction_awt?: number | null; rate_confirmed?: boolean } };
   net_worth?: { change_12m: number; trend: number[] };
-  balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
+  balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number>;
+    lines?: BalanceLine[]; path?: NetWorthPath; notes?: string[] };   // lines, path and notes added 12-08 (absent in an older file)
   businesses: Business[];    // NCPT and AWT totals only
   plan: PlanState;           // saved plan; the editable part
   // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
@@ -132,3 +133,12 @@ export interface AllocFlag { id: string; text: string }
 export interface TaxDocRow { key: string; label: string; form: string; status: "received" | "waiting" | "missing"; files: string[] }
 export interface TaxDocsYear { year: number; folder: string; exists: boolean; files: number; read: number; other: string[]; docs: TaxDocRow[] }
 export interface TaxDocs { years: TaxDocsYear[]; choices: { key: string; label: string }[]; max_mb: number }
+
+/** One account on the balance sheet, named by kind (never an account name or number). */
+export interface BalanceLine { line: string; group: string; side: "asset" | "debt"; value: number; basis: string; as_of: string; stale: boolean }
+/** The 10-year net worth forecast: the last 25 actual months, then 120 forecast months in three cases; the base case split by group. */
+export interface NetWorthPath {
+  hist_months: string[]; hist: number[]; months: string[]; start: number;
+  base_groups: Record<string, number[]>;
+  scenarios: { key: "cautious" | "base" | "strong"; label: string; invest: number; home: number | null; assets: number[]; debts: number[]; nw: number[] }[];
+}

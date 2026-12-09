@@ -1,3 +1,4 @@
+import type { Go } from "./Chrome.tsx";
 import { useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
@@ -114,8 +115,8 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
 type Seg = "review" | "all" | "bills" | "notes" | "rules";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote, sendDoc }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender;
+export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote, sendDoc, go }: {
+  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void;
 }) {
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
@@ -187,10 +188,13 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
     {seg === "bills" && <>
       {(file?.recurring?.length ?? 0) > 0 && <>
         <h2>Recurring<small>{file!.recurring!.length} bills · about {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0))} a month, {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0) * 12)} a year</small></h2>
-        <div className="card flush">{file!.recurring!.map((b) => <div className="mo-row" key={`${b.name}-${b.cadence}`}>
-          <span><span className="t">{b.name}</span><span className="meta"> · {b.cadence}{b.varies ? ", varies" : ""} · next {shortDate(b.next)}</span></span>
-          <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span>
-        </div>)}</div>
+        <div className="card flush">{file!.recurring!.map((b) => {
+          const body = <><span><span className="t">{b.name}</span><span className="meta"> · {b.cadence}{b.varies ? ", varies" : ""} · next {shortDate(b.next)}</span></span>
+            <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></>;
+          const vendor = go && (file!.spend.charges ?? []).some((c) => c.v === b.name);   // the vendor page exists when the charges list has this name
+          return vendor ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor: b.name })} aria-label={`${b.name}: every charge`}>{body}</button>
+            : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
+        })}</div>
         <p className="note">Found from your bank history. These are autopay, so nothing here tracks payment. A varying bill shows its usual amount.</p>
       </>}
       {bills?.length ? <><h2>Coming up</h2><div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>

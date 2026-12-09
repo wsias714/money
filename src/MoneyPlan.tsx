@@ -7,10 +7,11 @@ import {
   allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { NetWorth } from "./MoneyNetWorth.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 
-type View = "spend" | "bal" | "tax" | "mix" | "out";
-const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"]];
+type View = "spend" | "bal" | "tax" | "mix" | "out" | "nw";
+const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"], ["nw", "Net worth"]];
 import type { Go } from "./Chrome.tsx";
 type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void };
 
@@ -239,7 +240,7 @@ export function CashChart({ rows, floor, ceiling, low: band }: { rows: { cash: n
   </svg>;
 }
 
-function Outlook({ m, plan }: P) {
+function Outlook({ m, plan, go }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
   const rows = simulate(m, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
   const below = shown.filter((r) => r.cash < m.floor).length;
@@ -288,7 +289,7 @@ function Outlook({ m, plan }: P) {
       <thead><tr><th>Line</th><th>Now</th><th>Dec</th><th>Next Dec</th></tr></thead>
       <tbody>{keys.map((k) => <tr key={k}><th scope="row">{k}</th><td>{fmtK(bs.now[k] ?? 0)}</td><td>{fmtK((bs.dec_this[k] ?? 0) + planHit(k, 0))}</td><td>{fmtK((bs.dec_next[k] ?? 0) + planHit(k, 1))}</td></tr>)}</tbody>
     </table></div>
-    <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.</p>
+    <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.{go && m.balance_sheet.lines ? <> <button className="lnk" onClick={() => go({ tab: "plan", sub: "nw" })}>Every account and the 10-year forecast ›</button></> : null}</p>
   </>;
 }
 
@@ -301,5 +302,6 @@ export default function MoneyPlan(props: P & { initial?: View }) {
     {view === "tax" && <Tax {...props} />}
     {view === "mix" && <Mix {...props} />}
     {view === "out" && <Outlook {...props} />}
+    {view === "nw" && <NetWorth m={props.m} plan={props.plan} go={props.go} />}
   </div>;
 }
