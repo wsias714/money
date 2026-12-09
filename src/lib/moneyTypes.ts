@@ -77,10 +77,8 @@ export interface TaxThreshold { id: string; label: string; at: number; now: numb
 export interface TaxWhatIf { extra: number; tax: number; rate: number; watch: string }
 export interface TaxAssumption { id: string; label: string; value: string; basis: string; status: "ok" | "refresh" | "watch" }
 export interface TaxOptions {
-  dcap: { amount: number; limit: number; saves_at_limit: number; saves_now: number; note: string };
   charity: { amount: number; floor: number; deductible: number; gift_10k_saves: number; note: string };
   gains?: { amount: number; per_10k: number };    // absent in a file from before 12-09 evening
-  ncpt?: { amount: number; limit: number; tax_without: number; note: string };
   backdoor_wade: boolean; backdoor_julie: boolean;
 }
 export interface AllocClass { name: string; value: number; group?: string }
@@ -106,6 +104,8 @@ export interface MoneyFile {
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
     // added 12-09 (the desk's src/tax_levers.py): thresholds, what extra income costs, the options and the assumptions. Absent in an older file.
     thresholds?: TaxThreshold[]; what_if?: { ordinary: TaxWhatIf[]; gain: TaxWhatIf[] }; options?: TaxOptions; assumptions?: TaxAssumption[];
+    // Sales seen this year in taxable accounts (proceeds from the ledger; the gain needs the broker's report). The plan assumes no gain until one is entered.
+    sales?: { year: number; count: number; proceeds: number; items: { date: string; what: string; proceeds: number }[] };
     year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string } };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[]; merchants?: VendorTotal[]; charges?: Charge[] };
   trends: TrendRow[];
@@ -162,10 +162,8 @@ export interface PlanState {
   floor_pct?: number;                  // Balance never takes a line below this percent of what it is now (0-100)
   usual_pct?: number;                  // percent over or under usual before 30-day spending is called out (5-100)
   // Tax options added 12-09 (the desk's src/tax_options.py applies them to the tax estimate). Optional like the assumptions above.
-  tax_dcap?: number;                   // dependent care FSA, dollars a year, 0 to 7,500
   tax_charity?: number;                // giving this year that itemizes, dollars
-  tax_gains?: number;                  // capital gains realized this year, dollars
-  tax_ncpt_defer?: number;             // Julie's 401(k) deferral at NCPT this year, dollars (0 to the limit)
+  tax_gains?: number;                  // capital gains realized this year, dollars (default none)
   tax_bd_wade?: 0 | 1;                 // backdoor Roth IRA
   tax_bd_julie?: 0 | 1;
 }

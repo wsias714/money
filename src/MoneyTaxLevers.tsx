@@ -17,7 +17,7 @@ export default function MoneyTaxLevers({ m, plan, setPlan }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   if (!o && !t.thresholds && !t.assumptions) return null;
   const set = (patch: Partial<PlanState>) => setPlan({ ...plan, ...patch });
-  const dcap = plan.tax_dcap ?? 0;
+  const sales = t.sales;
   const rows = t.what_if?.[kind] ?? [];
   const asm = t.assumptions?.find((a) => a.id === open);
   const refresh = (t.assumptions ?? []).filter((a) => a.status === "refresh").length;
@@ -25,17 +25,13 @@ export default function MoneyTaxLevers({ m, plan, setPlan }: Props) {
     {o && <>
       <h2>Options<small>change the estimate</small></h2>
       <div className="card">
-        {o.ncpt && <NumField label="Julie's 401(k) deferral at NCPT" hint={`The estimate assumes the full limit through the Q4 payroll; it is worth ${fmtFull(o.ncpt.tax_without)} of tax. The books show employer contributions only so far`} value={plan.tax_ncpt_defer ?? o.ncpt.amount} min={0} max={o.ncpt.limit} unit="$"
-          onCommit={(v) => set({ tax_ncpt_defer: v })} />}
-        <div className="mn-asm"><span className="mn-asm-t"><b>Dependent care FSA</b>
-          <small className="meta">Pays the nanny with pre-tax dollars if the employer offers it. At {fmtFull(o.dcap.limit)} it would save about {fmtFull(o.dcap.saves_at_limit)} a year, after the smaller dependent care credit.</small></span>
-          <div className="mo-seg" role="group" aria-label="Dependent care FSA">
-            {([[0, "None"], [5000, "$5,000"], [o.dcap.limit, fmtFull(o.dcap.limit)]] as [number, string][]).map(([v, l]) =>
-              <button key={v} aria-pressed={dcap === v} onClick={() => set({ tax_dcap: v })}>{l}</button>)}
-          </div></div>
+        {sales && sales.count > 0 && <div className="mo-step">
+          <div className="mo-split"><span><b>Sold in a taxable account this year</b></span><b className="mo-num">{fmtFull(sales.proceeds)}</b></div>
+          <div className="meta">{sales.items.map((s) => `${s.what}, ${s.date}`).join("; ")}. The estimate assumes no gain until you enter it below; the broker's gain and loss report has it.</div>
+        </div>}
         <NumField label="Giving that itemizes this year" hint={`Counts only above ${fmtFull(o.charity.floor)} (half a percent of income)`} value={plan.tax_charity ?? o.charity.amount} min={0} max={1000000} unit="$"
           onCommit={(v) => set({ tax_charity: v })} />
-        {o.gains && <NumField label="Capital gains realized this year" hint={`The tax plan repeats last year's until you enter this year's; each $10,000 adds about ${fmtFull(o.gains.per_10k)}`} value={plan.tax_gains ?? o.gains.amount} min={0} max={10000000} unit="$"
+        {o.gains && <NumField label="Capital gains realized this year" hint={`The plan assumes none, since you rarely sell in taxable accounts. If you sell, enter the gain; each $10,000 of long-term gain adds about ${fmtFull(o.gains.per_10k)}`} value={plan.tax_gains ?? o.gains.amount} min={0} max={10000000} unit="$"
           onCommit={(v) => set({ tax_gains: v })} />}
         {(["tax_bd_wade", "tax_bd_julie"] as const).map((k) => <button key={k} className="mp-switch" role="switch" aria-checked={(plan[k] ?? 0) === 1} onClick={() => set({ [k]: (plan[k] ?? 0) === 1 ? 0 : 1 })}>
           <span className="mp-chk">{(plan[k] ?? 0) === 1 ? "✓" : ""}</span>
@@ -74,7 +70,7 @@ export default function MoneyTaxLevers({ m, plan, setPlan }: Props) {
         <div className="mo-row"><span className="t">The estimate uses</span><span className="mo-num">{asm.value}</span></div>
         <div className="mo-row"><span className="t">Basis</span><span className="meta">{asm.basis}</span></div>
       </div>
-      <p className="note">{asm.status === "refresh" ? "This figure comes from last year's return or an older source. It is refreshed when the new return or statements are read; until then the estimate is only as good as this line." : asm.status === "watch" ? "Worth a second look: the basis is cash, not the return's accounting." : "Current."}</p>
+      <p className="note">{asm.status === "refresh" ? "This figure comes from last year's return or an older source. It is refreshed when the new return or statements are read; until then the estimate is only as good as this line." : asm.status === "watch" ? "Worth a second look: the basis above says why." : "Current."}</p>
     </Sheet>}
   </>;
 }
