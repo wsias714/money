@@ -69,7 +69,11 @@ export interface InvestmentIncome {
 export interface NoteItem { id: string; nkind: string; bucket: string; date: string; text: string; amount: number | null; miles: number | null; photos: number }
 export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string; go_tab?: string; go_sub?: string; go_cat?: string }
 /** A bill that recurs, found from the ledger. Nothing tracks whether it was paid (all autopay). */
-export interface RecurringBill { name: string; amount: number; cadence: "monthly" | "quarterly" | "yearly"; last: string; next: string; per_month: number; varies?: boolean }
+// A recurring bill or subscription found from the ledger. kind, avg (the 12-month average charge), n (charges seen) and vendor (the vendor-page name) came 12-09;
+// `amount` is the next charge, or the 12-month average for a bill that varies.
+export interface RecurringBill { name: string; amount: number; cadence: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "yearly"; last: string; next: string; per_month: number; varies?: boolean;
+  kind?: string; avg?: number; n?: number; vendor?: string }
+export interface RecurringKind { kind: string; count: number; per_month: number }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
@@ -133,6 +137,7 @@ export interface MoneyFile {
   // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
   current?: { month: string; income_net: number; spend: number; lump_net?: number };
   recurring?: RecurringBill[];   // absent in an older file
+  recurring_kinds?: RecurringKind[];   // the monthly cost of each kind, biggest first; absent in a file from before 12-09
   monthly?: MonthRow[];      // the last 12 full months, oldest first. Absent in an older file.
 }
 

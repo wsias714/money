@@ -120,6 +120,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
 }) {
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState<string | null>(null);   // the Bills tab's kind filter (null: all)
   const review = reviewItems(data, dismissed);
   const rules = file?.rules ?? [];
   const [removed, setRemoved] = useState<string[]>([]);
@@ -186,17 +187,31 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
     {seg === "notes" && <MoneyNotes file={file} send={sendNote} sendDoc={sendDoc} can={can} />}
 
     {seg === "bills" && <>
-      {(file?.recurring?.length ?? 0) > 0 && <>
-        <h2>Recurring<small>{file!.recurring!.length} bills · about {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0))} a month, {fmtK(file!.recurring!.reduce((s, b) => s + b.per_month, 0) * 12)} a year</small></h2>
-        <div className="card flush">{file!.recurring!.map((b) => {
-          const body = <><span><span className="t">{b.name}</span><span className="meta"> · {b.cadence}{b.varies ? ", varies" : ""} · next {shortDate(b.next)}</span></span>
-            <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></>;
-          const vendor = go && (file!.spend.charges ?? []).some((c) => c.v === b.name);   // the vendor page exists when the charges list has this name
-          return vendor ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor: b.name })} aria-label={`${b.name}: every charge`}>{body}</button>
-            : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
-        })}</div>
-        <p className="note">Found from your bank history. These are autopay, so nothing here tracks payment. A varying bill shows its usual amount.</p>
-      </>}
+      {(file?.recurring?.length ?? 0) > 0 && (() => {
+        const all = file!.recurring!, kinds = file!.recurring_kinds ?? [];
+        const shown = kind ? all.filter((b) => (b.kind ?? "Other") === kind) : all;
+        const month = shown.reduce((s, b) => s + b.per_month, 0);
+        const cadence: Record<string, string> = { weekly: "weekly", biweekly: "every 2 weeks", monthly: "monthly", quarterly: "quarterly", semiannual: "twice a year", yearly: "yearly" };
+        return <>
+          {kinds.length > 1 && <>
+            <h2>By kind<small>tap one to filter</small></h2>
+            <div className="card flush">{kinds.map((k) => <button className="mo-row tap" key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}>
+              <span><span className="t">{kind === k.kind ? "✓ " : ""}{k.kind}</span><span className="meta"> · {k.count} {k.count === 1 ? "bill" : "bills"}</span></span>
+              <span className="mo-num">{fmtK(k.per_month)}<small> /mo</small></span></button>)}</div>
+          </>}
+          <h2>{kind ?? "Recurring"}<small>{shown.length} {shown.length === 1 ? "bill" : "bills"} · about {fmtK(month)} a month, {fmtK(month * 12)} a year</small></h2>
+          <div className="card flush">{shown.map((b) => {
+            const body = <><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence}{b.varies ? `, averages ${fmtK(b.avg ?? b.amount)}` : ""} · next {shortDate(b.next)}</span>
+              {b.kind && kind == null && <span className="chip info">{b.kind}</span>}</span>
+              <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></>;
+            const vendor = b.vendor ?? b.name;
+            const hasPage = go && (file!.spend.charges ?? []).some((c) => c.v === vendor);   // the vendor page exists when the charges list has this name
+            return hasPage ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor })} aria-label={`${b.name}: every charge`}>{body}</button>
+              : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
+          })}</div>
+          <p className="note">Found from your bank history: bills, subscriptions, insurance, utilities and memberships that repeat. These are autopay, so nothing here tracks payment. A bill that varies (a utility, the phone, a pay-per-mile policy) shows its 12-month average.</p>
+        </>;
+      })()}
       {bills?.length ? <><h2>Coming up</h2><div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
         <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
         <span className="mo-num">{fmtK(b.amount)}</span>
