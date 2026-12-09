@@ -96,6 +96,14 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
     })}</div>
     <p className="note">Percentages are of gross income. Tap a line for what it counts and where it leads.</p>
 
+    {sr.saved_parts && <>
+      <h2>What the saved money is<small>last 12 months · retirement tracked from the documents</small></h2>
+      <div className="card flush">{sr.saved_parts.map((p, i) => <div key={i} className="mo-step">
+        <div className={`mo-split${p.kind === "sum" ? " sum" : ""}`}><span>{p.kind === "sum" ? <b>{p.label}</b> : p.label}{p.kind === "retirement" && <span className="chip">retirement</span>}{p.kind === "equity" && <span className="chip">equity</span>}{p.kind === "accrued" && <span className="chip">not in saved</span>}</span>
+          <span className="mo-num">{fmtFull(p.amt)}</span></div>
+        {p.note && <p className="note sm">{p.note}</p>}</div>)}</div>
+    </>}
+
     <h2>From cash flow to the statement<small>why the two differ</small></h2>
     <div className="card flush">{sr.bridge.map((b, i) => <div key={i} className="mo-step">
       <div className={`mo-split${b.kind === "sum" || b.kind === "start" ? " sum" : ""}`}>
@@ -105,8 +113,8 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
     <div className="card">
       <div className="mo-split"><span>Cash left in the household accounts</span><span className="mo-num">{fmtFull(k.cash_left)}</span></div>
       <p className="note">Take-home deposits {fmtFull(k.take_home)} less all cash out {fmtFull(k.cash_out)}.</p>
-      <div className="mo-split"><span>+ Business income that never passes through them</span><span className="mo-num">{fmtFull(k.business)}</span></div>
-      <p className="note">The NCPT pay-out after its withholding, plus the AWT rental net: counted in the statement, deposited elsewhere.</p>
+      <div className="mo-split"><span>+ Business income that is not paycheck deposits</span><span className="mo-num">{fmtFull(k.business)}</span></div>
+      <p className="note">The NCPT pay-out after its withholding (it arrives as transfers) plus the AWT rental net (its own account): both are in the statement, neither is a paycheck deposit.</p>
       <div className="mo-split"><span>+ Equity and timing the statement sets aside</span><span className="mo-num">{fmtFull(k.adjust)}</span></div>
       <p className="note">Mortgage principal, escrow, property tax timing and depreciation from the table above.{Math.abs(k.other) >= 1 ? ` Less ${fmtFull(k.other)} of netting.` : ""}</p>
       <div className="mo-split"><span><b>= Kept in the statement</b></span><span className="mo-num"><b>{fmtFull(k.kept)}</b></span></div>

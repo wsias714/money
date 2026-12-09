@@ -54,6 +54,7 @@ export interface SavingsReview {
   monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; rate_gross: number; lump: boolean }[];
   match: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
   composition?: { needs: SrPart[]; disc: SrPart[] };
+  saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
 }
 export interface SrPart { name: string; m12: number; m3: number; t12: number; t3: number }
 export interface InvestmentIncome {
