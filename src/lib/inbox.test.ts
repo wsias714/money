@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -123,4 +123,8 @@ test("moneyUnrule names the merchant rule key and whether to put its changes bac
 test("moneyGroupRename and moneyGroupDelete are money_group messages", () => {
   assert.deepEqual(moneyGroupRename("trip", "  Disney   2026 ", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", label: "Disney 2026" });
   assert.deepEqual(moneyGroupDelete("trip", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", delete: true });
+});
+
+test("moneyHome carries the home id, the value in whole dollars and where it was read", () => {
+  assert.deepEqual(moneyHome("eucalyptus", 1483300.4, "Zillow", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_home", home: "eucalyptus", value: 1483300, source: "Zillow" });
 });

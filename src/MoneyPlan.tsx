@@ -8,12 +8,13 @@ import {
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { NetWorth } from "./MoneyNetWorth.tsx";
+import type { Sender } from "./Answer.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 
 type View = "spend" | "bal" | "tax" | "mix" | "out" | "nw";
 const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"], ["nw", "Net worth"]];
 import type { Go } from "./Chrome.tsx";
-type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void };
+type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void; send?: Sender; can?: boolean };
 
 const numIn = (s: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
 const sumOf = (a: number[]) => a.reduce((s, v) => s + v, 0);
@@ -302,6 +303,6 @@ export default function MoneyPlan(props: P & { initial?: View }) {
     {view === "tax" && <Tax {...props} />}
     {view === "mix" && <Mix {...props} />}
     {view === "out" && <Outlook {...props} />}
-    {view === "nw" && <NetWorth m={props.m} plan={props.plan} go={props.go} />}
+    {view === "nw" && <NetWorth m={props.m} plan={props.plan} go={props.go} send={props.send} can={props.can ?? false} />}
   </div>;
 }

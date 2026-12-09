@@ -25,6 +25,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; note: string }
   | { v: 1; id: string; kind: "money_group"; created: string; group: string; label: string }   // rename a group made on the phone
   | { v: 1; id: string; kind: "money_group"; created: string; group: string; delete: true }    // delete it (its charges are unlinked)      // the row's note ("" clears it)
+  | { v: 1; id: string; kind: "money_home"; created: string; home: string; value: number; source: "" | "Zillow" | "Redfin" }
   | { v: 1; id: string; kind: "money_unrule"; created: string; key: string; revert: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
@@ -89,6 +90,10 @@ export const moneyGroup = (txn: string, label: string, now = new Date(), id = uu
 /** A note on one bank row (Wade 12-08); an empty one clears it. */
 export const moneyTxnNote = (txn: string, note: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_link", txn, note: note.trim().slice(0, 200) });
+
+/** A home's value read on Zillow or Redfin, typed on the phone; the desk dates it today and every net worth figure follows. */
+export const moneyHome = (home: string, value: number, source: "" | "Zillow" | "Redfin" = "", now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_home", home, value: Math.round(value), source });
 
 export const moneyGroupRename = (group: string, label: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_group", group, label: label.trim().replace(/\s+/g, " ").slice(0, 40) });

@@ -56,3 +56,9 @@
 .nw-plans input { width: 20px; height: 20px; flex: none; margin: 0; }
 .mp .mo-seg button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: 13px; }
 .card.flush > .mo-mh { padding: 12px 14px 4px; }
+.nw-detail { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.nw-detail li { margin: 3px 0; }
+.nw-line { align-items: flex-start; }
+.nw-src { width: 110px; flex: none; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.btn { color: var(--ink); font-weight: 600; }

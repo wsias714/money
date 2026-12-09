@@ -135,10 +135,11 @@ export interface TaxDocsYear { year: number; folder: string; exists: boolean; fi
 export interface TaxDocs { years: TaxDocsYear[]; choices: { key: string; label: string }[]; max_mb: number }
 
 /** One account on the balance sheet, named by kind (never an account name or number). */
-export interface BalanceLine { line: string; group: string; side: "asset" | "debt"; value: number; basis: string; as_of: string; stale: boolean }
+export interface BalanceLine { line: string; group: string; side: "asset" | "debt"; value: number; basis: string; as_of: string; stale: boolean;
+  detail?: string[]; home?: string; links?: { name: string; url: string }[] }   // detail: a loan's terms; home and links: a home's id and where to read its value
 /** The 10-year net worth forecast: the last 25 actual months, then 120 forecast months in three cases; the base case split by group. */
 export interface NetWorthPath {
-  hist_months: string[]; hist: number[]; months: string[]; start: number;
+  hist_months: string[]; hist: number[]; months: string[]; start: number; owed_now?: number;
   base_groups: Record<string, number[]>;
   scenarios: { key: "cautious" | "base" | "strong"; label: string; invest: number; home: number | null; assets: number[]; debts: number[]; nw: number[] }[];
 }

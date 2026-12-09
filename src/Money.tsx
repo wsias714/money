@@ -49,7 +49,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} go={go} data={data} send={send} can={can} />}
         {sub === "invest" && <MoneyInvest m={view} go={go} />}
         {sub === "plan" && plan && <>
-          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} />
+          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} />
           <div className="card mp-send">
             <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
             {draft && <div className="row">
