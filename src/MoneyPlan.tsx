@@ -8,6 +8,7 @@ import {
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
+import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import { NetWorth } from "./MoneyNetWorth.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
@@ -180,6 +181,7 @@ function Tax({ m, plan, setPlan, go }: P) {
         </div>
       </>;
     })()}
+    <MoneyTaxLevers m={m} plan={plan} setPlan={setPlan} />
     <h2>By account</h2>
     <div className="card flush">{t.rows.map((r) => <button className="mo-step tap" key={r.id} onClick={() => setRoom(r)} aria-label={`${r.label}: ${fmtK(r.planned)} of ${fmtK(r.limit)}. Open`}>
       <div className="mo-split"><span>{r.label}</span><span>{fmtK(r.planned)} <small>/ {fmtK(r.limit)}</small></span></div>

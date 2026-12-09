@@ -73,6 +73,16 @@ export interface RecurringBill { name: string; amount: number; cadence: "monthly
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
+export interface TaxThreshold { id: string; label: string; at: number; now: number; gap: number; note: string }
+export interface TaxWhatIf { extra: number; tax: number; rate: number; watch: string }
+export interface TaxAssumption { id: string; label: string; value: string; basis: string; status: "ok" | "refresh" | "watch" }
+export interface TaxOptions {
+  dcap: { amount: number; limit: number; saves_at_limit: number; saves_now: number; note: string };
+  charity: { amount: number; floor: number; deductible: number; gift_10k_saves: number; note: string };
+  gains?: { amount: number; per_10k: number };    // absent in a file from before 12-09 evening
+  ncpt?: { amount: number; limit: number; tax_without: number; note: string };
+  backdoor_wade: boolean; backdoor_julie: boolean;
+}
 export interface AllocClass { name: string; value: number; group?: string }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
@@ -94,6 +104,8 @@ export interface MoneyFile {
     label: string; income_net: number; lump_net?: number; usual_spend: number; saved_base: number; rate_base: number;
   };
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
+    // added 12-09 (the desk's src/tax_levers.py): thresholds, what extra income costs, the options and the assumptions. Absent in an older file.
+    thresholds?: TaxThreshold[]; what_if?: { ordinary: TaxWhatIf[]; gain: TaxWhatIf[] }; options?: TaxOptions; assumptions?: TaxAssumption[];
     year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string } };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[]; merchants?: VendorTotal[]; charges?: Charge[] };
   trends: TrendRow[];
@@ -149,6 +161,13 @@ export interface PlanState {
   cash_pct?: number;                   // percent of an account in cash before it is flagged as idle (1-100)
   floor_pct?: number;                  // Balance never takes a line below this percent of what it is now (0-100)
   usual_pct?: number;                  // percent over or under usual before 30-day spending is called out (5-100)
+  // Tax options added 12-09 (the desk's src/tax_options.py applies them to the tax estimate). Optional like the assumptions above.
+  tax_dcap?: number;                   // dependent care FSA, dollars a year, 0 to 7,500
+  tax_charity?: number;                // giving this year that itemizes, dollars
+  tax_gains?: number;                  // capital gains realized this year, dollars
+  tax_ncpt_defer?: number;             // Julie's 401(k) deferral at NCPT this year, dollars (0 to the limit)
+  tax_bd_wade?: 0 | 1;                 // backdoor Roth IRA
+  tax_bd_julie?: 0 | 1;
 }
 
 // ---- engine (src/lib/moneyEngine.ts, pure functions, no DOM) ----

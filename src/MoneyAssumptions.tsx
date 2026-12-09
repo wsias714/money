@@ -11,7 +11,7 @@ import type { MoneyData } from "./lib/useMoneyData.ts";
 
 export const clampNum = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function NumField({ label, hint, value, min, max, unit, onCommit }: { label: string; hint: string; value: number; min: number; max: number; unit: string; onCommit: (v: number) => void }) {
+export function NumField({ label, hint, value, min, max, unit, onCommit }: { label: string; hint: string; value: number; min: number; max: number; unit: string; onCommit: (v: number) => void }) {
   const [txt, setTxt] = useState(String(value));
   useEffect(() => setTxt(String(value)), [value]);
   const commit = () => {
