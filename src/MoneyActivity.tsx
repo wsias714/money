@@ -209,6 +209,14 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
             return hasPage ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor })} aria-label={`${b.name}: every charge`}>{body}</button>
               : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
           })}</div>
+          {(file!.recurring_stopped?.length ?? 0) > 0 && <>
+            <h2>Recently stopped<small>{file!.recurring_stopped!.length} {file!.recurring_stopped!.length === 1 ? "bill" : "bills"} that missed {file!.recurring_stopped!.length === 1 ? "its" : "their"} date</small></h2>
+            <div className="card flush">{file!.recurring_stopped!.map((b) => <div className="mo-row" key={`stopped-${b.name}-${b.cadence}`}>
+              <span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence} · last charged {shortDate(b.last)}</span>
+                {b.kind && <span className="chip info">{b.kind}</span>}</span>
+              <span className="mo-num">{fmtK(b.amount)}</span></div>)}</div>
+            <p className="note">Not counted in the monthly total above. If one ended on purpose there is nothing to do; if it should still be billing, check the account or policy.</p>
+          </>}
           <p className="note">Found from your bank history: bills, subscriptions, insurance, utilities and memberships that repeat. These are autopay, so nothing here tracks payment. A bill that varies (a utility, the phone, a pay-per-mile policy) shows its 12-month average.</p>
         </>;
       })()}

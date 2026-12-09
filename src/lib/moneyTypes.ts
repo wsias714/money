@@ -137,6 +137,7 @@ export interface MoneyFile {
   // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
   current?: { month: string; income_net: number; spend: number; lump_net?: number };
   recurring?: RecurringBill[];   // absent in an older file
+  recurring_stopped?: RecurringBill[];   // steady bills that missed their date (recently stopped or moved); absent before 12-09
   recurring_kinds?: RecurringKind[];   // the monthly cost of each kind, biggest first; absent in a file from before 12-09
   monthly?: MonthRow[];      // the last 12 full months, oldest first. Absent in an older file.
 }
