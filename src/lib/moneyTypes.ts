@@ -29,7 +29,8 @@ export interface SpendLine {
 }
 
 export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
-export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; health?: number; invest?: number; needs: number; discretionary: number; left: number }
+export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; health?: number; invest?: number; needs: number; discretionary: number; left: number;
+  principal?: number; employer?: number; rate?: number }   // 12-09: principal (neutral, out of left), employer 401(k)/HSA deposits, and the headline rate (a fraction)
 /** The Invest tab. Accounts are by kind only (no names); checks are the desk's alerts with account names swapped for kinds.
  *  The detail fields (accounts onward) are absent in an older file. */
 export interface Investments {
@@ -46,13 +47,13 @@ export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
 /** The savings rate in full (desk src/savings_review.py), 12-08. */
 export interface SrLine { k: string; label: string; amt: number; kind: string; note?: string }
 export interface SrRate { num: number; den: number; rate: number }
-export interface SrRates { gross: SrRate; spendable: SrRate; wealth: SrRate; spend_gross: number; spend_spendable: number }
+export interface SrRates { total: SrRate; gross: SrRate; spendable: SrRate; spend_total: number; spend_gross: number; spend_spendable: number }   // total (12-09): the headline, of total compensation after tax
 export interface SavingsReview {
-  basis: string; months: string[]; statement: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
+  basis: string; months: string[]; statement: SrLine[]; total_pay?: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
   cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };
   measures: { t12: SrRates; typical: SrRates; typical_months: number };
-  monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; rate_gross: number; lump: boolean }[];
-  match: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
+  monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean }[];
+  match: number; employer: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
   composition?: { needs: SrPart[]; disc: SrPart[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
 }

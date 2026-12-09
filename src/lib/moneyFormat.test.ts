@@ -62,6 +62,14 @@ test("health premiums step down like any other deduction and the steps still end
   assert.equal(centsSaved(f), 24);   // (100 + 140) / 1000
 });
 
+test("the desk's headline rate is used when present, and the mortgage principal is its own neutral step", () => {
+  const f = { gross: 1000, taxes: 250, pretax_savings: 100, health: 20, needs: 300, discretionary: 200, left: 110, principal: 20, employer: 50, rate: 0.3333 };
+  assert.equal(centsSaved(f), 33);   // the desk's figure (employer deposits in, principal out), not (pretax + left) / gross
+  const s = waterfallSteps(f);
+  assert.deepEqual(s.map((x) => x.key), ["gross", "taxes", "pretax_savings", "health", "needs", "discretionary", "principal", "left"]);
+  assert.equal(s[s.length - 2].value, 20);
+});
+
 test("vsUsual flags 20 percent either way", () => {
   assert.deepEqual(vsUsual(130, 100), { state: "above", pct: 30 });
   assert.deepEqual(vsUsual(70, 100), { state: "below", pct: 30 });

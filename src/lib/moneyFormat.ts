@@ -80,12 +80,13 @@ export function waterfallSteps(f: FlowBreakdown): FlowStep[] {
     if (v == null) continue;   // a figure the dashboard does not have yet (401(k) and HSA from pay): leave the step out, never show 0
     at -= v; steps.push({ key, label, value: v, from: Math.max(0, at), kind });
   }
+  if (f.principal) { at -= f.principal; steps.push({ key: "principal", label: "Mortgage principal (neutral)", value: f.principal, from: Math.max(0, at), kind: "out" }); }
   steps.push({ key: "left", label: "Left to save", value: f.left, from: 0, kind: "kept" });
   return steps;
 }
 
-/** Cents of each gross dollar saved (pre-tax savings plus what is left). */
-export const centsSaved = (f: FlowBreakdown) => (f.gross > 0 ? Math.round((((f.pretax_savings ?? 0) + f.left) / f.gross) * 100) : 0);
+/** Cents of each dollar saved. With the desk's headline (`rate`, 12-09) it is saved of total pay after tax, the employer's deposits in and the mortgage principal neutral; an older file falls back to saved of gross. */
+export const centsSaved = (f: FlowBreakdown) => (f.rate != null ? Math.round(f.rate * 100) : f.gross > 0 ? Math.round((((f.pretax_savings ?? 0) + f.left) / f.gross) * 100) : 0);
 
 export const LAYER_LABEL: Record<Layer, string> = { need: "Need", up: "Upgrade", rich: "Enriching", fun: "Fun" };
 
