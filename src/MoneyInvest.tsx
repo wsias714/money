@@ -1,9 +1,11 @@
+import { useState } from "react";
 import "./moneyScreens.css";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { allocGroups } from "./lib/moneyEngine.ts";
 import type { Go } from "./Chrome.tsx";
+import { Sheet } from "./Chrome.tsx";
 
 /** $1.03M for a million or more, otherwise the usual short form. */
 const big = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : fmtK(n));
@@ -40,6 +42,7 @@ const OLD_DAYS = 45;   // a balance older than this is called out
 /** Invest: what is held, where it sits, what to check. Every figure ties to the desk's Investments tab. */
 export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
   const inv = m.investments;
+  const [acct, setAcct] = useState<number | null>(null);
   if (!inv) return <div className="empty">Investment figures arrive with the next update from the desk.</div>;
   const cls = [...m.allocation.classes].sort((a, b) => b.value - a.value);
   const top = cls.slice(0, 8), rest = cls.slice(8).reduce((s, c) => s + c.value, 0);
@@ -54,7 +57,7 @@ export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
       <div className="mo-tile"><span>Total invested</span><b>{big(inv.total)}</b><em>brokerage, 401(k), IRA, UTMA, RSUs</em></div>
       <div className="mo-tile"><span>12-month change</span><b className={up ? "up" : "down"}>{up ? "+" : "\u2212"}{fmtK(Math.abs(inv.change_12m))}</b><em>{(Math.abs(inv.change_pct) * 100).toFixed(1)}%, includes contributions</em></div>
       <div className="mo-tile"><span>Tax-advantaged, year to date</span><b>{fmtK(inv.tax_advantaged_ytd)}</b><em>contributions detected</em></div>
-      <div className="mo-tile"><span>Dividends, year to date</span><b>{fmtK(inv.dividends_ytd)}</b><em>brokerage</em></div>
+      <button className="mo-tile tap" onClick={() => go?.({ tab: "spending", flow: "invest" })} aria-label={`Investment income: ${fmtK(inv.dividends_ytd)} year to date. Open the breakdown and the estimate`}><span>Dividends, year to date</span><b>{fmtK(inv.dividends_ytd)}</b><em>brokerage; estimate and breakdown ›</em></button>
       {inv.fees_year != null && <div className="mo-tile"><span>Fund fees a year</span><b>{fmtK(inv.fees_year)}</b><em>{Math.round(inv.fees_covered_pct ?? 0)}% of holdings priced</em></div>}
       {inv.idle_cash != null && <div className="mo-tile"><span>Idle cash in accounts</span><b>{fmtK(inv.idle_cash)}</b><em>sweep and cash positions</em></div>}
     </div>
@@ -74,12 +77,27 @@ export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
 
     {(inv.accounts?.length ?? 0) > 0 && <>
       <h2>Accounts<small>{inv.accounts!.length}{old.length ? `, ${old.length} out of date` : ""}</small></h2>
-      <div className="card flush">{inv.accounts!.map((a, i) => <div className="mo-row" key={`${a.kind}-${a.n}-${i}`}>
-        <span><span className="t">{a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}{a.of > 1 ? ` ${a.n}` : ""}</span>
+      <div className="card flush">{inv.accounts!.map((a, i) => <button className="mo-row tap" key={`${a.kind}-${a.n}-${i}`} onClick={() => setAcct(i)} aria-label={`${a.kind} ${a.n}: ${fmtK(a.value)}. Open`}>
+        <span className="mo-split"><span><span className="t">{a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}{a.of > 1 ? ` ${a.n}` : ""}</span>
           {a.days_old > OLD_DAYS && <span className="chip warn">{a.statement ? "statement" : "balance"} {a.days_old} days old</span>}
           {a.cash_pct >= 5 && <span className="meta"> {a.cash_pct.toFixed(0)}% cash</span>}</span>
-        <span className="mo-num">{fmtK(a.value)}</span>
-      </div>)}</div>
+        <span className="mo-num">{fmtK(a.value)}</span></span>
+      </button>)}</div>
+      {acct != null && inv.accounts![acct] && (() => {
+        const a = inv.accounts![acct], paid = m.investment_income?.accounts.find((x) => x.kind === a.kind && x.n === a.n);
+        const nm = `${a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}${a.of > 1 ? ` ${a.n}` : ""}`;
+        return <Sheet title={nm} onClose={() => setAcct(null)}>
+          <div className="card flush">
+            <div className="mo-row"><span className="t">Value</span><b className="mo-num">{fmtFull(a.value)}</b></div>
+            <div className="mo-row"><span className="t">Share of everything invested</span><span className="mo-num">{inv.total > 0 ? ((a.value / inv.total) * 100).toFixed(1) : "0"}%</span></div>
+            <div className="mo-row"><span className="t">{a.statement ? "Statement" : "Balance"} as of</span><span className="mo-num">{a.days_old} days ago{a.days_old > OLD_DAYS ? " (old)" : ""}</span></div>
+            <div className="mo-row"><span className="t">Held in cash</span><span className="mo-num">{a.cash_pct.toFixed(1)}%</span></div>
+            {paid && <div className="mo-row"><span className="t">Paid out, last 12 months<span className="meta"> {(paid.yield * 100).toFixed(1)}% of its value</span></span><span className="mo-num">{fmtFull(paid.t12)}</span></div>}
+          </div>
+          {a.stale && <p className="note">The desk calls this balance stale. Refresh it from the account's latest statement.</p>}
+          <div className="row">{paid && <button onClick={() => { setAcct(null); go?.({ tab: "spending", flow: "invest" }); }}>Its income, month by month ›</button>}<button onClick={() => { setAcct(null); go?.({ tab: "plan", sub: "nw" }); }}>On the balance sheet ›</button></div>
+        </Sheet>;
+      })()}
       {inv.accounts!.some((a) => a.kind === "UTMA") && <p className="note">UTMA accounts are the children's (custodial). They are counted in net worth.</p>}
     </>}
 

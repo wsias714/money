@@ -11,6 +11,8 @@ import type { Go } from "./Chrome.tsx";
 import { CategoryPage, ChargePage, VendorPage } from "./MoneyDrill.tsx";
 import type { Sender } from "./Answer.tsx";
 import { monthName } from "./lib/moneyCharges.ts";
+import { FlowCard, FlowPage } from "./MoneyFlow.tsx";
+import { InvestIncomePage } from "./MoneyInvestIncome.tsx";
 
 type Per = "3m" | "12m";
 type Unit = "month" | "year";   // every average is per month; "year" multiplies it by twelve and says so
@@ -98,16 +100,16 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
 }
 
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
+export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest"; focusMonth?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
-  type Drill = { k: "cat" | "vendor" | "charge"; name: string; month?: string; charge?: Charge };
-  const [stack, setStack] = useState<Drill[]>(focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
+  type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest"; name: string; month?: string; charge?: Charge };
+  const [stack, setStack] = useState<Drill[]>(focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
-  useEffect(() => { if (focusCat || focusVendor) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat, focusVendor]);
+  useEffect(() => { if (focusCat || focusVendor || focusFlow) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat, focusVendor, focusFlow]);
   useEffect(() => {
     // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
     const pop = (e: PopStateEvent) => setStack((s) => {
@@ -134,15 +136,15 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data,
   const f3 = m.top_line["3m"].without_lumps, f12 = m.top_line["12m"].without_lumps;
   const top = stack[stack.length - 1];
   // Where a step of the top-line waterfall leads: the page with the figures behind it (click-through is a standing rule)
-  const toId = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const stepTarget = (key: string): { go: () => void; what: string } | null => {
-    if (key === "gross") return { go: toId("sp-months"), what: "month by month" };
+    if (key === "gross") return { go: () => drill({ k: "flow", name: "Income and outflows" }), what: "income by source, month by month" };
     if (key === "taxes" || key === "pretax_savings") return go ? { go: () => go({ tab: "plan", sub: "tax" }), what: "tax and retirement room" } : null;
     if (key === "needs") return { go: () => setCat("Needs"), what: "its charges" };
-    if (key === "discretionary") return { go: toId("sp-lines"), what: "the spending lines" };
+    if (key === "discretionary") return { go: () => drill({ k: "flow", name: "Income and outflows" }), what: "needs against choices, by spending line" };
     if (key === "left") return go ? { go: () => go({ tab: "plan", sub: "spend" }), what: "the spend planner" } : null;
     return null;
   };
+  const sheet = month ? <MonthSheet r={month} m={m} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} open={(line, ym) => { setMonth(null); drill({ k: "cat", name: line, month: ym }); }} onClose={() => setMonth(null)} /> : null;
   if (top) {
     const prev = stack.length > 1 ? stack[stack.length - 2].name : "Spending";
     return <>
@@ -150,11 +152,16 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data,
         <button ref={backRef} className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
         <h2>{top.name}</h2>
       </div>
-      {top.k === "charge" && top.charge
+      {top.k === "flow"
+        ? <FlowPage key={`f-${top.month ?? ""}`} m={m} month={top.month} go={go} openCat={(n, mo) => drill({ k: "cat", name: n, month: mo })} openMonth={(mo) => { const r = m.monthly?.find((x) => x.month === mo); if (r) setMonth(r); }} openInvest={() => drill({ k: "invest", name: "Investment income" })} />
+        : top.k === "invest"
+        ? <InvestIncomePage m={m} go={go} />
+        : top.k === "charge" && top.charge
         ? <ChargePage key={`x-${top.charge.i}`} c={top.charge} data={data!} send={send!} can={can ?? false} vendor={() => drill({ k: "vendor", name: top.charge!.v })} line={(() => { const n = top.charge!.k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === top.charge!.k)?.name ?? top.charge!.k; return { label: `All ${n} charges`, go: () => drill({ k: "cat", name: n }) }; })()} />
         : top.k === "cat"
         ? <CategoryPage key={`c-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} recent={recent} openVendor={(n) => drill({ k: "vendor", name: n })} openCharge={(c) => drill({ k: "charge", name: c.v, charge: c })} />
         : <VendorPage key={`v-${top.name}-${top.month ?? ""}`} m={m} name={top.name} month={top.month} data={data} send={send} vt={m.spend.merchants?.find((v) => v.name === top.name)} openCat={(n) => drill({ k: "cat", name: n })} openCharge={(c) => drill({ k: "charge", name: c.v, charge: c })} />}
+      {sheet}
     </>;
   }
   return <>
@@ -162,6 +169,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data,
       <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
       <div className="mo-tile"><span>Saved of regular pay</span><b>{centsSaved(f3)}%</b><em>3-mo avg; 12-mo avg {centsSaved(f12)}%</em></div>
     </div>
+    <FlowCard m={m} open={(mo) => drill({ k: "flow", name: "Income and outflows", month: mo })} />
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />
     <Seg label="Months counted" value={lumps} set={setLumps} opts={[["without", "Typical month"], ["with", "All months"]]} />
@@ -225,6 +233,6 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, go, data,
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
       <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} k={k} open={() => setCat(l.name)} />)}</div>
     </details>}
-    {month && <MonthSheet r={month} m={m} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} open={(line, ym) => { setMonth(null); drill({ k: "cat", name: line, month: ym }); }} onClose={() => setMonth(null)} />}
+    {sheet}
   </>;
 }

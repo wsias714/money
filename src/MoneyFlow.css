@@ -1,0 +1,58 @@
+/* Income and outflows, and investment income. Colors are the dataviz skill's validated categorical slots in a fixed order
+   (blue, orange, aqua, yellow, magenta, green, violet), checked light and dark; every color also has a name in the rows beside it. */
+:root {
+  --fl-pay: #257de0; --fl-extra: #84b9f3; --fl-ncpt: #00b894; --fl-awt: #f2a600;
+  --fl-tax: #9a9a9a; --fl-needs: #f47230; --fl-up: #6a4ce2; --fl-rich: #ee7fac; --fl-fun: #008a17;
+  --fl-t: #f47230; --fl-d: #6a4ce2; --fl-f: #008a17; --fl-k: #ee7fac; --fl-grid: #e7e7e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fl-pay: #338ced; --fl-extra: #a7cdf8; --fl-ncpt: #00a888; --fl-awt: #d28e05;
+    --fl-tax: #7d7d7d; --fl-needs: #e76624; --fl-up: #9887ef; --fl-rich: #e24d8b; --fl-fun: #0aac23;
+    --fl-t: #e76624; --fl-d: #9887ef; --fl-f: #0aac23; --fl-k: #e24d8b; --fl-grid: #303030; }
+}
+
+.fl-chart { display: block; width: 100%; height: auto; padding: 8px 14px 0; box-sizing: border-box; }
+.fl-chart text { font-size: 10px; fill: var(--muted); }
+.fl-chart .grid { stroke: var(--fl-grid); stroke-width: 1; }
+.fl-chart .axis { stroke: var(--line); stroke-width: 1; }
+.fl-chart .nowline { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.fl-chart .hit { fill: transparent; }
+.fl-chart .selbg { fill: var(--line); opacity: .7; }
+.fl-chart g.fl-col { cursor: pointer; outline: none; }
+.fl-chart g.fl-col:focus-visible .hit { stroke: var(--warn); stroke-width: 2; }
+.fl-chart g.fl-col.dim { opacity: .4; }
+.fl-chart g.fl-col.est rect:not(.hit):not(.selbg) { opacity: .55; }
+.fl-chart g.fl-col.on text.mon { fill: var(--ink); font-weight: 700; }
+.fl-chart .fl-pay, .fl-sw.fl-pay { fill: var(--fl-pay); background: var(--fl-pay); }
+.fl-chart .fl-extra, .fl-sw.fl-extra { fill: var(--fl-extra); background: var(--fl-extra); }
+.fl-chart .fl-ncpt, .fl-sw.fl-ncpt { fill: var(--fl-ncpt); background: var(--fl-ncpt); }
+.fl-chart .fl-awt, .fl-sw.fl-awt { fill: var(--fl-awt); background: var(--fl-awt); }
+.fl-chart .fl-tax, .fl-sw.fl-tax { fill: var(--fl-tax); background: var(--fl-tax); }
+.fl-chart .fl-needs, .fl-sw.fl-needs { fill: var(--fl-needs); background: var(--fl-needs); }
+.fl-chart .fl-up, .fl-sw.fl-up { fill: var(--fl-up); background: var(--fl-up); }
+.fl-chart .fl-rich, .fl-sw.fl-rich { fill: var(--fl-rich); background: var(--fl-rich); }
+.fl-chart .fl-fun, .fl-sw.fl-fun { fill: var(--fl-fun); background: var(--fl-fun); }
+.fl-chart .fl-kept { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; }
+.fl-sw.fl-kept { background: none; border: 1.5px dashed var(--muted); }
+.fl-chart .fl-inv-t, .fl-sw.fl-inv-t { fill: var(--fl-t); background: var(--fl-t); }
+.fl-chart .fl-inv-d, .fl-sw.fl-inv-d { fill: var(--fl-d); background: var(--fl-d); }
+.fl-chart .fl-inv-f, .fl-sw.fl-inv-f { fill: var(--fl-f); background: var(--fl-f); }
+.fl-chart .fl-inv-k, .fl-sw.fl-inv-k { fill: var(--fl-k); background: var(--fl-k); }
+.fl-sw.fl-inv { background: var(--muted); }
+.fl-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; flex: none; vertical-align: baseline; }
+.fl-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); padding: 4px 14px 0; }
+.fl-key .fl-sw { margin-right: 5px; }
+.fl-cap { padding: 6px 14px 10px; margin: 0; }
+.fl-read { padding: 4px 14px 12px; align-items: center; }
+.fl-pick { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.fl-pick .row { display: flex; gap: 8px; }
+details.fl-layer { border-top: 1px solid var(--line); }
+details.fl-layer > summary { list-style: none; cursor: pointer; padding: 6px 14px; min-height: 44px; display: block; }
+details.fl-layer > summary::-webkit-details-marker { display: none; }
+details.fl-layer > summary .mo-split::after { content: "\203A"; color: var(--muted); transform: rotate(90deg); display: inline-block; margin-left: 6px; }
+details.fl-layer[open] > summary .mo-split::after { transform: rotate(-90deg); }
+details.fl-layer .fl-line { padding-left: 34px; }
+.mo-split .meta { margin-left: 4px; }
+.mo-bar .fill.fl-pay { fill: var(--fl-pay); } .mo-bar .fill.fl-extra { fill: var(--fl-extra); } .mo-bar .fill.fl-ncpt { fill: var(--fl-ncpt); } .mo-bar .fill.fl-awt { fill: var(--fl-awt); }
+.mo-bar .fill.fl-tax { fill: var(--fl-tax); } .mo-bar .fill.fl-needs { fill: var(--fl-needs); } .mo-bar .fill.fl-up { fill: var(--fl-up); } .mo-bar .fill.fl-rich { fill: var(--fl-rich); } .mo-bar .fill.fl-fun { fill: var(--fl-fun); }
+.mo-bar .fill.fl-inv-t { fill: var(--fl-t); } .mo-bar .fill.fl-inv-d { fill: var(--fl-d); } .mo-bar .fill.fl-inv-f { fill: var(--fl-f); } .mo-bar .fill.fl-inv-k { fill: var(--fl-k); }

@@ -41,6 +41,17 @@ export interface Investments {
   groups?: { name: string; value: number; pct: number }[];
   fees_year?: number; fees_covered_pct?: number; idle_cash?: number; as_of?: string;
 }
+export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
+/** What the portfolio paid out (dividends, fund interest, capital-gain distributions), by how it is taxed. Mostly reinvested where it is paid, so it is shown apart from household income. */
+export interface InvestmentIncome {
+  basis: string; last_month: string; ytd: number;
+  months: ({ month: string } & Record<TaxKind, number>)[];   // the last 12 full months, actual
+  next: ({ month: string } & Record<TaxKind, number>)[];     // this month and the 11 after: the same month a year earlier repeats
+  t12: Record<TaxKind | 'all', number>; next12: Record<TaxKind | 'all', number>;
+  accounts: { kind: string; n: number; of: number; tax: TaxKind; value: number; t12: number; next12: number; yield: number; series: number[] }[];
+  funds: { fund: string; tax: TaxKind; t12: number; series: number[] }[];
+  tax_plan?: { assumed: number; taxable_t12: number };
+}
 export interface NoteItem { id: string; nkind: string; bucket: string; date: string; text: string; amount: number | null; miles: number | null; photos: number }
 export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string; title?: string; go_tab?: string; go_sub?: string; go_cat?: string }
 /** A bill that recurs, found from the ledger. Nothing tracks whether it was paid (all autopay). */
@@ -83,6 +94,7 @@ export interface MoneyFile {
   tax_docs?: TaxDocs;
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
   investments?: Investments;
+  investment_income?: InvestmentIncome;   // absent in an older file
   // Notes and photos the phone filed (newest 40) and what the year's notes add up to. Absent in an older file.
   notes?: { items: NoteItem[]; year: { donations: number; miles_awt: number; miles_personal: number; receipts_awt: number; receipts_personal: number; count: number; mileage_rate?: number | null; mileage_deduction_awt?: number | null; rate_confirmed?: boolean } };
   net_worth?: { change_12m: number; trend: number[] };

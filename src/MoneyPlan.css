@@ -62,3 +62,8 @@
 .nw-src { width: 110px; flex: none; }
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 a.btn { color: var(--ink); font-weight: 600; }
+
+/* a name that opens its spending, and a forecast month that opens its cash walk */
+.mp-nm { float: none !important; display: inline-block; text-align: left; margin: 0 !important; padding: 0 !important; min-height: 44px; font-size: 14px !important; font-weight: 500 !important; color: var(--ink) !important; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+button.mp-cal.tap { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; font: inherit; color: inherit; padding: 0; }
+button.mp-cal.tap:first-child { border-top: 0; }

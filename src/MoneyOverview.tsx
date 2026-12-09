@@ -1,5 +1,6 @@
+import { useState } from "react";
 import "./moneyScreens.css";
-import { GearIcon, RefreshIcon } from "./Chrome.tsx";
+import { GearIcon, RefreshIcon, Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import { assume, simulate } from "./lib/moneyEngine.ts";
@@ -65,8 +66,28 @@ export function MoneyOverview({ m, offline = false, through, updated, onRefresh,
   </div>;
 }
 
+/** A business, by what it paid the household each month (the household's own view of it; the business's books stay in its app). */
+function BusinessSheet({ b, m, onClose, onGo }: { b: MoneyFile["businesses"][number]; m: MoneyFile; onClose: () => void; onGo: (g: Go) => void }) {
+  const key = /ncpt/i.test(b.name) ? "ncpt" : /awt/i.test(b.name) ? "awt" : null;
+  const rows = (m.monthly ?? []).map((r) => ({ month: r.month, v: key ? r[key] : 0 }));
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  const label = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return <Sheet title={b.name} onClose={onClose}>
+    <div className="card flush">
+      <div className="mo-row"><span className="t">Net cash flow, year to date</span><span className="mo-num">{fmtFull(b.ytd_net)}</span></div>
+      <div className="mo-row"><span className="t">Net cash flow, last 12 months</span><b className="mo-num">{fmtFull(b.net_cash_flow_12m)}</b></div>
+    </div>
+    {key && rows.length > 0 && <><h2>{key === "ncpt" ? "Paid to the household" : "Rental, net to the household"}<small>tap a month</small></h2>
+      <div className="card flush">{rows.map((r) => <button key={r.month} className="mo-step tap" onClick={() => { onClose(); onGo({ tab: "spending", flow: "flow", month: r.month }); }} aria-label={`${label(r.month)}: ${fmtFull(r.v)}. Open the month`}>
+        <div className="mo-split"><span>{label(r.month)}</span><span className="mo-num">{fmtFull(r.v)}</span></div>
+        <Bar value={r.v} max={max} label={`${label(r.month)} ${fmtFull(r.v)}`} /></button>)}</div></>}
+    <p className="note">{key === "ncpt" ? "Totals only: the practice's transactions stay in the NCPT accounting app." : "Defined by the AWT books: rent less costs, mortgage interest only, property tax spread over the year, capital items depreciated."}</p>
+  </Sheet>;
+}
+
 /** Overview below the hero: tiles, insights and business totals. Bills live in Activity. */
 export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: MoneyFile; file: MoneyFile; plan: PlanState | null | undefined; reviewCount: number; onGo: (g: Go) => void }) {
+  const [biz, setBiz] = useState<MoneyFile["businesses"][number] | null>(null);
   const [saved, spent] = savedSpent(m);
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
@@ -94,17 +115,18 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
 
     <h2>Monthly average<small>last 3 full months, typical month (third paychecks and bonuses left out)</small></h2>
     <div className="mo-tiles t3">
-      <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="a month, regular pay, after tax" go={() => onGo({ tab: "spending" })} />
-      <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="a month, all personal" go={() => onGo({ tab: "spending" })} />
-      <Tile label="Net" value={fmtK(flow.left)} sub="a month saved" go={() => onGo({ tab: "spending" })} />
+      <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="a month, regular pay, after tax" go={() => onGo({ tab: "spending", flow: "flow" })} />
+      <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="a month, all personal" go={() => onGo({ tab: "spending", flow: "flow" })} />
+      <Tile label="Net" value={fmtK(flow.left)} sub="a month saved" go={() => onGo({ tab: "spending", flow: "flow" })} />
     </div>
 
     {m.businesses.length > 0 && <>
       <h2>Businesses<small>totals only</small></h2>
-      <div className="card flush">{m.businesses.map((b) => <div className="mo-row" key={b.name}>
-        <span><span className="t">{b.name}</span><span className="meta"> · year to date {fmtK(b.ytd_net)}</span></span>
-        <span className="mo-num" aria-label={`${b.name} net cash flow, 12 months, ${fmtK(b.net_cash_flow_12m)}`}>{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span>
-      </div>)}</div>
+      <div className="card flush">{m.businesses.map((b) => <button className="mo-row tap" key={b.name} onClick={() => setBiz(b)} aria-label={`${b.name}: year to date ${fmtK(b.ytd_net)}, 12 months ${fmtK(b.net_cash_flow_12m)}. Open`}>
+        <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · year to date {fmtK(b.ytd_net)}</span></span>
+        <span className="mo-num">{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span></span>
+      </button>)}</div>
+      {biz && <BusinessSheet b={biz} m={m} onClose={() => setBiz(null)} onGo={onGo} />}
     </>}
 
     {above.length > 0 && <>
