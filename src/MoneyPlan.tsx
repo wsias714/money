@@ -51,11 +51,11 @@ function Spend({ m, plan, setPlan, go }: P) {
       <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
-      <div className="mp-line"><span>Savings target, of regular take-home pay</span><span className="mp-ctl">
+      <div className="mp-line"><span>Savings target, of total compensation</span><span className="mp-ctl">
         <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
         <b>{plan.target}%</b>
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
-      <div className="mp-line"><span>{m.year.label} rate of regular take-home pay, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
+      <div className="mp-line"><span>{m.year.label} saved of total compensation, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
       <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
     </div>
@@ -139,7 +139,7 @@ function Balance({ m, plan, setPlan, go }: P) {
         <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} spent now per year`} placeholder={String(Math.round(l.n12))} value={plan.now[l.key] ?? ""} onChange={(e) => setMap("now", l.key, e.target.value)} />
         <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} budget per year`} placeholder={String(Math.round(r.mid[k] / 100) * 100)} value={plan.budgets[l.key] ?? ""} onChange={(e) => setMap("budgets", l.key, e.target.value)} />
       </div>)}
-      <div className="mp-bt"><span>Never save less than, %</span><span />
+      <div className="mp-bt"><span>Never save less than, % of total pay</span><span />
         <input className="ans" type="number" inputMode="numeric" aria-label="Minimum savings rate, percent" value={plan.min_save} onChange={(e) => setPlan({ ...plan, min_save: Math.max(0, Math.min(90, numIn(e.target.value) ?? 0)) })} /></div>
     </div>
     <p className="note">A grey budget is the fair middle. A number you type replaces it.</p>

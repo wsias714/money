@@ -112,6 +112,19 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
         {p.note && <p className="note sm">{p.note}</p>}</div>)}</div>
     </>}
 
+    {sr.tie_out && <>
+      <h2>Does it tie to the accounts?<small>saved, walked to the real net worth change · {monthLabel(sr.tie_out.from)} to {monthLabel(sr.tie_out.to)}</small></h2>
+      <div className="card flush">{sr.tie_out.walk.map((w, i) => <div key={i} className="mo-step">
+        <div className={`mo-split${w.kind === "sum" || w.kind === "start" ? " sum" : ""}`}>
+          <span>{w.kind === "sum" || w.kind === "start" ? <b>{w.label}</b> : w.label}{w.kind === "neutral" && <span className="chip">neutral</span>}{w.kind === "gap" && <span className="chip warn">to explain</span>}</span>
+          <span className="mo-num">{w.amt < 0 ? "−" : i > 0 && w.kind !== "sum" ? "+" : ""}{fmtFull(Math.abs(w.amt))}</span></div>
+        {w.note && <p className="note sm">{w.note}</p>}</div>)}</div>
+      <p className="note">Every line but the one marked "to explain" is a measured figure, and that line is whatever is left, so the walk always ties. Its size is how much of the framework's saving cannot yet be seen in the accounts. Home values are your registry estimates, so they move net worth without being saving.</p>
+      <h2>Net worth by account<small>the real side, same months</small></h2>
+      <div className="card flush">{sr.tie_out.groups.map((g) => <div key={g.name} className="mo-step">
+        <div className="mo-split"><span>{g.name}<span className="meta"> · {fmtK(g.open)} to {fmtK(g.close)}</span></span><span className="mo-num">{g.change < 0 ? "−" : "+"}{fmtFull(Math.abs(g.change))}</span></div></div>)}</div>
+    </>}
+
     <h2>From cash flow to the statement<small>why the two differ</small></h2>
     <div className="card flush">{sr.bridge.map((b, i) => <div key={i} className="mo-step">
       <div className={`mo-split${b.kind === "sum" || b.kind === "start" ? " sum" : ""}`}>

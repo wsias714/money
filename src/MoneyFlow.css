@@ -67,3 +67,4 @@ button.mo-tile.tap { text-align: left; font: inherit; color: inherit; }
 .cp-bar { display: block; width: calc(100% - 28px); height: 14px; margin: 8px 14px; }
 .cp-sw.c0 { background: var(--fl-needs); } svg .cp-seg.c0 { fill: var(--fl-needs); } .cp-sw.c1 { background: var(--fl-up); } svg .cp-seg.c1 { fill: var(--fl-up); } .cp-sw.c2 { background: var(--fl-ncpt); } svg .cp-seg.c2 { fill: var(--fl-ncpt); } .cp-sw.c3 { background: var(--fl-rich); } svg .cp-seg.c3 { fill: var(--fl-rich); }
 .cp-sw.c4 { background: var(--fl-pay); } svg .cp-seg.c4 { fill: var(--fl-pay); } .cp-sw.c5 { background: var(--fl-awt); } svg .cp-seg.c5 { fill: var(--fl-awt); } .cp-sw.c6 { background: var(--fl-fun); } svg .cp-seg.c6 { fill: var(--fl-fun); } .cp-sw.c7 { background: var(--fl-tax); } svg .cp-seg.c7 { fill: var(--fl-tax); }
+.chip.warn { border-color: var(--warn); color: var(--warn); }

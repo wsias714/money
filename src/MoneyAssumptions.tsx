@@ -39,8 +39,8 @@ export default function MoneyAssumptions({ d }: { d: MoneyData }) {
   const reset = () => set({ target: 25, min_save: 15, floor_pct: DEFAULT_ASSUME.floor, usual_pct: DEFAULT_ASSUME.usual, drift_pts: DEFAULT_ASSUME.drift, cash_pct: DEFAULT_ASSUME.cash });
   return <section className="mn-assume" aria-label="Assumptions">
     <h2>Assumptions</h2>
-    <NumField label="Savings-rate target" hint="Share of after-tax pay to save; “Left to spend” is measured against it" value={plan.target} min={0} max={90} unit="%" onCommit={(v) => set({ target: v })} />
-    <NumField label="Never save less than" hint="The floor Balance protects before it splits the rest" value={plan.min_save} min={0} max={90} unit="%" onCommit={(v) => set({ min_save: v })} />
+    <NumField label="Savings-rate target" hint="Share of total compensation to save (401(k), HSA and employer deposits count as saved); “Left to spend” is measured against it" value={plan.target} min={0} max={90} unit="%" onCommit={(v) => set({ target: v })} />
+    <NumField label="Never save less than" hint="Share of total compensation; the floor Balance protects before it splits the rest" value={plan.min_save} min={0} max={90} unit="%" onCommit={(v) => set({ min_save: v })} />
     <NumField label="Smallest a line can shrink to" hint="Balance never cuts a line below this share of what it is now" value={a.floor} min={0} max={100} unit="% of now" onCommit={(v) => set({ floor_pct: v })} />
     <NumField label="Spending that is out of the ordinary" hint="How far 30 days can sit from usual before it is flagged" value={a.usual} min={5} max={100} unit="%" onCommit={(v) => set({ usual_pct: v })} />
     <NumField label="Investments off target" hint="Points an asset class may drift from its target" value={a.drift} min={1} max={50} unit="points" onCommit={(v) => set({ drift_pts: v })} />

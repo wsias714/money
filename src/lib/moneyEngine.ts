@@ -55,7 +55,10 @@ export function balanceSolve(m: MoneyFile, plan: PlanState): BalanceResult {
   const now = spentNow(m, plan);
   const inc = planYearBase(m).income;
   const needs = num(m.spend?.needs_12m);
-  const floors = now.map((v) => (v * assume(m, plan).floor) / 100).concat(Math.max(0, inc * num(plan.min_save) / 100));
+  // the floor on saving is a share of total compensation, like the target: the cash that must still be saved once 401(k), HSA and employer deposits are counted
+  const comp = num(m.year?.comp_regular);
+  const saveFloor = comp > 0 ? (num(plan.min_save) / 100) * comp - num(m.year?.auto_saved) + num(m.year?.principal_neutral) : inc * num(plan.min_save) / 100;
+  const floors = now.map((v) => (v * assume(m, plan).floor) / 100).concat(Math.max(0, saveFloor));
   const B = inc - needs;
   // with the habit lens off, rating everything the same gives back what is spent now
   const scale = now.map((v) => Math.max(v * 0.65, 500)).concat(Math.max(B - sum(now) - floors[n], inc * 0.05, 1));
@@ -149,8 +152,13 @@ export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
   const usual = base.usual + budgetDelta(m, plan);
   const inYear = inPlanYear(m);
   const planned = sum((plan.plans ?? []).filter((x) => x.on && inYear(x)).map((x) => num(x.amt)));
-  const budget = income * (1 - num(plan.target) / 100) - usual;
-  const rate = (v: number) => (income > 0 ? v / income : 0);
+  // One definition of the savings rate everywhere (Wade 12-09): saved of total compensation. The saving that happens on its own (401(k) and HSA from pay,
+  // employer deposits) is in the numerator, the mortgage principal is neutral, and the target is a share of total compensation. An older file without the
+  // plan-year totals falls back to the take-home basis.
+  const comp = num(m.year?.comp_regular), auto = num(m.year?.auto_saved), neutral = num(m.year?.principal_neutral);
+  const total = comp > 0;
+  const budget = total ? income + auto - neutral - (num(plan.target) / 100) * comp - usual : income * (1 - num(plan.target) / 100) - usual;
+  const rate = (v: number) => (total ? (v + auto - neutral) / comp : income > 0 ? v / income : 0);
   return { income, usual, budget, planned, left: budget - planned, rate_base: rate(income - usual), rate_plans: rate(income - usual - planned) };
 }
 

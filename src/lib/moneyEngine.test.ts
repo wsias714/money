@@ -56,6 +56,14 @@ test("raising a rating never lowers that person's own amount", () => {
   }
 });
 
+test("year summary on the headline basis: the saving that happens on its own is in, principal is neutral, the target is of total compensation", () => {
+  const m = file({ year: { label: "2030", income_net: 150000, usual_spend: 90000, saved_base: 60000, rate_base: 0.4, comp_regular: 400000, auto_saved: 50000, principal_neutral: 20000 } });
+  const y = yearSummary(m, plan({ plans: [{ id: 1, name: "x", amt: 6000, m: 2, on: true }] }));
+  assert.equal(y.budget, 150000 + 50000 - 20000 - 0.2 * 400000 - 90000);   // target 20 in the test plan: saved 90k against 80k wanted
+  assert.ok(Math.abs(y.rate_base - (60000 + 50000 - 20000) / 400000) < 1e-9);
+  assert.ok(Math.abs(y.rate_plans - (54000 + 50000 - 20000) / 400000) < 1e-9);
+});
+
 test("zero income and all-zero ratings give no NaN", () => {
   const zero = file({ year: { label: "2030", income_net: 0, usual_spend: 0, saved_base: 0, rate_base: 0 } });
   const p = plan({ ratings: { food: [0, 0], trips: [0, 0], gym: [0, 0] }, later: [0, 0] });

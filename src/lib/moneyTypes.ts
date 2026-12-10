@@ -56,6 +56,8 @@ export interface SavingsReview {
   match: number; employer: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
   composition?: { needs: SrPart[]; disc: SrPart[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
+  // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
+  tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;
 }
 export interface SrPart { name: string; m12: number; m3: number; t12: number; t3: number }
 export interface InvestmentIncome {
@@ -105,6 +107,9 @@ export interface MoneyFile {
   };
   year: {                    // the plan year (next calendar year, or this one until it ends)
     label: string; income_net: number; lump_net?: number; usual_spend: number; saved_base: number; rate_base: number;
+    // 12-09: the plan year on the headline basis (the desk's src/phone_export.py): a regular year of total compensation (before tax, principal neutral), the saving that happens
+    // on its own (401(k) and HSA from pay, employer deposits, reinvested taxable income) and the mortgage principal held neutral. Absent in an older file.
+    comp_regular?: number; auto_saved?: number; principal_neutral?: number;
   };
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
     // added 12-09 (the desk's src/tax_levers.py): thresholds, what extra income costs, the options and the assumptions. Absent in an older file.
