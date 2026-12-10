@@ -171,7 +171,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   return <>
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
-      <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total pay after tax, ${centsSaved(f3)} percent over 3 months. How it is built`}><span>Saved of total pay, after tax</span><b>{centsSaved(f3)}%</b><em>3-mo avg; 12-mo avg {centsSaved(f12)}% · how it is built ›</em></button>
+      <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total compensation, ${centsSaved(f3)} percent over 3 months. How it is built`}><span>Saved of total pay</span><b>{centsSaved(f3)}%</b><em>3-mo avg; 12-mo avg {centsSaved(f12)}% · how it is built ›</em></button>
     </div>
     <FlowCard m={m} open={(mo) => drill({ k: "flow", name: "Income and outflows", month: mo })} />
     <h2>Where the top line goes</h2>
@@ -187,7 +187,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
             label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} /></>;
         return to ? <button className="mo-step tap" key={s.key} onClick={to.go} aria-label={`${s.label}: ${to.what}`}>{body}</button> : <div className="mo-step" key={s.key}>{body}</div>;
       })}</div>
-      <p className="note">Of each dollar of total pay after tax (the employer's 401(k) and HSA deposits included), about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></p>
+      <p className="note">Of each dollar of total compensation, before tax (the employer's 401(k) and HSA deposits included), about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></p>
       <SplitBars m={m} per={per} k={k} typical={lumps === "without"} openFlow={() => drill({ k: "flow", name: "Income and outflows" })} />
     </> : <div className="empty">No income figures for this period.</div>}
 

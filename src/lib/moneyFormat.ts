@@ -85,7 +85,7 @@ export function waterfallSteps(f: FlowBreakdown): FlowStep[] {
   return steps;
 }
 
-/** Cents of each dollar saved. With the desk's headline (`rate`, 12-09) it is saved of total pay after tax, the employer's deposits in and the mortgage principal neutral; an older file falls back to saved of gross. */
+/** Cents of each dollar saved. With the desk's headline (`rate`, 12-09) it is saved of total compensation before tax, the employer's deposits in and the mortgage principal neutral; an older file falls back to saved of gross. */
 export const centsSaved = (f: FlowBreakdown) => (f.rate != null ? Math.round(f.rate * 100) : f.gross > 0 ? Math.round((((f.pretax_savings ?? 0) + f.left) / f.gross) * 100) : 0);
 
 export const LAYER_LABEL: Record<Layer, string> = { need: "Need", up: "Upgrade", rich: "Enriching", fun: "Fun" };

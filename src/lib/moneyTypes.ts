@@ -47,7 +47,7 @@ export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
 /** The savings rate in full (desk src/savings_review.py), 12-08. */
 export interface SrLine { k: string; label: string; amt: number; kind: string; note?: string }
 export interface SrRate { num: number; den: number; rate: number }
-export interface SrRates { total: SrRate; gross: SrRate; spendable: SrRate; spend_total: number; spend_gross: number; spend_spendable: number }   // total (12-09): the headline, of total compensation after tax
+export interface SrRates { total: SrRate; aftertax: SrRate; spendable: SrRate; spend_total: number; tax_total: number; spend_aftertax: number; spend_spendable: number }   // total (12-09): the headline, saved of total compensation before tax
 export interface SavingsReview {
   basis: string; months: string[]; statement: SrLine[]; total_pay?: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
   cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };

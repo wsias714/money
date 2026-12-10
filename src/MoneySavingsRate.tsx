@@ -12,19 +12,19 @@ import { monthLabel } from "./lib/moneyEngine.ts";
 
 const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
 type Basis = "typical" | "t12";
-type Which = "total" | "gross" | "spendable";
+type Which = "total" | "aftertax" | "spendable";
 
 function Seg<T extends string>({ label, value, set, opts }: { label: string; value: T; set: (v: T) => void; opts: [T, string][] }) {
   return <div className="mo-seg" role="group" aria-label={label}>{opts.map(([v, t]) => <button key={v} className={value === v ? "on" : ""} aria-pressed={value === v} onClick={() => set(v)}>{t}</button>)}</div>;
 }
 
 const MEASURES: { id: Which; title: string; short: string; how: (r: SrRates, sr: SavingsReview) => string }[] = [
-  { id: "total", title: "Saved, of total pay after tax", short: "The headline: everything set aside, of everything earned for the work, after tax",
-    how: (r, sr) => `${fmtFull(r.total.num)} saved of ${fmtFull(r.total.den)} total pay after tax. Total pay is gross income plus the employer's 401(k) and HSA deposits (${fmtFull(sr.employer)} a year, accrued monthly although the 401(k) lands in one January deposit), less taxes and less the mortgage principal. Saved is what is left of spendable pay, plus the 401(k) and HSA taken from pay, Julie's 401(k) from NCPT, reinvested investment income and the employer deposits. Mortgage principal (${fmtFull(sr.principal)}) is neutral: a liability becomes an asset, so it is out of saved and out of the total; the interest stays a housing need.` },
-  { id: "gross", title: "Saved, of gross pay", short: "The stricter view: leaves out the employer deposits and does not take tax out",
-    how: (r) => `${fmtFull(r.gross.num)} saved of ${fmtFull(r.gross.den)} gross income (principal neutral). It counts only what came to you, so the employer's 401(k) and HSA money is missing from both sides, which is why it reads lower.` },
+  { id: "total", title: "Saved, of total compensation", short: "The headline: everything set aside, of everything earned for the work, before tax",
+    how: (r, sr) => `${fmtFull(r.total.num)} saved of ${fmtFull(r.total.den)} total compensation. Total compensation is gross income plus the employer's 401(k) and HSA deposits (${fmtFull(sr.employer)} a year, accrued monthly although the 401(k) lands in one January deposit), less the mortgage principal. Saved is what is left of spendable pay, plus the 401(k) and HSA taken from pay, Julie's 401(k) from NCPT, reinvested income from the taxable accounts and the employer deposits. Taxes (${pct(r.tax_total)}), spending (${pct(r.spend_total)}) and saving (${pct(r.total.rate)}) add up to all of it. Mortgage principal (${fmtFull(sr.principal)}) is neutral: a liability becomes an asset, so it is in neither saved nor the total; the interest stays a housing need. Growth inside the 401(k)s and IRAs is not counted; money going in is.` },
+  { id: "aftertax", title: "Saved, of pay after tax", short: "The same saved dollars, against what is left once tax is paid",
+    how: (r) => `${fmtFull(r.aftertax.num)} saved of ${fmtFull(r.aftertax.den)} after tax. Taxes come off the total first, so the rate reads higher: ${pct(r.spend_aftertax)} of it is spent.` },
   { id: "spendable", title: "Kept, of spendable pay", short: "Cash view: what is left of what could have been spent",
-    how: (r) => `${fmtFull(r.spendable.num)} kept of ${fmtFull(r.spendable.den)} spendable pay (the paychecks' deposits and the businesses' pay-out, after tax and after the 401(k), HSA and health premiums, principal neutral). Nothing taken from pay before deposit is in it, so it is the strictest of the three.` },
+    how: (r) => `${fmtFull(r.spendable.num)} kept of ${fmtFull(r.spendable.den)} spendable pay (the paychecks' deposits and the businesses' pay-out, after tax and after the 401(k), HSA and health premiums, principal neutral). Nothing taken from pay before deposit is in it, so it is the strictest view.` },
 ];
 
 const KIND_CHIP: Record<string, string> = { equity: "equity", timing: "timing", other: "netting" };
@@ -41,12 +41,12 @@ function RateChart({ sr, sel, pick }: { sr: SavingsReview; sel: string | null; p
   const rows = sr.monthly, W = 340, H = 150, L = 34, R = 336, T = 8, B = 124, step = (R - L) / rows.length, bw = Math.max(6, step - 5);
   const hi = Math.min(1, Math.max(0.3, ...rows.map((r) => r.rate))), lo = Math.min(0, ...rows.map((r) => r.rate));
   const y = (v: number) => B - ((B - T) * (v - lo)) / (hi - lo);
-  return <svg className="fl-chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Saved of total pay after tax, by month. Tap a month.">
+  return <svg className="fl-chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Saved of total compensation, by month. Tap a month.">
     {[lo, 0, hi].filter((v, i, a) => a.indexOf(v) === i).map((v) => <g key={v}><line className="grid" x1={L} x2={R} y1={y(v)} y2={y(v)} /><text x={L - 5} y={y(v) + 3} textAnchor="end">{pct(v)}</text></g>)}
     {rows.map((r, i) => {
       const x = L + i * step + (step - bw) / 2, on = sel === r.month, v = Math.max(lo, Math.min(hi, r.rate));
       return <g key={r.month} className={`fl-col${on ? " on" : ""}${sel && !on ? " dim" : ""}`} role="button" tabIndex={0} aria-pressed={on}
-        aria-label={`${monthLabel(r.month)}: saved ${pct(r.rate)} of total pay${r.lump ? ", a one-off pay month" : ""}`} onClick={() => pick(r.month)}
+        aria-label={`${monthLabel(r.month)}: saved ${pct(r.rate)} of total compensation${r.lump ? ", a one-off pay month" : ""}`} onClick={() => pick(r.month)}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(r.month); } }}>
         <rect className="hit" x={L + i * step} y={T} width={step} height={B - T + 20} />
         {on && <rect className="selbg" x={L + i * step + 0.5} y={T} width={step - 1} height={B - T} />}
@@ -59,8 +59,8 @@ function RateChart({ sr, sel, pick }: { sr: SavingsReview; sel: string | null; p
 
 export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go) => void; openFlow?: () => void }) {
   const sr = m.savings_review;
-  const [basis, setBasis] = useState<Basis>("typical");
-  const [open, setOpen] = useState<Which>("gross");
+  const [basis, setBasis] = useState<Basis>("t12");
+  const [open, setOpen] = useState<Which>("total");
   const [sel, setSel] = useState<string | null>(null);
   const [line, setLine] = useState<SrLine | null>(null);
   if (!sr) return <div className="empty">The savings figures are not in this file yet. They come with the next desk export.</div>;
@@ -68,21 +68,21 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
   const month = sel ? sr.monthly.find((x) => x.month === sel) : null;
   const k = sr.cash;
   return <>
-    <Seg label="Months counted" value={basis} set={setBasis} opts={[["typical", `Typical months (${sr.measures.typical_months})`], ["t12", "All 12 months"]]} />
+    <Seg label="Months counted" value={basis} set={setBasis} opts={[["t12", "All 12 months"], ["typical", `Typical months (${sr.measures.typical_months})`]]} />
     <div className="mo-tiles t2">
-      <button className={`mo-tile tap${open === "total" ? " on" : ""}`} onClick={() => setOpen("total")} aria-pressed={open === "total"} aria-label={`Saved of total pay after tax: ${pct(r.total.rate)}. Show how`}>
-        <span>Saved of total pay</span><b>{pct(r.total.rate)}</b><em>{fmtK(r.total.num)} of {fmtK(r.total.den)} after tax</em></button>
-      <div className="mo-tile"><span>Spent</span><b>{pct(r.spend_total)}</b><em>of total pay · needs, choices, health</em></div>
+      <button className={`mo-tile tap${open === "total" ? " on" : ""}`} onClick={() => setOpen("total")} aria-pressed={open === "total"} aria-label={`Saved of total compensation: ${pct(r.total.rate)}. Show how`}>
+        <span>Saved of total pay</span><b>{pct(r.total.rate)}</b><em>{fmtK(r.total.num)} of {fmtK(r.total.den)}, before tax</em></button>
+      <div className="mo-tile"><span>Spent · taxes</span><b>{pct(r.spend_total)}</b><em>spent, and {pct(r.tax_total)} to taxes</em></div>
     </div>
     <div className="mo-tiles t2">
       {MEASURES.slice(1).map((x) => <button key={x.id} className={`mo-tile tap${open === x.id ? " on" : ""}`} onClick={() => setOpen(x.id)} aria-pressed={open === x.id} aria-label={`${x.title}: ${pct(r[x.id].rate)}. Show how`}>
-        <span>{x.id === "gross" ? "Of gross pay" : "Of spendable pay"}</span><b>{pct(r[x.id].rate)}</b><em>{fmtK(r[x.id].num)} of {fmtK(r[x.id].den)}</em></button>)}
+        <span>{x.id === "aftertax" ? "Of pay after tax" : "Of spendable pay"}</span><b>{pct(r[x.id].rate)}</b><em>{fmtK(r[x.id].num)} of {fmtK(r[x.id].den)}</em></button>)}
     </div>
     {MEASURES.filter((x) => x.id === open).map((x) => <div className="card" key={x.id}><div className="mo-split"><span><b>{x.title}</b></span><span className="mo-num">{pct(r[x.id].rate, 1)}</span></div>
       <p className="note">{x.short}. {x.how(r, sr)}</p></div>)}
     <p className="note">{basis === "typical" ? `Typical months leave out the ${12 - sr.measures.typical_months} months with a bonus, an LTIP payment or a third paycheck, so this is the habit.` : "All 12 months include every bonus, LTIP payment and third paycheck, so one-off pay lifts it."} The 12-month rate is the year as it happened: see the one-offs below before reading it as a habit.</p>
 
-    <h2 id="sr-months">Month by month<small>saved of total pay after tax · tap a month</small></h2>
+    <h2 id="sr-months">Month by month<small>saved of total compensation · tap a month</small></h2>
     <div className="card flush">
       <RateChart sr={sr} sel={sel} pick={(mo) => setSel(sel === mo ? null : mo)} />
       {month && <div className="mo-split fl-read"><span>{monthLabel(month.month)}{month.lump ? " · one-off pay" : ""}</span><span className="mo-num">{pct(month.rate, 1)} <small>{fmtK(month.saved)} of {fmtK(month.den)}</small></span></div>}
@@ -97,7 +97,7 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
     <p className="note">Percentages are of gross income. Tap a line for what it counts and where it leads.</p>
 
     {sr.total_pay && <>
-      <h2>What the headline is measured against<small>total pay after tax</small></h2>
+      <h2>What the headline is measured against<small>total compensation, before tax</small></h2>
       <div className="card flush">{sr.total_pay.map((p) => <div key={p.k} className="mo-step">
         <div className={`mo-split${p.kind === "sum" ? " sum" : ""}`}><span>{p.kind === "sum" ? <b>{p.label}</b> : p.label}{p.kind === "neutral" && <span className="chip">neutral</span>}</span>
           <span className="mo-num">{p.kind === "out" || p.kind === "neutral" ? "−" : ""}{fmtFull(p.amt)}</span></div>
@@ -137,10 +137,10 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
 
     <h2>What is and is not in it</h2>
     <div className="card"><ul className="note">
-      <li><b>In:</b> pay before tax, the NCPT pay-out (including Julie's solo 401(k) money), AWT rental net, taxable investment income, and the employer's 401(k) and HSA deposits (total compensation); taxes come off. Every 401(k) and HSA dollar is saved, never spent. Health premiums count as a need.</li>
+      <li><b>In:</b> pay before tax, the NCPT pay-out (including Julie's solo 401(k) money), AWT rental net, taxable investment income, and the employer's 401(k) and HSA deposits (total compensation); taxes are a use of it, shown beside spent and saved. Every 401(k) and HSA dollar is saved, never spent. Health premiums count as a need.</li>
       <li><b>Mortgage principal</b> is neutral: paying it moves money from a liability to an asset with no new money, so it is out of saved and out of the total (about {fmtK(sr.principal)} a year, still named in the bridge). The interest is a housing need and counts as spending.</li>
       <li><b>Property tax and purchases</b> are smoothed: a tax bill month or a large purchase does not move the rate; the cash view above shows when the cash left.</li>
-      <li><b>Not in it:</b> reinvested dividends inside 401(k)s, IRAs and the HSA.</li>
+      <li><b>Not in it:</b> growth and reinvested dividends inside the 401(k)s, IRAs and the HSA (the money going in is counted). Income from the taxable accounts is in.</li>
     </ul></div>
     {line && <Sheet title={line.label} onClose={() => setLine(null)}>
       <p className="note">{line.note ?? "A total of the lines around it."}</p>

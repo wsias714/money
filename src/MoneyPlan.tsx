@@ -51,11 +51,11 @@ function Spend({ m, plan, setPlan, go }: P) {
       <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
-      <div className="mp-line"><span>Savings rate target</span><span className="mp-ctl">
+      <div className="mp-line"><span>Savings target, of regular take-home pay</span><span className="mp-ctl">
         <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
         <b>{plan.target}%</b>
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
-      <div className="mp-line"><span>{m.year.label} savings rate, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
+      <div className="mp-line"><span>{m.year.label} rate of regular take-home pay, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
       <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
     </div>

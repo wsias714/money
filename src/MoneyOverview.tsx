@@ -89,6 +89,7 @@ function BusinessSheet({ b, m, onClose, onGo }: { b: MoneyFile["businesses"][num
 export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: MoneyFile; file: MoneyFile; plan: PlanState | null | undefined; reviewCount: number; onGo: (g: Go) => void }) {
   const [biz, setBiz] = useState<MoneyFile["businesses"][number] | null>(null);
   const [saved, spent] = savedSpent(m);
+  const sr12 = m.savings_review?.measures.t12;   // the headline: saved of total compensation before tax (desk src/savings_review.py), 12-09
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
   const flow = m.top_line["3m"].without_lumps;   // the same monthly averages the Spending tab shows
@@ -97,7 +98,9 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
   const below = cash.filter((r) => r.cash < m.floor).length;
   return <>
     <div className="mo-tiles">
-      <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="of regular after-tax pay, year to date and what is due this month" go={() => onGo({ tab: "spending" })} />
+      {sr12
+        ? <Tile label="Saved of total pay, 12 months" value={`${Math.round(sr12.total.rate * 100)}%`} sub={`${Math.round((m.savings_review!.measures.typical.total.rate) * 100)}% in typical months · spent ${Math.round(sr12.spend_total * 100)}%, taxes ${Math.round(sr12.tax_total * 100)}%`} go={() => onGo({ tab: "spending", flow: "rate" })} />
+        : <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="of regular after-tax pay, year to date and what is due this month" go={() => onGo({ tab: "spending" })} />}
       <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "regular pay does not cover it" : `from regular pay at a ${m.plan.target}% savings rate`} bad={free < 0} go={() => onGo({ tab: "plan", sub: "spend" })} />
       <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} go={() => onGo({ tab: "plan", sub: "tax" })} />
       <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} go={() => onGo({ tab: "invest" })} />
