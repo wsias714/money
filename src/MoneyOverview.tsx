@@ -89,7 +89,7 @@ function BusinessSheet({ b, m, onClose, onGo }: { b: MoneyFile["businesses"][num
 export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: MoneyFile; file: MoneyFile; plan: PlanState | null | undefined; reviewCount: number; onGo: (g: Go) => void }) {
   const [biz, setBiz] = useState<MoneyFile["businesses"][number] | null>(null);
   const [saved, spent] = savedSpent(m);
-  const sr12 = m.savings_review?.measures.t12;   // the headline: saved of total compensation before tax (desk src/savings_review.py), 12-09
+  const sr12 = m.savings_review?.measures.t12?.total ? m.savings_review.measures.t12 : undefined;   // an older data file has no `total` rates: fall back to the old tile   // the headline: saved of total compensation before tax (desk src/savings_review.py), 12-09
   const free = freeToPlan(m);
   const inv = investmentsToCheck(m);
   const flow = m.top_line["3m"].without_lumps;   // the same monthly averages the Spending tab shows
