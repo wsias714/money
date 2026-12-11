@@ -52,8 +52,8 @@ export interface SavingsReview {
   basis: string; months: string[]; statement: SrLine[]; total_pay?: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
   cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };
   measures: { t12: SrRates; typical: SrRates; typical_months: number };
-  monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean }[];
-  match: number; employer: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
+  monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean; ltip_award?: number; collected?: number }[];
+  match: number; employer: number; ltip_award?: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
   composition?: { needs: SrPart[]; disc: SrPart[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
   // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
