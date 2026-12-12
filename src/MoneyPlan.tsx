@@ -3,8 +3,9 @@
 import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
+import MoneyProjects from "./MoneyProjects.tsx";
 import {
-  allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  activePlans, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
@@ -241,9 +242,9 @@ function Mix({ m, plan, setPlan }: P) {
   </>;
 }
 
-export function CashChart({ rows, floor, ceiling, low: band }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number; low?: number[] }) {
+export function CashChart({ rows, floor, ceiling, low: band, without, maybe }: { rows: { cash: number; month: string }[]; floor: number; ceiling: number; low?: number[]; without?: number[]; maybe?: number[] }) {
   if (!rows.length) return null;
-  const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0, band ?? []);
+  const vals = rows.map((r) => r.cash).concat(floor, ceiling, 0, band ?? [], without ?? [], maybe ?? []);
   const hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
   const W = 300, H = 120, y = (v: number) => H - 6 - ((v - lo) / span) * (H - 12), x = (i: number) => (rows.length > 1 ? (i * W) / (rows.length - 1) : 0);
   const low = rows.reduce((b, r, i) => (r.cash < rows[b].cash ? i : b), 0);
@@ -251,6 +252,8 @@ export function CashChart({ rows, floor, ceiling, low: band }: { rows: { cash: n
     <line className="floor" x1="0" x2={W} y1={y(floor)} y2={y(floor)} />
     <line className="ceil" x1="0" x2={W} y1={y(ceiling)} y2={y(ceiling)} />
     {band && band.length === rows.length && <polygon className="band" points={rows.map((r, i) => `${x(i)},${y(r.cash)}`).concat(rows.map((_, i) => `${x(rows.length - 1 - i)},${y(band[rows.length - 1 - i])}`)).join(" ")} />}
+    {without && <polyline className="without" points={without.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />}
+    {maybe && <polyline className="maybe" points={maybe.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />}
     <polyline className="cash" points={rows.map((r, i) => `${x(i)},${y(r.cash)}`).join(" ")} />
     <circle className="low" cx={x(low)} cy={y(rows[low].cash)} r="4" />
   </svg>;
@@ -260,6 +263,8 @@ function Outlook({ m, plan, go }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
   const [walk, setWalk] = useState<number | null>(null);
   const rows = simulate(m, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
+  const bare = activePlans(m).length ? simulate(m, plan, []).slice(0, hz).map((r) => r.cash) : undefined;
+  const maybe = shown.some((r) => r.money_in > 0) ? shown.map((r) => r.cash + r.money_in) : undefined;
   const below = shown.filter((r) => r.cash < m.floor).length;
   const band = cashBand(m, shown.map((r) => r.cash));
   const bs = m.balance_sheet, keys = Array.from(new Set([...Object.keys(bs.now), ...Object.keys(bs.dec_this), ...Object.keys(bs.dec_next)]));
@@ -271,13 +276,15 @@ function Outlook({ m, plan, go }: P) {
   };
   return <>
     <Seg label="Horizon" value={hz} opts={[[12, "12 months"], [24, "24 months"]]} set={setHz} />
-    <h2>Cash runway with your plans</h2>
+    <h2>Cash runway with plans and projects</h2>
     <div className="card">
-      <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} low={band?.low} />
+      <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} low={band?.low} without={bare} maybe={maybe} />
+      {(bare || maybe) && <div className="meta mp-key"><span><i />With projects</span>{bare && <span><i className="without" />Without</span>}{maybe && <span><i className="maybe" />If expected money comes in</span>}</div>}
       {band && (() => { const i = band.low.reduce((b, v, j) => (v < band.low[b] ? j : b), 0); const under = band.low[i] < m.floor; return <div className="meta">The shaded band is a rough 1-in-10 bad stretch, from how much your monthly savings have moved: cash could fall to about {fmtK(band.low[i])} by {monthLabel(shown[i].month)}{under ? `, under your ${fmtK(m.floor)} floor` : ", still above your floor"}.</div>; })()}
       <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
+    <MoneyProjects m={m} plan={plan} months={hz} />
     {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
       <h2>Bonus and LTIP<small>after tax</small></h2>
       <div className="card flush">
@@ -293,6 +300,7 @@ function Outlook({ m, plan, go }: P) {
         for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
         if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
         for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
+        for (const p of activePlans(m)) if (p.lines.some((l) => !l.in && l.remaining > 0 && lineIndex(m, l) === rows.indexOf(r))) chips.push(["warn", p.name]);
         return <button className="mp-cal tap" key={r.month} onClick={() => setWalk(rows.indexOf(r))} aria-label={`${monthLabel(r.month)}: cash ${fmtK(r.cash)} at month end. Open`}>
           <span className="mp-mon">{monthLabel(r.month)}</span>
           <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>
@@ -313,9 +321,9 @@ function Outlook({ m, plan, go }: P) {
         <div className="card flush">
           <div className="mo-row"><span className="t">{walk > 0 ? `Cash at the end of ${monthLabel(rows[walk - 1].month)}` : "Cash today"}</span><span className="mo-num">{fmtFull(prev)}</span></div>
           {walk === 0 && m.current && <div className="mo-row"><span className="t">Rest of {monthLabel(m.current.month)}<span className="meta"> pay still due{m.current.lump_net ? ", the year-end bonus included," : ""} less spending</span></span><span className="mo-num">{fmtFull(m.current.income_net - m.current.spend)}</span></div>}
-          <div className="mo-row"><span className="t">{walk === 0 ? `${monthLabel(r.month)} itself` : "Change in the month"}<span className="meta"> pay and spending as forecast, less your plans</span></span><span className="mo-num">{fmtFull(r.cash - prev - (walk === 0 && m.current ? m.current.income_net - m.current.spend : 0))}</span></div>
+          <div className="mo-row"><span className="t">{walk === 0 ? `${monthLabel(r.month)} itself` : "Change in the month"}<span className="meta"> pay and spending as forecast, less plans and projects</span></span><span className="mo-num">{fmtFull(r.cash - prev - (walk === 0 && m.current ? m.current.income_net - m.current.spend : 0))}</span></div>
           <div className="mo-row"><span className="t">Cash at the end of {monthLabel(r.month)}</span><b className={`mo-num ${r.cash < m.floor ? "down" : ""}`}>{fmtFull(r.cash)}</b></div>
-          {plansTo > 1 && <div className="mo-row"><span className="t">Your plans and budgets, taken off so far<span className="meta"> forecast was {fmtFull(base?.cash ?? r.cash)}</span></span><span className="mo-num">{fmtFull(plansTo)}</span></div>}
+          {plansTo > 1 && <div className="mo-row"><span className="t">Plans, projects and budgets, taken off so far<span className="meta"> forecast was {fmtFull(base?.cash ?? r.cash)}</span></span><span className="mo-num">{fmtFull(plansTo)}</span></div>}
           <div className="mo-row"><span className="t">Free to spend without dipping under the floor</span><span className="mo-num">{fmtFull(r.free)}</span></div>
           {band && <div className="mo-row"><span className="t">Low end of a bad stretch<span className="meta"> 1 in 10</span></span><span className="mo-num">{fmtFull(band.low[walk] ?? r.cash)}</span></div>}
         </div>

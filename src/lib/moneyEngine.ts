@@ -1,7 +1,7 @@
 /* Money plan engine: pure functions over money.json and the editable plan (no DOM, testable under node).
    Ported from the Money prototype's sim / year / balSolve / allocFlags so the same inputs give the same results.
    The forecast itself is modelled by the exporter; this file only OVERLAYS the plan on it. */
-import type { AllocFlag, BalanceResult, MoneyFile, PlanItem, PlanState, SimRow, SpendLine, YearSummary } from "./moneyTypes.ts";
+import type { AllocFlag, BalanceResult, MoneyFile, PlanItem, PlanState, ProjectLine, ProjectPlan, SimRow, SpendLine, YearSummary } from "./moneyTypes.ts";
 
 const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -162,16 +162,44 @@ export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
   return { income, usual, budget, planned, left: budget - planned, rate_base: rate(income - usual), rate_plans: rate(income - usual - planned) };
 }
 
-export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
+// ---- project plans: every active one counts, whatever its class ----
+export const activePlans = (m: MoneyFile): ProjectPlan[] => (m.project_plans ?? []).filter((p) => p.status === "active");
+
+/** The forecast row a project line falls in: -1 is the month in progress (late money out lands there); null is beyond the
+    forecast, or late money in, which is no longer expected on a date. */
+export function lineIndex(m: MoneyFile, x: ProjectLine): number | null {
+  if (x.late) return x.in ? null : -1;
+  const months = (m.forecast?.months ?? []).slice(0, 24), ym = x.date.slice(0, 7), i = months.findIndex((r) => r.month === ym);
+  return i >= 0 ? i : ym < (months[0]?.month ?? "") ? -1 : null;
+}
+
+/** A plan at its high estimate: the extra goes on the last payment still to make. */
+export function atHigh(p: ProjectPlan): ProjectPlan {
+  const more = num(p.estimate?.high) - num(p.estimate?.likely);
+  const last = p.lines.reduce((b, x, i) => (!x.in && x.remaining > 0 ? i : b), -1);
+  return more > 0 && last >= 0 ? { ...p, lines: p.lines.map((x, i) => (i === last ? { ...x, remaining: x.remaining + more } : x)) } : p;
+}
+
+export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
   // before the first forecast month: this month's own plans come out, and what is still due this month goes in
   const cur = restOfMonth(m);
   let cum = sum((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => num(x.amt))) - (cur.income - cur.spend);
-  const rows: SimRow[] = months.map((r) => {
+  const out = months.map(() => 0), into = months.map(() => 0);
+  let inSoFar = 0;
+  for (const p of projects) for (const x of p.lines) {
+    const i = x.remaining > 0 ? lineIndex(m, x) : null;
+    if (i == null) continue;
+    if (i >= 0) (x.in ? into : out)[i] += x.remaining;
+    else if (x.in) inSoFar += x.remaining;
+    else cum += x.remaining;
+  }
+  const rows: SimRow[] = months.map((r, k) => {
     const plans = sum((plan.plans ?? []).filter((x) => x.on && itemMonth(m, x) === r.month).map((x) => num(x.amt)));
-    cum += plans + extra;
-    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum, plans, extra_spend: extra, free: 0 };
+    cum += plans + extra + out[k];
+    inSoFar += into[k];
+    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum, plans, extra_spend: extra, free: 0, projects: out[k], money_in: inSoFar };
   });
   // most that could leave cash in a month without any later month falling below the floor
   let low = Infinity;

@@ -93,7 +93,15 @@ export interface AllocAccount { id: string; label: string; kind: string; value: 
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
 
+// Project money plans (the desk's files, view only here). Bench works out `remaining` and `late`; the app only adds.
+export interface ProjectLine { label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
+  low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean }
+export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
+  paid: number; received: number; unscheduled: number; updated_at: string; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
+
 export interface MoneyFile {
+  project_plans?: ProjectPlan[];         // added 12-12; absent in an older file
+  project_plan_warnings?: string[];
   v: 1;
   built_at: string;          // ISO
   data_through: string;      // YYYY-MM-DD, the newest bank row
@@ -181,7 +189,9 @@ export interface PlanState {
 }
 
 // ---- engine (src/lib/moneyEngine.ts, pure functions, no DOM) ----
-export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number; free: number }
+export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number; free: number;
+  projects: number;   // project payments in the month
+  money_in: number }  // expected project money in up to this month: never in cash
 export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number }
 export interface BalanceResult { solo: [number[], number[]]; mid: number[]; share: [number, number]; income: number; short: boolean }
 export interface AllocFlag { id: string; text: string }

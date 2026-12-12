@@ -67,3 +67,19 @@ a.btn { color: var(--ink); font-weight: 600; }
 .mp-nm { float: none !important; display: inline-block; text-align: left; margin: 0 !important; padding: 0 !important; min-height: 44px; font-size: 14px !important; font-weight: 500 !important; color: var(--ink) !important; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 button.mp-cal.tap { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; font: inherit; color: inherit; padding: 0; }
 button.mp-cal.tap:first-child { border-top: 0; }
+
+/* project plans on Outlook */
+.mp-chart polyline.without { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.mp-chart polyline.maybe { fill: none; stroke: var(--s3); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.mp-key { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mp-key i { display: inline-block; width: 16px; border-top: 2px solid var(--s1); vertical-align: middle; margin-right: 5px; }
+.mp-key i.without { border-top: 2px dotted var(--muted); }
+.mp-key i.maybe { border-top: 2px dashed var(--s3); }
+.money-app .mp-lane { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 8px 0 4px; color: inherit; }
+.money-app .mp-lane:first-child { border-top: 0; padding-top: 0; }
+.mp-lane svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mp-lane svg text { font: 10.5px system-ui, sans-serif; fill: var(--muted); }
+.mp-lane line { stroke: var(--line); stroke-width: 2; }
+.mp-lane circle { fill: var(--s2); stroke: var(--card); stroke-width: 2; }
+.mp-lane rect { fill: var(--s3); opacity: .25; }
+.mp-lane path { fill: var(--card); stroke: var(--s3); stroke-width: 2; }

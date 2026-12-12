@@ -225,3 +225,17 @@ test("the cash band widens with the square root of the months out, from the stea
   assert.equal(cashBand(file({ monthly: [row(1), row(2)] }), [1]), null);
   assert.equal(cashBand(file({}), [1]), null);
 });
+
+test("project plans: every active class lowers cash, money in never does, late money out lands now", () => {
+  const l = (date: string, remaining: number, over = {}) => ({ label: "x", date, amount: remaining, in: false, state: "quoted" as const, remaining, late: false, ...over });
+  const p = (id: string, cls: "home" | "awt", status: "active" | "idea", lines: ReturnType<typeof l>[]) =>
+    ({ id, project: id, name: id, class: cls, status, paid: 0, received: 0, unscheduled: 0, updated_at: "", lines });
+  const m = file({ current: { month: "2029-12", income_net: 0, spend: 0 }, project_plans: [
+    p("home", "home", "active", [l("2030-02", 1000)]),
+    p("awt", "awt", "active", [l("2029-10", 500, { late: true }), l("2030-03", 9000, { in: true })]),
+    p("idea", "home", "idea", [l("2030-01", 7000)])] });
+  const rows = simulate(m, plan());
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.cash), [49500, 48500, 48500]);
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.money_in), [0, 0, 9000]);
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.projects), [0, 1000, 0]);
+});
