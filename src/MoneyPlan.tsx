@@ -5,7 +5,7 @@ import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
 import {
-  activePlans, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
@@ -262,7 +262,8 @@ export function CashChart({ rows, floor, ceiling, low: band, without, maybe }: {
 function Outlook({ m, plan, go }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
   const [walk, setWalk] = useState<number | null>(null);
-  const rows = simulate(m, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
+  const [cas, setCas] = useState<Case>("likely");
+  const rows = simulate(m, plan, activePlans(m).map((p) => atCase(p, cas))), shown = rows.slice(0, hz), cur = restOfMonth(m);
   const bare = activePlans(m).length ? simulate(m, plan, []).slice(0, hz).map((r) => r.cash) : undefined;
   const maybe = shown.some((r) => r.money_in > 0) ? shown.map((r) => r.cash + r.money_in) : undefined;
   const below = shown.filter((r) => r.cash < m.floor).length;
@@ -277,6 +278,7 @@ function Outlook({ m, plan, go }: P) {
   return <>
     <Seg label="Horizon" value={hz} opts={[[12, "12 months"], [24, "24 months"]]} set={setHz} />
     <h2>Cash runway with plans and projects</h2>
+    {activePlans(m).length > 0 && <Seg label="Project estimates" value={cas} opts={[["low", "Low costs"], ["likely", "Likely"], ["high", "High costs"]]} set={setCas} />}
     <div className="card">
       <CashChart rows={shown} floor={m.floor} ceiling={m.ceiling} low={band?.low} without={bare} maybe={maybe} />
       {(bare || maybe) && <div className="meta mp-key"><span><i />With projects</span>{bare && <span><i className="without" />Without</span>}{maybe && <span><i className="maybe" />If expected money comes in</span>}</div>}
@@ -284,7 +286,7 @@ function Outlook({ m, plan, go }: P) {
       <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
-    <MoneyProjects m={m} plan={plan} months={hz} />
+    <MoneyProjects m={m} plan={plan} months={hz} cas={cas} />
     {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
       <h2>Bonus and LTIP<small>after tax</small></h2>
       <div className="card flush">

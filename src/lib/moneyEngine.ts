@@ -173,11 +173,11 @@ export function lineIndex(m: MoneyFile, x: ProjectLine): number | null {
   return i >= 0 ? i : ym < (months[0]?.month ?? "") ? -1 : null;
 }
 
-/** A plan at its high estimate: the extra goes on the last payment still to make. */
-export function atHigh(p: ProjectPlan): ProjectPlan {
-  const more = num(p.estimate?.high) - num(p.estimate?.likely);
-  const last = p.lines.reduce((b, x, i) => (!x.in && x.remaining > 0 ? i : b), -1);
-  return more > 0 && last >= 0 ? { ...p, lines: p.lines.map((x, i) => (i === last ? { ...x, remaining: x.remaining + more } : x)) } : p;
+export type Case = "low" | "likely" | "high";
+/** A plan with every payment still to make at its low or high figure (three-point estimates); money in is left as it is. */
+export function atCase(p: ProjectPlan, c: Case): ProjectPlan {
+  if (c === "likely") return p;
+  return { ...p, lines: p.lines.map((x) => (x.in || x.remaining <= 0 ? x : { ...x, remaining: Math.max(0, x.remaining + (c === "low" ? (x.low ?? x.amount) : (x.high ?? x.amount)) - x.amount) })) };
 }
 
 /** Three insights a week: the next three each Monday (local time), coming round again when the list runs out. */

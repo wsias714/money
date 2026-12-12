@@ -255,3 +255,11 @@ test("updated plans: the last three days, newest first", () => {
   assert.deepEqual(recentPlans(m, new Date(2030, 0, 10, 12)).map((x) => x.id), ["b", "a"]);
   assert.deepEqual(recentPlans(file(), new Date()), []);
 });
+
+test("three-point estimates: each unpaid payment moves to its low or high, money in stays", async () => {
+  const { atCase } = await import("./moneyEngine.ts");
+  const l = (over = {}) => ({ label: "x", date: "2030-02", amount: 100, low: 80, high: 150, in: false, state: "estimate" as const, remaining: 100, late: false, ...over });
+  const p = { id: "p", project: "p", name: "p", class: "home" as const, status: "active" as const, paid: 0, received: 0, unscheduled: 0, updated_at: "", lines: [l(), l({ remaining: 0 }), l({ in: true })] };
+  assert.deepEqual(atCase(p, "low").lines.map((x) => x.remaining), [80, 0, 100]);
+  assert.deepEqual(atCase(p, "high").lines.map((x) => x.remaining), [150, 0, 100]);
+});

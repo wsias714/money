@@ -2,7 +2,7 @@
    lib/moneyEngine.ts. */
 import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
-import { activePlans, atHigh, lineIndex, monthLabel, simulate } from "./lib/moneyEngine.ts";
+import { activePlans, atCase, lineIndex, monthLabel, simulate, type Case } from "./lib/moneyEngine.ts";
 import type { MoneyFile, PlanState, ProjectLine, ProjectPlan } from "./lib/moneyTypes.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 
@@ -47,9 +47,11 @@ function Detail({ m, plan, p, close }: { m: MoneyFile; plan: PlanState; p: Proje
   const lowest = (list: ProjectPlan[]) => Math.min(...simulate(m, plan, list).map((r) => r.cash));
   const open = p.lines.filter((x) => !x.in && x.remaining > 0);
   const quoted = sum(open.filter((x) => x.state === "quoted")), guess = sum(open.filter((x) => x.state !== "quoted"));
-  const e = p.estimate, high = atHigh(p);
+  const e = p.estimate;
+  const range = (x: ProjectLine) => (!x.in && x.low != null && x.high != null && x.low !== x.high ? ` · ${fmtFull(x.low)} to ${fmtFull(x.high)}` : "");
   return <Sheet title={p.name} onClose={close}>
-    <div className="meta">{CLASS[p.class]} · {p.status}{e?.likely != null && ` · estimate ${fmtFull(e.likely)}`}{e?.low != null && ` · low ${fmtFull(e.low)}`}{e?.high != null && ` · high ${fmtFull(e.high)}`}</div>
+    <div className="meta">{CLASS[p.class]} · {p.status}</div>
+    {e && <div className="mo-tiles t3">{(["low", "likely", "high"] as const).map((k) => <div className="mo-tile" key={k}><span className="meta">{k === "low" ? "Low" : k === "high" ? "High" : "Likely"}</span><b>{fmtK(e[k] ?? 0)}</b></div>)}</div>}
     <div className="card">
       <div className="mp-line"><span>Paid</span><b>{fmtFull(p.paid)}</b></div>
       <div className="mp-line"><span>Quoted, to pay</span><b>{fmtFull(quoted)}</b></div>
@@ -60,35 +62,36 @@ function Detail({ m, plan, p, close }: { m: MoneyFile; plan: PlanState; p: Proje
     {p.status !== "done" && m.forecast.months.length > 0 && <>
       <h2>Lowest cash ahead</h2>
       <div className="card">
-        <div className="mp-line"><span>{p.status === "idea" ? "If you go ahead (not counted yet)" : "With this as estimated"}</span><b>{fmtFull(lowest([...others, p]))}</b></div>
-        {high !== p && <div className="mp-line"><span>At the high estimate</span><b>{fmtFull(lowest([...others, high]))}</b></div>}
+        {p.status === "idea" && <div className="meta">If you go ahead (not counted yet)</div>}
+        {(["low", "likely", "high"] as const).map((k) => <div className="mp-line" key={k}><span>{k === "low" ? "At low costs" : k === "high" ? "At high costs" : "At likely costs"}</span><b>{fmtFull(lowest([...others, atCase(p, k)]))}</b></div>)}
         <div className="mp-line"><span>Without this project</span><b>{fmtFull(lowest(others))}</b></div>
       </div>
     </>}
     <h2>Dated items</h2>
     <div className="card flush">
       {p.lines.map((x, i) => <div className="mo-row" key={i}>
-        <span><span className="t">{x.label}</span><span className="meta"> · {when(x)} · {x.in ? "not certain" : x.state}{x.late ? " · late" : ""}{!x.in && x.state !== "paid" && x.remaining < x.amount ? ` · ${fmtFull(x.amount - x.remaining)} already paid` : ""}{x.in && x.low != null && x.high != null ? ` · could be ${fmtFull(x.low)} to ${fmtFull(x.high)}` : ""}</span></span>
+        <span><span className="t">{x.label}</span><span className="meta"> · {when(x)} · {x.in ? "not certain" : x.state}{range(x)}{x.late ? " · late" : ""}{!x.in && x.state !== "paid" && x.remaining < x.amount ? ` · ${fmtFull(x.amount - x.remaining)} already paid` : ""}{x.in && x.low != null && x.high != null ? ` · could be ${fmtFull(x.low)} to ${fmtFull(x.high)}` : ""}</span></span>
         <span className="mo-num">{x.in ? "+" : "−"}{fmtFull(x.amount)}</span></div>)}
     </div>
     <p className="note">{p.updated_at ? `Updated ${shortDate(p.updated_at)}. ` : ""}To change it, tell the project&apos;s thread or the desk.</p>
   </Sheet>;
 }
 
-export default function MoneyProjects({ m, plan, months }: { m: MoneyFile; plan: PlanState; months: number }) {
+export default function MoneyProjects({ m, plan, months, cas }: { m: MoneyFile; plan: PlanState; months: number; cas: Case }) {
   const [open, setOpen] = useState<string | null>(null);
   const plans = (m.project_plans ?? []).filter((p) => p.status === "active" || p.status === "idea");
+  const shown = plans.map((p) => atCase(p, cas));
   const warnings = m.project_plan_warnings ?? [];
   if (!plans.length && !warnings.length) return null;
   const n = Math.min(months, m.forecast.months.length);
   const classes = (Object.keys(CLASS) as (keyof typeof CLASS)[])
-    .map((c) => [CLASS[c], plans.filter((p) => p.class === c && p.status === "active").reduce((s, p) => s + toPay(p), 0)] as const).filter(([, v]) => v > 0);
+    .map((c) => [CLASS[c], shown.filter((p) => p.class === c && p.status === "active").reduce((s, p) => s + toPay(p), 0)] as const).filter(([, v]) => v > 0);
   const p = plans.find((x) => x.id === open);
   return <>
     <h2>Projects<small>{classes.map(([l, v]) => `${l} ${fmtK(v)}`).join(" · ")}</small></h2>
     {warnings.map((w) => <p className="note bad" key={w}>{w}</p>)}
     {plans.length > 0 && n > 1 && <div className="card">
-      {plans.map((x) => <Lane key={x.id} m={m} p={x} months={n} open={() => setOpen(x.id)} />)}
+      {shown.map((x) => <Lane key={x.id} m={m} p={x} months={n} open={() => setOpen(x.id)} />)}
       <div className="meta">● to pay · ◇ expected in. {monthLabel(m.forecast.months[0].month)} to {monthLabel(m.forecast.months[n - 1].month)}{m.current?.month ? `; the first dot includes what is still due in ${monthLabel(m.current.month)}` : ""}.</div>
     </div>}
     {p && <Detail m={m} plan={plan} p={p} close={() => setOpen(null)} />}
