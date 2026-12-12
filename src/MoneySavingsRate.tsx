@@ -2,6 +2,7 @@
    year, purchases are depreciated, mortgage principal and escrow are taken out of spending, 401(k) and HSA saving is taken from pay before it is
    deposited. This page states the rate three ways with each numerator and denominator, lists the statement behind it, and walks the statement back
    to cash flow line by line. The desk builds it (tiller-cashflow src/savings_review.py); nothing is computed here but percentages. */
+import { splitDetail } from "./lib/moneySplit.ts";
 import { useState } from "react";
 import "./MoneyFlow.css";
 import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes.ts";
@@ -167,8 +168,10 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
 /** What the needs and the discretionary steps of the top-line waterfall are made of (the statement's own split, by sub-category), as one bar each
     with its parts listed beneath. `per` picks the 12-month or 3-month average; `k` scales a month to a year. */
 export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per: "3m" | "12m"; k: number; typical: boolean; openFlow: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);
   const c = m.savings_review?.composition;
   if (!c) return null;
+  const d = open ? splitDetail(m, open, per, typical) : null;
   const val = (r: SrPart) => (per === "3m" ? (typical ? r.t3 : r.m3) : typical ? r.t12 : r.m12) * k;
   const side = (title: string, rows: SrPart[]) => {
     const tot = rows.reduce((s, r) => s + val(r), 0);
@@ -177,12 +180,23 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
       <svg className="cp-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={`${title}: ${rows.map((r) => `${r.name} ${tot ? Math.round((val(r) / tot) * 100) : 0} percent`).join(", ")}`}>
         {(() => { let x = 0; return rows.map((r, i) => { const w = tot ? (val(r) / tot) * 100 : 0, e = w > 0 ? <rect key={r.name} className={`cp-seg c${i % 8}`} x={x} y={0} width={Math.max(0.6, w - 0.6)} height={6} /> : null; x += w; return e; }); })()}
       </svg>
-      {rows.map((r, i) => <div className="mo-split" key={r.name}><span><i className={`fl-sw cp-sw c${i % 8}`} />{r.name}</span><span className="mo-num">{fmtK(val(r))} <small>{tot ? Math.round((val(r) / tot) * 100) : 0}%</small></span></div>)}
+      {rows.map((r, i) => { const inside = <><span><i className={`fl-sw cp-sw c${i % 8}`} />{r.name}</span><span className="mo-num">{fmtK(val(r))} <small>{tot ? Math.round((val(r) / tot) * 100) : 0}%</small>{r.name !== "Other" && c.rows && " ›"}</span></>;
+        return r.name !== "Other" && c.rows
+          ? <button type="button" className="mo-split cp-row" key={r.name} onClick={() => setOpen(r.name)} aria-label={`${r.name}: its payments`}>{inside}</button>
+          : <div className="mo-split" key={r.name}>{inside}</div>; })}
     </div>;
   };
   return <>
     <h2>What is inside needs and discretionary<small>this split, by sub-category</small></h2>
     {side("Needs", c.needs)}{side("Discretionary", c.disc)}
+    {open && d && <Sheet title={open} onClose={() => setOpen(null)}>
+      <p className="meta">{fmtFull(d.total / (d.months.length || 1))} a month on average over {d.months.length} months{typical && d.months.length < (per === "3m" ? 3 : 12) ? " (one-off pay months left out)" : ""} · {fmtFull(d.total)} in all</p>
+      <div className="card flush cp-list">{d.rows.map((x, i) => <div className="mo-split" key={i}>
+        <span>{x.v}<small className="meta"> {x.c === "adjustment" ? `all of ${monthLabel(x.d.slice(0, 7)).slice(0, 3)}` : `${monthLabel(x.d.slice(0, 7)).slice(0, 3)} ${Number(x.d.slice(8, 10))}`}</small></span>
+        <span className="mo-num">{fmtFull(x.a)}</span></div>)}
+        {!d.rows.length && <div className="mo-split"><span className="meta">No payments in these months.</span></div>}
+      </div>
+    </Sheet>}
     <p className="note">This is the statement's own split. Income and outflows splits the same spending by spending line (upgrades, enriching, fun) instead, so its needs differ; both add to the same total. <button className="linkish" onClick={openFlow}>Open income and outflows</button></p>
   </>;
 }

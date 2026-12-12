@@ -13,7 +13,7 @@ export interface MonthRow { month: string; gross: number; wages: number; ncpt: n
 /** A vendor's spending: 12-month total and 3-month monthly average; `series` (overall list only) is the 12 full months, oldest first. Totals only, never the charges. */
 export interface VendorTotal { name: string; n12: number; n3: number; series?: number[] }
 /** One charge behind the totals: date, amount (positive = money out), cleaned vendor name, spending-line key ("needs" = not one of the ten lines). Newest first. */
-export interface Charge { d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string; r?: number; rd?: string }   // r, rd: how much of it was refunded and when (a is what is left); a below 0 is a credit with no charge; i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
+export interface Charge { s?: string; d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string; r?: number; rd?: string }   // r, rd: how much of it was refunded and when (a is what is left); a below 0 is a credit with no charge; i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
 export interface SpendLine {
   merchants?: VendorTotal[];   // this line's top vendors, largest first (absent in an older file)
   series?: number[];      // the 12 full months, oldest first (absent in an older file)
@@ -54,11 +54,13 @@ export interface SavingsReview {
   measures: { t12: SrRates; typical: SrRates; typical_months: number };
   monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean; ltip_award?: number; collected?: number }[];
   match: number; employer: number; ltip_award?: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
-  composition?: { needs: SrPart[]; disc: SrPart[] };
+  composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
   // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
   tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;
 }
+/** A payment (or a statement adjustment, c = "adjustment") behind a split row that the charge list does not carry. */
+export interface SplitRow { d: string; a: number; v: string; c: string; s: string }
 export interface SrPart { name: string; m12: number; m3: number; t12: number; t3: number }
 export interface InvestmentIncome {
   basis: string; last_month: string; ytd: number;
