@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -238,4 +238,13 @@ test("project plans: every active class lowers cash, money in never does, late m
   assert.deepEqual(rows.slice(0, 3).map((r) => r.cash), [49500, 48500, 48500]);
   assert.deepEqual(rows.slice(0, 3).map((r) => r.money_in), [0, 0, 9000]);
   assert.deepEqual(rows.slice(0, 3).map((r) => r.projects), [0, 1000, 0]);
+});
+
+test("insights: three a week, the next three on Monday, and round again", () => {
+  const items = [1, 2, 3, 4, 5, 6, 7], at = (day: number) => weekly(items, new Date(2030, 0, day, 12));
+  assert.deepEqual(at(7), at(13));                                   // Monday to Sunday is one set
+  assert.notDeepEqual(at(13), at(14));
+  assert.equal(new Set([...at(7), ...at(14), ...at(21)]).size, 7);   // all seen within three weeks
+  assert.equal(at(7).length, 3);
+  assert.deepEqual(weekly([1, 2], new Date()), [1, 2]);
 });

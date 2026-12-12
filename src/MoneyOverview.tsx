@@ -3,7 +3,7 @@ import "./moneyScreens.css";
 import { GearIcon, RefreshIcon, Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
-import { assume, simulate } from "./lib/moneyEngine.ts";
+import { weekly, assume, simulate } from "./lib/moneyEngine.ts";
 import { CashChart } from "./MoneyPlan.tsx";
 import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused, vsUsual } from "./lib/moneyFormat.ts";
 
@@ -106,8 +106,8 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
       <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} go={() => onGo({ tab: "invest" })} />
     </div>
 
-    <h2>Insights</h2>
-    {m.insights.length ? <div className="card flush">{m.insights.map((x) => {
+    <h2>Insights{m.insights.length > 3 && <small>3 of {m.insights.length}, new each Monday</small>}</h2>
+    {m.insights.length ? <div className="card flush">{weekly(m.insights, new Date()).map((x) => {
       const t = TONE[x.tone] ?? TONE.info;
       const [title, text] = split(x);
       const g = insightGo(x);

@@ -180,6 +180,14 @@ export function atHigh(p: ProjectPlan): ProjectPlan {
   return more > 0 && last >= 0 ? { ...p, lines: p.lines.map((x, i) => (i === last ? { ...x, remaining: x.remaining + more } : x)) } : p;
 }
 
+/** Three insights a week: the next three each Monday (local time), coming round again when the list runs out. */
+export function weekly<T>(items: T[], now: Date, n = 3): T[] {
+  if (items.length <= n) return items;
+  const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);   // 1970-01-01 was a Thursday
+  const start = (Math.floor((day + 3) / 7) * n) % items.length;
+  return Array.from({ length: n }, (_, i) => items[(start + i) % items.length]);
+}
+
 export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
