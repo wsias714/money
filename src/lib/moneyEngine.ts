@@ -188,6 +188,13 @@ export function weekly<T>(items: T[], now: Date, n = 3): T[] {
   return Array.from({ length: n }, (_, i) => items[(start + i) % items.length]);
 }
 
+/** Project plans added or changed in the last few days (local calendar days), newest first. */
+export function recentPlans(m: MoneyFile, now: Date, days = 3): ProjectPlan[] {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days), two = (n: number) => String(n).padStart(2, "0");
+  const since = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return (m.project_plans ?? []).filter((p) => p.updated_at.slice(0, 10) >= since).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
 export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;

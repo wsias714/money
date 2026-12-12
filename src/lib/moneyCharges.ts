@@ -1,6 +1,13 @@
 // Pure helpers for the spending drill-down pages: everything is worked out from the desk's list of charges
 // (spend.charges, newest first). No DOM.
 import type { Charge } from "./moneyTypes.ts";
+import { fmtFull, shortDate } from "./moneyFormat.ts";
+
+/** What a row says about money that came back, and how its amount reads: a refunded charge stays in the list. */
+export const refundNote = (c: Charge): string => (c.r ? ` · ${fmtFull(c.r)} refunded ${shortDate(c.rd ?? "")}` : c.a < 0 ? " · credit" : "");
+export const amountText = (c: Charge): string => (c.a < 0 ? `+${fmtFull(-c.a)}` : fmtFull(c.a));
+/** Rows that are purchases: a credit with no charge is not one. */
+export const chargeCount = (rows: Charge[]): number => rows.filter((c) => c.a >= 0).length;
 
 const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const mon3 = (ym: string) => MON3[Number(ym.slice(5, 7)) - 1] ?? ym;
@@ -36,7 +43,7 @@ export function vendorsOf(charges: Charge[], months: string[]): VendorRow[] {
   for (const c of charges) {
     const r = by.get(c.v) ?? { name: c.v, n12: 0, n3: 0, count: 0, last: "" };
     const ym = c.d.slice(0, 7);
-    if (full.has(ym)) { r.n12 += c.a; r.count += 1; }
+    if (full.has(ym)) { r.n12 += c.a; r.count += c.a >= 0 ? 1 : 0; }
     if (last3.has(ym)) r.n3 += c.a / 3;
     if (c.d > r.last) r.last = c.d;
     by.set(c.v, r);
@@ -70,7 +77,7 @@ export function mixOf(charges: Charge[], months: string[], max = 8): MixRow[] {
     if (!full.has(c.d.slice(0, 7))) continue;
     const name = mixKey(c);
     const r = by.get(name) ?? { name, total: 0, share: 0, count: 0 };
-    r.total += c.a; r.count += 1; all += c.a;
+    r.total += c.a; r.count += c.a >= 0 ? 1 : 0; all += c.a;
     by.set(name, r);
   }
   const rows = [...by.values()].sort((a, b) => b.total - a.total);

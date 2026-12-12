@@ -3,9 +3,9 @@ import "./moneyScreens.css";
 import { GearIcon, RefreshIcon, Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
-import { weekly, assume, simulate } from "./lib/moneyEngine.ts";
+import { recentPlans, weekly, assume, simulate } from "./lib/moneyEngine.ts";
 import { CashChart } from "./MoneyPlan.tsx";
-import { fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused, vsUsual } from "./lib/moneyFormat.ts";
+import { shortDate, fmtFull, fmtK, freeToPlan, investmentsToCheck, savedSpent, taxRoomUnused, vsUsual } from "./lib/moneyFormat.ts";
 
 /** A thin horizontal bar drawn in SVG (no inline style under the CSP). Values are in the same units as max. */
 export function Bar({ from = 0, value, max, tone = "", ticks = [], tall = false, label }: { from?: number; value: number; max: number; tone?: string; ticks?: number[]; tall?: boolean; label?: string }) {
@@ -105,6 +105,14 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
       <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} go={() => onGo({ tab: "plan", sub: "tax" })} />
       <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} go={() => onGo({ tab: "invest" })} />
     </div>
+
+    {recentPlans(m, new Date()).length > 0 && <>
+      <h2>Updated plans<small>last 3 days</small></h2>
+      <div className="card flush">{recentPlans(m, new Date()).map((p) => <button className="mo-ins tap" key={p.id} onClick={() => onGo({ tab: "plan", sub: "out" })}>
+        <span className="ti">{p.name}</span>
+        <span className="tx">{fmtK(p.lines.reduce((s, x) => s + (x.in ? 0 : x.remaining), 0))} to pay · {p.status === "idea" ? "idea, not counted yet" : p.status} · updated {shortDate(p.updated_at)}</span>
+        <span className="go">See on Outlook ›</span></button>)}</div>
+    </>}
 
     <h2>Insights{m.insights.length > 3 && <small>3 of {m.insights.length}, new each Monday</small>}</h2>
     {m.insights.length ? <div className="card flush">{weekly(m.insights, new Date()).map((x) => {

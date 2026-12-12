@@ -69,3 +69,12 @@ test("an Amazon order counts under what it was, not the ledger category", () => 
   ];
   assert.deepEqual(mixOf(ch, months).map((x) => x.name), ["Pets", "House", "Home Supplies"]);
 });
+
+test("a refunded charge stays in the list with its mark, and a credit is not counted as a charge", async () => {
+  const { amountText, chargeCount, refundNote } = await import("./moneyCharges.ts");
+  const paid = { d: "2030-01-26", a: 0, r: 1657, rd: "2030-01-31", v: "Resort", k: "travel" };
+  const credit = { d: "2030-01-30", a: -99, v: "Club", k: "travel" };
+  assert.match(refundNote(paid), /\$1,657 refunded Jan 31/);
+  assert.equal(amountText(credit), "+$99");
+  assert.equal(chargeCount([paid, credit]), 1);
+});

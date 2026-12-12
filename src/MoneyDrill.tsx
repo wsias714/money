@@ -5,7 +5,7 @@ import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
-import { groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
+import { amountText, chargeCount, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
 import type { VendorRow } from "./lib/moneyCharges.ts";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
@@ -78,7 +78,7 @@ function ChargeHistory({ charges, title, meta, open, filterable }: { charges: Ch
     {groups.map((g) => <div key={g.month}>
       <div className="mo-mh"><span>{monthName(g.month)}</span><span>{fmtFull(totals.get(g.month) ?? g.total)}</span></div>
       <div className="card flush">{g.rows.map((c, i) => {
-        const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>;
+        const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}{refundNote(c)}</span></span><span className="mo-num">{amountText(c)}</span></span>;
         return open ? <button key={`${c.d}-${i}`} className="mo-row tap" onClick={() => open(c)}>{body}</button> : <div className="mo-row" key={`${c.d}-${i}`}>{body}</div>;
       })}</div>
     </div>)}
@@ -92,9 +92,9 @@ function MonthCharges({ charges, month, title, meta, open, clear }: { charges: C
   const rows = charges.filter((c) => c.d.startsWith(month));
   const total = rows.reduce((a, c) => a + c.a, 0);
   return <>
-    <div className="mo-mh"><span>{monthName(month)}<span className="meta"> · {rows.length} charge{rows.length === 1 ? "" : "s"}</span></span><span>{fmtFull(total)}</span></div>
+    <div className="mo-mh"><span>{monthName(month)}<span className="meta"> · {chargeCount(rows)} charge{chargeCount(rows) === 1 ? "" : "s"}</span></span><span>{fmtFull(total)}</span></div>
     {rows.length ? <div className="card flush">{rows.map((c, i) => {
-      const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>;
+      const body = <span className="mo-split"><span className="t">{title(c)}<span className="meta">{meta(c)}{refundNote(c)}</span></span><span className="mo-num">{amountText(c)}</span></span>;
       return open ? <button key={`${c.d}-${i}`} className="mo-row tap" onClick={() => open(c)}>{body}</button> : <div className="mo-row" key={`${c.d}-${i}`}>{body}</div>;
     })}</div> : <div className="empty">No charges that month.</div>}
     <button className="btn mo-more" onClick={clear}>Show all months</button>
@@ -103,10 +103,10 @@ function MonthCharges({ charges, month, title, meta, open, clear }: { charges: C
 
 /** A charge opened from a list, as a normal scrolling page: the same editor as Activity (category, group, note), for a charge of any age, plus a way on to its vendor or category. */
 export function ChargePage({ c, data, send, can, vendor, line }: { c: Charge; data: Money; send: Sender; can: boolean; vendor: () => void; line: { label: string; go: () => void } }) {
-  const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -c.a, bucket: c.b || "Personal", category: c.c ?? "" };
+  const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -(c.a + (c.r ?? 0)), bucket: c.b || "Personal", category: c.c ?? "" };
   return <>
     <div className="card flush">
-      <div className="mo-row"><span className="t">{shortDate(c.d)}</span><span className="mo-num">{fmtFull(c.a)}</span></div>
+      <div className="mo-row"><span className="t">{shortDate(c.d)}{refundNote(c)}</span><span className="mo-num">{amountText(c)}</span></div>
       <div className="mo-row"><span className="t">{row.bucket} / {row.category || "–"}</span></div>
     </div>
     <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} /></div>
@@ -154,7 +154,7 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
     {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
       {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
     {vendors.length > 0 && <><h2>Vendors<span className="meta"> last 12 months</span></h2><VendorList rows={vendors} open={openVendor} /></>}
-    {charges.length > 0 && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>
+    {charges.length > 0 && <><h2>All charges<span className="meta"> {chargeCount(charges)}, newest first</span></h2>
       <ChargeHistory charges={charges} filterable open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
       <div className="card flush">{oldCharges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div></>}
@@ -197,7 +197,7 @@ export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send
       {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => lineName(m, c.k)} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
     {byLine.length > 1 && <><h2>Counted in</h2>
       <div className="card flush">{byLine.map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => openCat(lineName(m, k))}><span className="mo-split"><span className="t">{lineName(m, k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div></>}
-    {have && <><h2>All charges<span className="meta"> {charges.length}, newest first</span></h2>
+    {have && <><h2>All charges<span className="meta"> {chargeCount(charges)}, newest first</span></h2>
       <ChargeHistory charges={charges} open={pick} title={(c) => shortDate(c.d)} meta={(c) => `${byLine.length > 1 ? ` · ${lineName(m, c.k)}` : ""}${tagOf(data, c)}`} /></>}
     {!have && <p className="note">The desk's charge list is not in this copy yet; it arrives with the next update.</p>}
     <p className="note">Money out across every spending line. NCPT and the nanny are left out. Tap a charge to recategorize it, put it in a group or leave a note.</p>

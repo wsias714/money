@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly } from "./moneyEngine.ts";
+import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly, recentPlans } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -247,4 +247,11 @@ test("insights: three a week, the next three on Monday, and round again", () => 
   assert.equal(new Set([...at(7), ...at(14), ...at(21)]).size, 7);   // all seen within three weeks
   assert.equal(at(7).length, 3);
   assert.deepEqual(weekly([1, 2], new Date()), [1, 2]);
+});
+
+test("updated plans: the last three days, newest first", () => {
+  const p = (id: string, updated_at: string) => ({ id, project: id, name: id, class: "travel" as const, status: "idea" as const, paid: 0, received: 0, unscheduled: 0, updated_at, lines: [] });
+  const m = file({ project_plans: [p("old", "2030-01-06T09:00:00"), p("a", "2030-01-07T09:00:00"), p("b", "2030-01-10T09:00:00")] });
+  assert.deepEqual(recentPlans(m, new Date(2030, 0, 10, 12)).map((x) => x.id), ["b", "a"]);
+  assert.deepEqual(recentPlans(file(), new Date()), []);
 });

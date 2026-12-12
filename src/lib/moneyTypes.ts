@@ -13,7 +13,7 @@ export interface MonthRow { month: string; gross: number; wages: number; ncpt: n
 /** A vendor's spending: 12-month total and 3-month monthly average; `series` (overall list only) is the 12 full months, oldest first. Totals only, never the charges. */
 export interface VendorTotal { name: string; n12: number; n3: number; series?: number[] }
 /** One charge behind the totals: date, amount (positive = money out), cleaned vendor name, spending-line key ("needs" = not one of the ten lines). Newest first. */
-export interface Charge { d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string }   // i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
+export interface Charge { d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string; r?: number; rd?: string }   // r, rd: how much of it was refunded and when (a is what is left); a below 0 is a credit with no charge; i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
 export interface SpendLine {
   merchants?: VendorTotal[];   // this line's top vendors, largest first (absent in an older file)
   series?: number[];      // the 12 full months, oldest first (absent in an older file)
