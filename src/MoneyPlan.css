@@ -84,3 +84,9 @@ button.mp-cal.tap:first-child { border-top: 0; }
 .mp-lane rect { fill: var(--s3); opacity: .25; }
 .mp-lane path { fill: var(--card); stroke: var(--s3); stroke-width: 2; }
 .mp-lane .mp-line > span:last-child { white-space: nowrap; }
+.mp-field { display: block; margin: 0 0 8px; }
+.mp-edit input, .mp-edit select, .mp-field select { width: 100%; min-width: 0; font-size: 16px; }
+.mp-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; font-size: 12px; align-items: end; }
+.mp-three.mp-when { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.mp-when > button { grid-column: 1 / -1; justify-self: end; }
+.money-app .mp-edit select, .money-app .mp-field select { display: block; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }

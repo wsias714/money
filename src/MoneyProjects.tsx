@@ -2,6 +2,8 @@
    lib/moneyEngine.ts. */
 import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
+import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
+import type { Sender } from "./Answer.tsx";
 import { activePlans, atCase, lineIndex, monthLabel, simulate, type Case } from "./lib/moneyEngine.ts";
 import type { MoneyFile, PlanState, ProjectLine, ProjectPlan } from "./lib/moneyTypes.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
@@ -42,13 +44,15 @@ function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: nu
   </button>;
 }
 
-function Detail({ m, plan, p, close }: { m: MoneyFile; plan: PlanState; p: ProjectPlan; close: () => void }) {
+function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanState; p: ProjectPlan; close: () => void; send?: Sender; can?: boolean }) {
+  const [editing, setEditing] = useState(false);
   const others = activePlans(m).filter((x) => x.id !== p.id);
   const lowest = (list: ProjectPlan[]) => Math.min(...simulate(m, plan, list).map((r) => r.cash));
   const open = p.lines.filter((x) => !x.in && x.remaining > 0);
   const quoted = sum(open.filter((x) => x.state === "quoted")), guess = sum(open.filter((x) => x.state !== "quoted"));
   const e = p.estimate;
   const range = (x: ProjectLine) => (!x.in && x.low != null && x.high != null && x.low !== x.high ? ` · ${fmtFull(x.low)} to ${fmtFull(x.high)}` : "");
+  if (editing && send) return <Sheet title={`Edit ${p.name}`} onClose={close}><MoneyProjectEdit key={p.token} p={p} send={send} can={can ?? false} close={() => setEditing(false)} /></Sheet>;
   return <Sheet title={p.name} onClose={close}>
     <div className="meta">{CLASS[p.class]} · {p.status}</div>
     {e && <div className="mo-tiles t3">{(["low", "likely", "high"] as const).map((k) => <div className="mo-tile" key={k}><span className="meta">{k === "low" ? "Low" : k === "high" ? "High" : "Likely"}</span><b>{fmtK(e[k] ?? 0)}</b></div>)}</div>}
@@ -73,11 +77,12 @@ function Detail({ m, plan, p, close }: { m: MoneyFile; plan: PlanState; p: Proje
         <span><span className="t">{x.label}</span><span className="meta"> · {when(x)} · {x.in ? "not certain" : x.state}{range(x)}{x.late ? " · late" : ""}{!x.in && x.state !== "paid" && x.remaining < x.amount ? ` · ${fmtFull(x.amount - x.remaining)} already paid` : ""}{x.in && x.low != null && x.high != null ? ` · could be ${fmtFull(x.low)} to ${fmtFull(x.high)}` : ""}</span></span>
         <span className="mo-num">{x.in ? "+" : "−"}{fmtFull(x.amount)}</span></div>)}
     </div>
-    <p className="note">{p.updated_at ? `Updated ${shortDate(p.updated_at)}. ` : ""}To change it, tell the project&apos;s thread or the desk.</p>
+    <p className="note">{p.updated_at ? `Updated ${shortDate(p.updated_at)}. ` : ""}</p>
+    {send && p.token && <div className="row"><button className="primary" onClick={() => setEditing(true)}>Edit this plan</button></div>}
   </Sheet>;
 }
 
-export default function MoneyProjects({ m, plan, months, cas }: { m: MoneyFile; plan: PlanState; months: number; cas: Case }) {
+export default function MoneyProjects({ m, plan, months, cas, send, can }: { m: MoneyFile; plan: PlanState; months: number; cas: Case; send?: Sender; can?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const plans = (m.project_plans ?? []).filter((p) => p.status === "active" || p.status === "idea");
   const shown = plans.map((p) => atCase(p, cas));
@@ -94,6 +99,6 @@ export default function MoneyProjects({ m, plan, months, cas }: { m: MoneyFile; 
       {shown.map((x) => <Lane key={x.id} m={m} p={x} months={n} open={() => setOpen(x.id)} />)}
       <div className="meta">● to pay · ◇ expected in. {monthLabel(m.forecast.months[0].month)} to {monthLabel(m.forecast.months[n - 1].month)}{m.current?.month ? `; the first dot includes what is still due in ${monthLabel(m.current.month)}` : ""}.</div>
     </div>}
-    {p && <Detail m={m} plan={plan} p={p} close={() => setOpen(null)} />}
+    {p && <Detail m={m} plan={plan} p={p} close={() => setOpen(null)} send={send} can={can} />}
   </>;
 }

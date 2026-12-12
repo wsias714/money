@@ -94,10 +94,10 @@ export interface ForecastMonth { month: string; cash: number; invested: number |
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
 
 // Project money plans (the desk's files, view only here). Bench works out `remaining` and `late`; the app only adds.
-export interface ProjectLine { label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
+export interface ProjectLine { n?: number; label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
   low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean }
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
-  paid: number; received: number; unscheduled: number; updated_at: string; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
+  paid: number; received: number; unscheduled: number; updated_at: string; token?: string; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
 
 export interface MoneyFile {
   project_plans?: ProjectPlan[];         // added 12-12; absent in an older file

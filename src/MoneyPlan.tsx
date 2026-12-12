@@ -259,7 +259,7 @@ export function CashChart({ rows, floor, ceiling, low: band, without, maybe }: {
   </svg>;
 }
 
-function Outlook({ m, plan, go }: P) {
+function Outlook({ m, plan, go, send, can }: P) {
   const [hz, setHz] = useState<12 | 24>(12);
   const [walk, setWalk] = useState<number | null>(null);
   const [cas, setCas] = useState<Case>("likely");
@@ -286,7 +286,7 @@ function Outlook({ m, plan, go }: P) {
       <div className="meta">{below ? <span className="chip bad">{below} months below your {fmtK(m.floor)} floor</span> : <span className="chip ok">No months below floor</span>}
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
-    <MoneyProjects m={m} plan={plan} months={hz} cas={cas} />
+    <MoneyProjects m={m} plan={plan} months={hz} cas={cas} send={send} can={can} />
     {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
       <h2>Bonus and LTIP<small>after tax</small></h2>
       <div className="card flush">

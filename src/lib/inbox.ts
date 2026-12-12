@@ -28,9 +28,12 @@ export type Payload =
   | { v: 1; id: string; kind: "money_home"; created: string; home: string; value: number; source: "" | "Zillow" | "Redfin" }
   | { v: 1; id: string; kind: "money_unrule"; created: string; key: string; revert: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
+  | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; status: string; lines: PlanLineEdit[] }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
   | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt };
 
+/** One payment as the phone sends it back: `n` names a line already in the plan; a new one has a label instead. */
+export interface PlanLineEdit { n?: number; label?: string; date: string; amount: number; low: number; high: number; state: string; in?: boolean }
 export type TaxDocExt = "pdf" | "jpg";
 export type NoteKind = "donation" | "mileage" | "receipt" | "note";
 
@@ -103,6 +106,10 @@ export const moneyGroupDelete = (group: string, now = new Date(), id = uuid()): 
 /** The whole editable Money plan; Bench refuses it when base_version is not the plan version it holds. */
 export const moneyPlan = (state: PlanState, base_version: number, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_plan", base_version, state });
+
+/** One project's status and payments; the desk refuses it when `token` is not the plan file it holds now. */
+export const moneyProjectPlan = (plan: string, token: string, status: string, lines: PlanLineEdit[], now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_project_plan", plan, token, status, lines });
 
 /** A note with up to four photos. Bench files the photos and the note; `photos` is how many were uploaded as inbox/files/<id>-<n>.jpg. */
 export const moneyNote = (n: { nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number },

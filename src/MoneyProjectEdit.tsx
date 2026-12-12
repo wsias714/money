@@ -1,0 +1,53 @@
+/* Change one project's status and payments from the phone. Nothing is written here: the edit goes to the desk, which checks it
+   against the plan file it holds and refuses it if the file has changed since this phone read it. */
+import { useState } from "react";
+import { useSent, type Sender } from "./Answer.tsx";
+import { moneyProjectPlan, type PlanLineEdit } from "./lib/inbox.ts";
+import { editProblem, lineEdits } from "./lib/moneyPlanEdit.ts";
+import type { ProjectPlan } from "./lib/moneyTypes.ts";
+
+type Row = { n?: number; label: string; date: string; amount: string; low: string; high: string; state: string; in?: boolean };
+
+export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPlan; send: Sender; can: boolean; close: () => void }) {
+  const { waiting, mark } = useSent();
+  const key = `plan:${p.id}:${p.token}`;
+  const [status, setStatus] = useState<string>(p.status);
+  const [rows, setRows] = useState<Row[]>(() => p.lines.map((x) => ({ n: x.n, label: x.label, date: x.date.slice(0, 7), amount: String(x.amount),
+    low: String(x.low ?? x.amount), high: String(x.high ?? x.amount), state: x.state, in: x.in })));
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const save = async () => {
+    const lines: PlanLineEdit[] = lineEdits(rows);
+    const bad = editProblem(status, lines);
+    if (bad) { setErr(bad); return; }
+    setBusy(true); setErr("");
+    const m = await send(moneyProjectPlan(p.id, p.token ?? "", status, lines));
+    setBusy(false);
+    if (m) setErr(m); else mark(key);
+  };
+  if (waiting(key)) return <div className="card"><div className="meta" role="status">Sent. The desk applies it in about 15 minutes, then this updates. If it has not changed after 30 minutes, the desk refused it because the plan had changed; open it again and redo the edit.</div>
+    <div className="row"><button onClick={close}>Close</button></div></div>;
+  return <>
+    <label className="mp-field">Status
+      <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <option value="idea">Idea (shown, not counted)</option><option value="active">Active (counted)</option><option value="done">Done</option><option value="dropped">Dropped</option>
+      </select></label>
+    {rows.map((r, i) => <div className="card mp-edit" key={r.n ?? `new-${i}`}>
+      {r.n == null
+        ? <input aria-label="Payment name" placeholder="Payment name" value={r.label} maxLength={60} onChange={(e) => set(i, { label: e.target.value })} />
+        : <div className="t">{r.label}{r.in ? " (money in)" : ""}</div>}
+      <div className="mp-three">
+        {(["low", "amount", "high"] as const).map((k) => <label key={k}>{k === "amount" ? "Likely" : k === "low" ? "Low" : "High"}
+          <input type="number" inputMode="decimal" min="0" value={r[k]} onChange={(e) => set(i, { [k]: e.target.value })} /></label>)}
+      </div>
+      <div className="mp-three mp-when">
+        <label>Month<input type="month" value={r.date} onChange={(e) => set(i, { date: e.target.value })} /></label>
+        <label>How sure<select value={r.state} onChange={(e) => set(i, { state: e.target.value })}><option value="estimate">Estimate</option><option value="quoted">Quoted</option><option value="paid">Paid</option></select></label>
+        <button type="button" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>Remove</button>
+      </div>
+    </div>)}
+    <div className="row"><button type="button" onClick={() => setRows((r) => [...r, { label: "", date: r[r.length - 1]?.date ?? "", amount: "", low: "", high: "", state: "estimate" }])}>Add a payment</button></div>
+    {err && <p className="note bad" role="alert">{err}</p>}
+    <div className="row"><button className="primary" disabled={!can || busy || !p.token} onClick={save}>{busy ? "Sending…" : "Save"}</button><button type="button" onClick={close}>Cancel</button></div>
+  </>;
+}
