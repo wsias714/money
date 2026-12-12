@@ -83,3 +83,4 @@ button.mp-cal.tap:first-child { border-top: 0; }
 .mp-lane circle { fill: var(--s2); stroke: var(--card); stroke-width: 2; }
 .mp-lane rect { fill: var(--s3); opacity: .25; }
 .mp-lane path { fill: var(--card); stroke: var(--s3); stroke-width: 2; }
+.mp-lane .mp-line > span:last-child { white-space: nowrap; }

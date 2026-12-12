@@ -21,6 +21,13 @@ function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: nu
     const i = !x.in && x.remaining > 0 ? lineIndex(m, x) : null;
     if (i != null && i < months) out.set(Math.max(0, i), (out.get(Math.max(0, i)) ?? 0) + x.remaining);
   }
+  // Amounts sit under their dot, pushed right when the last one is in the way (neighbouring months are closer than a label).
+  let right = 0;
+  const labels = [...out].sort((a, b) => a[0] - b[0]).map(([i, v]) => {
+    const text = fmtK(v), half = (text.length * 6) / 2, x = Math.max(at(i), right + half + 6, half);
+    right = x + half;
+    return { i, text, x };
+  });
   const coming = p.lines.filter((x) => x.in && x.remaining > 0 && !x.late && (lineIndex(m, x) ?? months) < months);
   return <button className="mp-lane" onClick={open}>
     <div className="mp-line"><span><b>{p.name}</b> <span className="chip">{CLASS[p.class]}</span>{p.status !== "active" && <span className="chip">idea, not counted</span>}{p.lines.some((x) => x.late) && <span className="chip bad">late</span>}</span><span>{fmtK(toPay(p))} to pay ›</span></div>
@@ -30,7 +37,7 @@ function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: nu
         const a = at(idx(x.earliest ?? x.date)), last = idx(x.latest ?? x.date), b = at(last < 0 ? months - 1 : last), c = at(lineIndex(m, x) ?? 0);
         return <g key={i}><rect x={a - 5} y="3" width={Math.max(10, b - a + 10)} height="14" rx="4" /><path d={`M${c} 4l6 6-6 6-6-6z`} /></g>;
       })}
-      {[...out].map(([i, v]) => <g key={i}><circle cx={at(i)} cy="10" r="5" /><text x={at(i)} y="28" textAnchor="middle">{fmtK(v)}</text></g>)}
+      {labels.map((l) => <g key={l.i}><circle cx={at(l.i)} cy="10" r="5" /><text x={l.x} y="28" textAnchor="middle">{l.text}</text></g>)}
     </svg>
   </button>;
 }
@@ -50,10 +57,10 @@ function Detail({ m, plan, p, close }: { m: MoneyFile; plan: PlanState; p: Proje
       {p.unscheduled > 0 && <div className="mp-line"><span>Not scheduled yet, not counted</span><b>{fmtFull(p.unscheduled)}</b></div>}
       {toCome(p) > 0 && <div className="mp-line"><span>Money expected in, not counted until it arrives</span><b>{fmtFull(toCome(p))}</b></div>}
     </div>
-    {p.status === "active" && m.forecast.months.length > 0 && <>
+    {p.status !== "done" && m.forecast.months.length > 0 && <>
       <h2>Lowest cash ahead</h2>
       <div className="card">
-        <div className="mp-line"><span>With this as estimated</span><b>{fmtFull(lowest([...others, p]))}</b></div>
+        <div className="mp-line"><span>{p.status === "idea" ? "If you go ahead (not counted yet)" : "With this as estimated"}</span><b>{fmtFull(lowest([...others, p]))}</b></div>
         {high !== p && <div className="mp-line"><span>At the high estimate</span><b>{fmtFull(lowest([...others, high]))}</b></div>}
         <div className="mp-line"><span>Without this project</span><b>{fmtFull(lowest(others))}</b></div>
       </div>
@@ -82,7 +89,7 @@ export default function MoneyProjects({ m, plan, months }: { m: MoneyFile; plan:
     {warnings.map((w) => <p className="note bad" key={w}>{w}</p>)}
     {plans.length > 0 && n > 1 && <div className="card">
       {plans.map((x) => <Lane key={x.id} m={m} p={x} months={n} open={() => setOpen(x.id)} />)}
-      <div className="meta">● to pay · ◇ expected in. {monthLabel(m.forecast.months[0].month)} to {monthLabel(m.forecast.months[n - 1].month)}.</div>
+      <div className="meta">● to pay · ◇ expected in. {monthLabel(m.forecast.months[0].month)} to {monthLabel(m.forecast.months[n - 1].month)}{m.current?.month ? `; the first dot includes what is still due in ${monthLabel(m.current.month)}` : ""}.</div>
     </div>}
     {p && <Detail m={m} plan={plan} p={p} close={() => setOpen(null)} />}
   </>;
