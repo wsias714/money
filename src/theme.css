@@ -422,3 +422,7 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .mo-mixbar i[data-w="98"] { width: 98%; }
 .mo-mixbar i[data-w="99"] { width: 99%; }
 .mo-mixbar i[data-w="100"] { width: 100%; }
+.card.rv .chip + .chip { margin-left: 6px; }
+.mo-bill .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.mo-bill select, .money-app .mo-bill select { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; margin: 0; }
+.mo-bill button, .money-app .mo-bill button { min-height: 44px; flex: 0 0 auto; width: auto; margin: 0; padding: 0 16px; }

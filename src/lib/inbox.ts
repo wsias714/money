@@ -20,6 +20,7 @@ export type Payload =
   | { v: 1; id: string; kind: "feedback"; created: string; app: "money"; fkind: "bug" | "idea" | "other"; fversion: string; text: string }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
+  | { v: 1; id: string; kind: "money_bill"; created: string; txn: string; cadence: BillCadence | "" }   // "" takes the mark off
   | { v: 1; id: string; kind: "money_ok"; created: string; merchant: string; normal: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; label: string }     // a new group, made and linked
@@ -36,6 +37,7 @@ export type Payload =
 /** One payment as the phone sends it back: `n` names a line already in the plan; a new one has a label instead. */
 export interface PlanLineEdit { n?: number; label?: string; date: string; amount: number; low: number; high: number; state: string; in?: boolean }
 export type TaxDocExt = "pdf" | "jpg";
+export type BillCadence = "monthly" | "quarterly" | "semiannual" | "yearly";
 export type NoteKind = "donation" | "mileage" | "receipt" | "note";
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
@@ -78,6 +80,10 @@ export const moneyRecat = (txn: string, bucket: string, category: string, rule =
   ({ ...head(now, id), kind: "money_recat", txn, bucket, category, ...(rule ? { rule: true as const } : {}) });
 export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_recat", txn, undo: true });
+
+/** Mark one charge as a bill that repeats, or ("") take the mark off. The desk lists it under Bills. */
+export const moneyBill = (txn: string, cadence: BillCadence | "", now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_bill", txn, cadence });
 
 /** Remember that a merchant is ordinary, or undo that choice. */
 export const moneyOk = (merchant: string, normal = true, now = new Date(), id = uuid()): Payload =>

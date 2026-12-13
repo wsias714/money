@@ -6,7 +6,8 @@ import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink,
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
-import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
+import { reviewCategory, reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
+import { BillMark } from "./MoneyBill.tsx";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
@@ -37,6 +38,7 @@ export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMar
     setErr(message);
     setSent(!message);
     const marksNormal = p.kind === "money_recat" ? !("undo" in p && p.undo)
+      : p.kind === "money_bill" ? p.cadence !== ""
       : p.kind === "money_link" && !("undo" in p && p.undo) && ("target" in p || "label" in p || "note" in p);
     if (!message && flaggedMerchant && marksNormal) await (onMarkNormal ? onMarkNormal(merchantKey(row.merchant)) : send(moneyOk(merchantKey(row.merchant))));
     if (!message && p.kind === "money_recat" && !("undo" in p && p.undo)) onSaved?.();
@@ -83,6 +85,8 @@ export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMar
           {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div>
         <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
           <button disabled={!can || !group.trim()} onClick={() => void makeGroup()}>Create and link</button></div></div>
+      {(row.amount ?? 0) < 0 && <div className="hs-link"><div className="meta">Bill</div>
+        <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} /></div>}
       <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => { setTouched(true); setNote(e.target.value); }} maxLength={200} placeholder="What was this for?" aria-label="Note on this charge" /></label>
         <div className="row"><button disabled={!can || note.trim() === savedNote.trim()} onClick={() => void saveNote()}>{note.trim() || !savedNote ? "Save note" : "Clear note"}</button></div></div>
       {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
@@ -139,6 +143,7 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
   const review = reviewItems(data, normalMerchants);
   const [reviewNotice, setReviewNotice] = useState("");
   const [reviewNoticeKey, setReviewNoticeKey] = useState("");
+  const [billFor, setBillFor] = useState("");   // the review card whose "It's a bill" choices are open
   const markNormal = async (key: string) => {
     setMerchantNormal(key, true);
     const message = await send(moneyOk(key));
@@ -176,13 +181,16 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
     </div>
 
     {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : review.length ? review.map((x) => <div className="card rv" key={reviewKey(x)}>
-      <div className="split"><span className="chip warn">{x.label}</span><span className="meta">{shortDate(x.date)}</span></div>
+      <div className="split"><span><span className="chip warn">{x.label}</span>{reviewCategory(x) && <span className="chip info">{reviewCategory(x)}</span>}</span><span className="meta">{shortDate(x.date)}</span></div>
       <div className="split rv-t"><b>{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
-      <div className="meta">{reviewWhy(x)}{(x.sub_category || x.category) && ` · ${x.sub_category || x.category}`}</div>
+      <div className="meta">{reviewWhy(x)}</div>
       <div className="btns">
         <button className="btn" onClick={() => { setFilter(NO_FILTER); setQ(x.merchant); setSeg("all"); }}>Change category</button>
         <button className="btn p" onClick={() => void markNormal(reviewKey(x))}>Looks fine</button>
       </div>
+      {x.id && (x.amount ?? 0) < 0 && (billFor === x.id
+        ? <BillMark id={x.id} marked={data.bill_flags?.[x.id]} send={send} can={can} onSaved={() => { setBillFor(""); void markNormal(reviewKey(x)); }} />
+        : <div className="btns"><button className="btn" onClick={() => setBillFor(x.id!)}>It's a bill</button></div>)}
     </div>) : <div className="empty">Nothing to review. New merchants, large charges and repeats show up here.</div>)}
 
     {(seg === "review" || seg === "all") && reviewNotice && <div className="meta ok" role="status">{reviewNotice}{reviewNoticeKey && <button className="btn" onClick={() => void undoNormal(reviewNoticeKey)}>Undo</button>}</div>}

@@ -30,6 +30,10 @@ export const reviewItems = (data: Money | undefined, normal: string[]): Today[] 
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.abs(n));
 
+/** The category to show on a card ("Clothing"). A rental row's category is the property, so its type leads. */
+export const reviewCategory = (t: Today): string =>
+  t.bucket === "AWT" ? [...new Set([t.sub_category, t.category].filter(Boolean))].join(" · ") : t.category || t.sub_category || "";
+
 /** One plain sentence on why the item is in the list. */
 export function reviewWhy(t: Today): string {
   const parts: string[] = [];
