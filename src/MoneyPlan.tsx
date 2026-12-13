@@ -13,6 +13,7 @@ import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import { NetWorth } from "./MoneyNetWorth.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
+import { moneyTaxPayment, moneyTaxRemove, moneyTaxStub } from "./lib/inbox.ts";
 
 type View = "spend" | "bal" | "tax" | "mix" | "out" | "nw";
 const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"], ["nw", "Net worth"]];
@@ -156,7 +157,86 @@ function Balance({ m, plan, setPlan, go }: P) {
   </>;
 }
 
-function Tax({ m, plan, setPlan, go }: P) {
+function TaxTrackerView({ m, send, can }: { m: MoneyFile; send?: Sender; can?: boolean }) {
+  const t = m.tax.tracker;
+  const [who, setWho] = useState<"wade" | "julie">("wade"), [stubDate, setStubDate] = useState(new Date().toISOString().slice(0, 10));
+  const [fedYtd, setFedYtd] = useState(""), [caYtd, setCaYtd] = useState(""), [fedPeriod, setFedPeriod] = useState(""), [caPeriod, setCaPeriod] = useState("");
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10)), [taxYear, setTaxYear] = useState(String(t?.year ?? new Date().getFullYear()));
+  const [jurisdiction, setJurisdiction] = useState<"fed" | "ca">("fed"), [amount, setAmount] = useState(""), [message, setMessage] = useState("");
+  const submit = async (payload: Parameters<Sender>[0], done: () => void) => {
+    if (!send) return;
+    const err = await send(payload);
+    setMessage(err || "Saved. The new figures will appear after the desk refreshes.");
+    if (!err) done();
+  };
+  if (!t) return null;
+  const side = (key: "fed" | "ca", label: string) => {
+    const x = t[key], short = x.cushion < 0;
+    return <section key={key}>
+      <h3>{label}</h3>
+      <div className="card">
+        <div className="mp-line"><span>Tax</span><b>{fmtFull(x.tax)}</b></div>
+        <div className="mp-line"><span>Needed for safe harbor</span><b>{fmtFull(x.needed)}</b></div>
+        <div className="mp-line"><span>Covered</span><b>{fmtFull(x.covered)}</b></div>
+        <div className="mp-line"><span>{short ? "Short by" : "Cushion"}</span><b style={short ? { color: "var(--bad)" } : undefined}>{fmtFull(Math.abs(x.cushion))}</b></div>
+        <p className="meta">{x.basis}</p>
+      </div>
+      <div className="card">
+        <div className="tax-qhead"><span>Due</span><span>Need</span><span>Paid</span><span>State</span></div>
+        {x.installments.map((q) => <div className="tax-qrow" key={q.due}><span>{shortDate(q.due)}</span><span>{fmtK(q.required)}</span><span>{fmtK(q.paid)}</span><span>{q.status === "short" ? `Short ${fmtK(q.short)}` : q.status}</span></div>)}
+      </div>
+      {short && <div className="card">
+        <b>What to do</b>
+        {key === "fed" && <p className="meta">Julie’s NCPT payroll has {fmtFull(t.actions.ncpt_fed_room)} of federal room under its {fmtFull(t.actions.ncpt_cap)} cap. Going over the cap needs Wade’s yes. California withholding has no such cap.</p>}
+        {key === "ca" && <p className="meta">California withholding has no cap. Add {fmtFull(Math.abs(x.cushion))} through payroll if you can.</p>}
+        {t.actions.bonus_available && <p className="meta">Extra withholding on Wade’s December bonus can cover {fmtFull(Math.abs(x.cushion))}.</p>}
+        <p className="meta">A January 15 estimated payment of {fmtFull(Math.abs(x.cushion))} covers the last installment only. Extra withholding is what can fix earlier quarters.</p>
+      </div>}
+    </section>;
+  };
+  return <>
+    <h2>Estimated tax and withholding, {t.year}</h2>
+    {side("fed", "Federal")}{side("ca", "California")}
+    {t.actions.no_payment_needed && <div className="card"><b>No estimated payment needed to avoid a penalty</b><p className="meta">{t.actions.april_balance_due > 0 ? `Expected balance due with the return in April: ${fmtFull(t.actions.april_balance_due)}.` : `Expected refund with the return in April: about ${fmtFull(t.actions.april_refund ?? 0)}.`}</p></div>}
+    <h3>Where withholding comes from</h3>
+    <div className="card">{(["wade", "julie"] as const).map((person) => {
+      const s = t.actions.stubs[person], source = s?.source === "stub" ? `Pay stub dated ${s.as_of}${s.period_estimated ? "; remaining pay per check estimated" : ""}` : `Estimated from the desk’s withholding calibration (${t.sources[person]?.basis ?? "calibrated pay"})`;
+      return <div key={person} className="mp-line"><span>{person === "wade" ? "Wade" : "Julie"}<small className="meta">{source}</small></span><b>Fed {fmtK(s?.fed ?? t.sources[person]?.fed ?? 0)} · CA {fmtK(s?.ca ?? t.sources[person]?.ca ?? 0)}</b></div>;
+    })}</div>
+    {t.awt && <><h3>AWT rental</h3><div className="card">
+      <div className="mp-line"><span>Taxable net</span><b>{fmtFull(t.awt.taxable_net)}</b></div>
+      <div className="mp-line"><span>Added income tax, federal and CA</span><b>{fmtFull(t.awt.fed_added)} · {fmtFull(t.awt.ca_added)}</b></div>
+      <div className="mp-line"><span>LLC California tax</span><b>{fmtFull(t.awt.llc_tax)}</b></div>
+      <div className="mp-line"><span>Next due</span><b>{shortDate(t.awt.llc_next_due)}</b></div>
+    </div></>}
+    <h3>Entries</h3>
+    <div className="card">{t.actions.entries.length ? t.actions.entries.map((entry) => <div className="mp-line" key={entry.id}>
+      <span>{entry.who ? `${entry.who === "wade" ? "Wade" : "Julie"} stub · ${entry.as_of}` : `${entry.jurisdiction === "fed" ? "Federal" : "California"} payment · ${entry.date} · ${fmtFull(entry.amount ?? 0)}`}</span>
+      <button className="lnk" disabled={!can || !send} onClick={() => void submit(moneyTaxRemove(entry.id), () => {})}>Remove</button>
+    </div>) : <p className="meta">No stubs or manual payments yet.</p>}</div>
+    <h3>Add a pay stub</h3>
+    <form className="card tax-form" onSubmit={(e) => { e.preventDefault(); void submit(moneyTaxStub({ who, as_of: stubDate, fed_ytd: Number(fedYtd), ca_ytd: Number(caYtd), ...(fedPeriod !== "" ? { fed_period: Number(fedPeriod) } : {}), ...(caPeriod !== "" ? { ca_period: Number(caPeriod) } : {}) }), () => { setFedYtd(""); setCaYtd(""); setFedPeriod(""); setCaPeriod(""); }); }}>
+      <label>Who<select value={who} onChange={(e) => setWho(e.target.value as "wade" | "julie")}><option value="wade">Wade</option><option value="julie">Julie</option></select></label>
+      <label>Stub date<input type="date" required value={stubDate} onChange={(e) => setStubDate(e.target.value)} /></label>
+      <label>Federal year to date<input type="number" min="0" step="0.01" required inputMode="decimal" value={fedYtd} onChange={(e) => setFedYtd(e.target.value)} /></label>
+      <label>CA year to date<input type="number" min="0" step="0.01" required inputMode="decimal" value={caYtd} onChange={(e) => setCaYtd(e.target.value)} /></label>
+      <label>This paycheck, federal<input type="number" min="0" step="0.01" inputMode="decimal" value={fedPeriod} onChange={(e) => setFedPeriod(e.target.value)} /></label>
+      <label>This paycheck, CA<input type="number" min="0" step="0.01" inputMode="decimal" value={caPeriod} onChange={(e) => setCaPeriod(e.target.value)} /></label>
+      <button className="wide" disabled={!can || !fedYtd || !caYtd}>Add a pay stub</button>
+    </form>
+    <h3>Add an estimated payment</h3>
+    <form className="card tax-form" onSubmit={(e) => { e.preventDefault(); void submit(moneyTaxPayment({ date: payDate, jurisdiction, tax_year: Number(taxYear), amount: Number(amount) }), () => setAmount("")); }}>
+      <label>Date<input type="date" required value={payDate} onChange={(e) => setPayDate(e.target.value)} /></label>
+      <label>Tax year<input type="number" min="2000" max="2100" required value={taxYear} onChange={(e) => setTaxYear(e.target.value)} /></label>
+      <label>Federal or CA<select value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value as "fed" | "ca")}><option value="fed">Federal</option><option value="ca">California</option></select></label>
+      <label>Amount<input type="number" min="0.01" step="0.01" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <button className="wide" disabled={!can}>Add an estimated payment</button>
+    </form>
+    {message && <p className="note" role="status">{message}</p>}
+  </>;
+}
+
+function Tax({ m, plan, setPlan, go, send, can }: P) {
   const t = taxRoom(m), d = deferral(m, plan.deferral_pct);
   const [room, setRoom] = useState<(typeof t.rows)[number] | null>(null);
   return <>
@@ -169,7 +249,8 @@ function Tax({ m, plan, setPlan, go }: P) {
         return nx ? <div className="mp-line"><span>Next quarterly estimate, {shortDate(nx.date)}</span><b>{fmtK(nx.amount)}</b></div> : null;
       })()}
     </div>
-    {m.tax.year_end && (() => {
+    {m.tax.tracker && <TaxTrackerView m={m} send={send} can={can} />}
+    {!m.tax.tracker && m.tax.year_end && (() => {
       const y = m.tax.year_end, short = y.cushion < 0;
       return <>
         <h2>Year-end check, {y.year}</h2>

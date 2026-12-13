@@ -32,7 +32,10 @@ export type Payload =
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
   | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; status: string; lines: PlanLineEdit[] }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
-  | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt };
+  | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt }
+  | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "stub"; stub: { who: "wade" | "julie"; as_of: string; fed_ytd: number; ca_ytd: number; fed_period?: number; ca_period?: number } }
+  | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "payment"; payment: { date: string; jurisdiction: "fed" | "ca"; tax_year: number; amount: number } }
+  | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "remove"; entry_id: string };
 
 /** One payment as the phone sends it back: `n` names a line already in the plan; a new one has a label instead. */
 export interface PlanLineEdit { n?: number; label?: string; date: string; amount: number; low: number; high: number; state: string; in?: boolean }
@@ -130,6 +133,13 @@ export const moneyNote = (n: { nkind: NoteKind; bucket: "Personal" | "AWT"; date
 /** One tax document (a PDF or a photo) for a tax year's Dropbox folder. Bench files it there as <doc>-<year>-<name>.<ext>; `doc` is a key from the file's tax_docs.choices. */
 export const moneyTaxDoc = (n: { year: number; doc: string; name: string; ext: TaxDocExt }, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_taxdoc", year: n.year, doc: n.doc, name: n.name.trim().slice(0, 60), ext: n.ext });
+
+export const moneyTaxStub = (stub: { who: "wade" | "julie"; as_of: string; fed_ytd: number; ca_ytd: number; fed_period?: number; ca_period?: number }, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_taxpaid", op: "stub", stub });
+export const moneyTaxPayment = (payment: { date: string; jurisdiction: "fed" | "ca"; tax_year: number; amount: number }, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_taxpaid", op: "payment", payment });
+export const moneyTaxRemove = (entry_id: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_taxpaid", op: "remove", entry_id });
 
 export const taxDocPath = (id: string, ext: TaxDocExt) => `${INBOX_DIR}/files/${id}.${ext}`;
 

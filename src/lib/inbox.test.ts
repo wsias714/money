@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyOk, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey, selectedLinkTarget } from "./inbox.ts";
+import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyOk, moneyTaxDoc, moneyTaxPayment, moneyTaxRemove, moneyTaxStub, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey, selectedLinkTarget } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -134,6 +134,14 @@ test("moneyUnrule names the merchant rule key and whether to put its changes bac
 test("moneyGroupRename and moneyGroupDelete are money_group messages", () => {
   assert.deepEqual(moneyGroupRename("trip", "  Disney   2026 ", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", label: "Disney 2026" });
   assert.deepEqual(moneyGroupDelete("trip", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_group", group: "trip", delete: true });
+});
+
+test("tax stubs, estimated payments and removal use the money_taxpaid inbox kind", () => {
+  assert.deepEqual(moneyTaxStub({ who: "julie", as_of: "2026-12-01", fed_ytd: 1200, ca_ytd: 450, fed_period: 100 }, now, ID),
+    { v: 1, id: ID, created: now.toISOString(), kind: "money_taxpaid", op: "stub", stub: { who: "julie", as_of: "2026-12-01", fed_ytd: 1200, ca_ytd: 450, fed_period: 100 } });
+  assert.deepEqual(moneyTaxPayment({ date: "2026-09-15", jurisdiction: "ca", tax_year: 2026, amount: 250 }, now, ID),
+    { v: 1, id: ID, created: now.toISOString(), kind: "money_taxpaid", op: "payment", payment: { date: "2026-09-15", jurisdiction: "ca", tax_year: 2026, amount: 250 } });
+  assert.equal(moneyTaxRemove("entry-id", now, ID).kind, "money_taxpaid");
 });
 
 test("moneyHome carries the home id, the value in whole dollars and where it was read", () => {

@@ -90,6 +90,17 @@ export interface TaxOptions {
   gains?: { amount: number; per_10k: number };    // absent in a file from before 12-09 evening
   backdoor_wade: boolean; backdoor_julie: boolean;
 }
+export interface TaxTrackerSide { tax: number; needed: number; covered: number; cushion: number; basis: string; withholding: number; payments: number;
+  installments: { due: string; required: number; paid: number; status: string; short: number }[] }
+export interface TaxTrackerEntry { id: string; who?: string; as_of?: string; date?: string; jurisdiction?: string; tax_year?: number; amount?: number }
+export interface TaxTracker {
+  year: number; fed: TaxTrackerSide; ca: TaxTrackerSide; income_tax: number; ninety_pct: number; covered: number; cushion: number;
+  owe_by_april: number; estimate_due: number; basis: string;
+  sources: Record<"wade" | "julie", { fed: number; ca: number; source: string; basis: string }>;
+  actions: { ncpt_fed_room: number; ncpt_cap: number; ncpt_planned: number; bonus_available: boolean; no_payment_needed: boolean; april_refund?: number; april_balance_due: number;
+    entries: TaxTrackerEntry[]; stubs: Record<"wade" | "julie", { fed?: number; ca?: number; source: string; as_of?: string; id?: string; remaining_paychecks?: number; bonus_fed?: number; bonus_ca?: number; period_estimated?: boolean }> };
+  awt?: { taxable_net: number; fed_rate: number; ca_rate: number; fed_added: number; ca_added: number; llc_tax: number; llc_next_due: string };
+}
 export interface AllocClass { name: string; value: number; group?: string }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
@@ -135,7 +146,8 @@ export interface MoneyFile {
     thresholds?: TaxThreshold[]; what_if?: { ordinary: TaxWhatIf[]; gain: TaxWhatIf[] }; options?: TaxOptions; assumptions?: TaxAssumption[];
     // Sales seen this year in taxable accounts (proceeds from the ledger; the gain needs the broker's report). The plan assumes no gain until one is entered.
     sales?: { year: number; count: number; proceeds: number; items: { date: string; what: string; proceeds: number }[] };
-    year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string } };
+    year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string };
+    tracker?: TaxTracker };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[]; merchants?: VendorTotal[]; charges?: Charge[] };
   trends: TrendRow[];
   top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;
