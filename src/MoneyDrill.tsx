@@ -5,7 +5,7 @@ import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
-import { amountText, chargeCount, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
+import { amountText, chargeCount, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, needCharges, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
 import type { VendorRow } from "./lib/moneyCharges.ts";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
@@ -132,10 +132,10 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
   const tr = m.trends.find((x) => x.name === name);
   const d30 = l?.n30 ?? tr?.d30 ?? 0, usual = l?.usual30 ?? tr?.usual30 ?? 0, a3 = l?.n3 ?? tr?.m3 ?? 0, a12 = l ? l.n12 / 12 : tr?.m12 ?? 0;
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
-  const allCharges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.k === key), [m.spend.charges, key]);
+  const allCharges = useMemo(() => key === "needs" ? needCharges(m) : (m.spend.charges ?? []).filter((c) => c.k === key), [m, key]);
   const [mixSel, setMixSel] = useState<string | null>(null);
   const charges = useMemo(() => mixSel ? allCharges.filter((c) => mixKey(c) === mixSel) : allCharges, [allCharges, mixSel]);
-  const have = (m.spend.charges?.length ?? 0) > 0;
+  const have = allCharges.length > 0;
   const vals = have ? seriesOf(charges, months) : l?.series ?? [];
   const labels = have ? months : m.monthly?.map((r) => r.month) ?? [];
   const vendors = useMemo(() => vendorsOf(charges, months), [charges, months]);
@@ -158,7 +158,8 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
       <ChargeHistory charges={charges} filterable open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
       <div className="card flush">{oldCharges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div></>}
-    {!l && <p className="note">Needs is everything that is not one of the ten lines: mortgage interest, insurance, utilities, taxes spread over the year.</p>}
+    {!l && <p className="note">Needs is everything outside the ten spending lines. The premium-food share of groceries is counted in its own line.</p>}
+    {key === "premium_food" && <p className="note">This is an assumed share of groceries, so it has no charges of its own.</p>}
     <p className="note">NCPT and the nanny are left out. A refund comes off the charge it paid back; money back that matches no charge is listed with a plus sign. Tap a charge to recategorize it, put it in a group or leave a note.</p>
   </>;
 }

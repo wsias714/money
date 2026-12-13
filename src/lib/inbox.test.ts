@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyOk, moneyTaxDoc, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey, selectedLinkTarget } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -73,6 +73,11 @@ test("money category edits and undo use exact inbox payloads", () => {
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", undo: true });
 });
 
+test("moneyOk carries a normalized merchant key and supports undo", () => {
+  assert.deepEqual(moneyOk(" Example Shop ", true, now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_ok", merchant: "example shop", normal: true });
+  assert.equal((moneyOk("example shop", false, now, ID) as { normal: boolean }).normal, false);
+});
+
 test("a note with photos uploads the photos first, then the note, and refuses a count that does not match", async () => {
   const calls: string[] = [];
   const remote: Remote = { read: async () => null, create: async (p) => { calls.push(p); }, createBlob: async (p) => { calls.push(p); } };
@@ -103,6 +108,12 @@ test("merchantKey drops order numbers and keeps the first three words, as the de
   assert.equal(merchantKey("Sprouts Farmers Mkt #1234 Irvine"), "sprouts farmers mkt");
   assert.equal(merchantKey("Amazon.com*it4nf9bu3"), "amazon");
   assert.equal(merchantKey("SQ *Coffee Bar 123"), "coffee bar");
+});
+
+test("a pending group selection stays visible until the desk snapshot catches up", () => {
+  assert.equal(selectedLinkTarget(undefined, "disneyland-trip"), "disneyland-trip");
+  assert.equal(selectedLinkTarget("garage", null), "garage");
+  assert.equal(selectedLinkTarget("garage", "disneyland-trip"), "disneyland-trip");
 });
 
 test("a tax document is uploaded first and the request that names it second", async () => {

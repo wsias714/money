@@ -135,7 +135,8 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   const lines = [...m.spend.lines].sort((a, b) => b.n30 / Math.max(1, b.usual30) - a.n30 / Math.max(1, a.usual30));
   const last30 = m.trends.reduce((s, r) => s + r.d30, 0), usual30 = m.trends.reduce((s, r) => s + r.usual30, 0);
   const vs = last30 - usual30;
-  const f3 = m.top_line["3m"].without_lumps, f12 = m.top_line["12m"].without_lumps;
+  const headline = m.savings_review?.measures.t12?.total.rate ?? m.top_line["12m"].with_lumps.rate ?? 0;
+  const typical = m.savings_review?.measures.typical?.total.rate ?? m.top_line["12m"].without_lumps.rate ?? 0;
   const top = stack[stack.length - 1];
   // Where a step of the top-line waterfall leads: the page with the figures behind it (click-through is a standing rule)
   const stepTarget = (key: string): { go: () => void; what: string } | null => {
@@ -171,7 +172,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   return <>
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
-      <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total compensation, ${centsSaved(f3)} percent over 3 months. How it is built`}><span>Saved of total pay</span><b>{centsSaved(f3)}%</b><em>3-mo avg; 12-mo avg {centsSaved(f12)}% · how it is built ›</em></button>
+      <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total compensation, ${Math.round(headline * 100)} percent over 12 months. How it is built`}><span>Saved of total pay, 12 months</span><b>{Math.round(headline * 100)}%</b><em>{Math.round(typical * 100)}% in typical months · how it is built ›</em></button>
     </div>
     <FlowCard m={m} open={(mo) => drill({ k: "flow", name: "Income and outflows", month: mo })} />
     <h2>Where the top line goes</h2>

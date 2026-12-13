@@ -14,6 +14,14 @@ test("items marked Looks fine are filtered out, the rest stay", () => {
   assert.deepEqual(reviewItems(undefined, []), []);
 });
 
+test("normal merchant validation hides later charges from desk and local state", () => {
+  const first = item({ date: "2026-12-15", merchant: "Example Supply Co.", amount: -80 });
+  const later = item({ date: "2026-12-20", merchant: "EXAMPLE SUPPLY CO. 9982", amount: -84 });
+  assert.deepEqual(reviewItems({ available: true, today: [first, later] } as Money, []), [first, later]);
+  assert.deepEqual(reviewItems({ available: true, today: [first, later], normal_merchants: ["example supply co"] } as Money, []), []);
+  assert.deepEqual(reviewItems({ available: true, today: [first, later] } as Money, ["example supply co"]), []);
+});
+
 test("the explanation names a first sighting and an unusual amount", () => {
   assert.equal(reviewWhy(item()), "First time seen. In Personal.");
   assert.equal(reviewWhy(item({ first_seen: "2026-01-01", amount: -1240, usual: 560 })), "2.2x its usual $560. In Personal.");

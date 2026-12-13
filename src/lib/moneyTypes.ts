@@ -9,7 +9,7 @@ export type Layer = 'need' | 'up' | 'rich' | 'fun';
 export type LineKind = 'habit' | 'health' | 'memory' | 'time';
 
 /** One full month of the household waterfall: where the gross came from, tax, spending, what was left. `lump` = a month whose pay ran well above a regular one: a bonus, or a third paycheck (`paychecks` = 3, a biweekly payroll's two extra months). */
-export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; left: number; lump: boolean; paychecks?: number }
+export interface MonthRow { month: string; gross: number; wages: number; ncpt: number; awt: number; taxes: number; spend: number; needs?: number; choices?: number; left: number; lump: boolean; paychecks?: number }
 /** A vendor's spending: 12-month total and 3-month monthly average; `series` (overall list only) is the 12 full months, oldest first. Totals only, never the charges. */
 export interface VendorTotal { name: string; n12: number; n3: number; series?: number[] }
 /** One charge behind the totals: date, amount (positive = money out), cleaned vendor name, spending-line key ("needs" = not one of the ten lines). Newest first. */
@@ -60,7 +60,7 @@ export interface SavingsReview {
   tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;
 }
 /** A payment (or a statement adjustment, c = "adjustment") behind a split row that the charge list does not carry. */
-export interface SplitRow { d: string; a: number; v: string; c: string; s: string }
+export interface SplitRow { d: string; a: number; v: string; c: string; s: string; i?: string }
 export interface SrPart { name: string; m12: number; m3: number; t12: number; t3: number }
 export interface InvestmentIncome {
   basis: string; last_month: string; ytd: number;

@@ -20,6 +20,7 @@ export type Payload =
   | { v: 1; id: string; kind: "feedback"; created: string; app: "money"; fkind: "bug" | "idea" | "other"; fversion: string; text: string }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
+  | { v: 1; id: string; kind: "money_ok"; created: string; merchant: string; normal: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; label: string }     // a new group, made and linked
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; note: string }
@@ -77,6 +78,10 @@ export const moneyRecat = (txn: string, bucket: string, category: string, rule =
   ({ ...head(now, id), kind: "money_recat", txn, bucket, category, ...(rule ? { rule: true as const } : {}) });
 export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_recat", txn, undo: true });
+
+/** Remember that a merchant is ordinary, or undo that choice. */
+export const moneyOk = (merchant: string, normal = true, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_ok", merchant: merchant.trim().toLowerCase().slice(0, 60), normal });
 
 /** Remove one merchant rule the phone made; with `revert` the charges it re-categorized go back to their automatic category. */
 export const moneyUnrule = (key: string, revert = true, now = new Date(), id = uuid()): Payload =>
@@ -166,3 +171,6 @@ export function merchantKey(desc: string): string {
   return (d.match(/[a-z0-9+]+/g) ?? []).filter((w) => !/\d/.test(w)).slice(0, 3).join(" ");
 }
 const PROCESSORS = new Set(["sq", "tst", "sp", "sp+aff", "paypal", "pp", "py", "ckp", "dd", "dnh", "wpy", "sumup", "clr"]);
+
+/** Keep a newly picked group visible while its inbox answer waits for the desk snapshot. */
+export const selectedLinkTarget = (linked: string | undefined, pending: string | null): string => pending ?? linked ?? "";

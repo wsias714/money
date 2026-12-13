@@ -165,12 +165,13 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
   </>;
 }
 
-/** What the needs and the discretionary steps of the top-line waterfall are made of (the statement's own split, by sub-category), as one bar each
+/** What needs and choices are made of (the phone's ten spending lines are choices; everything else is needs), as one bar each
     with its parts listed beneath. `per` picks the 12-month or 3-month average; `k` scales a month to a year. */
 export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per: "3m" | "12m"; k: number; typical: boolean; openFlow: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const c = m.savings_review?.composition;
   if (!c) return null;
+  const phoneSplit = c.needs.length === 1 && c.needs[0].name === "Needs" && c.disc.length === m.spend.lines.length && c.disc.every((r) => m.spend.lines.some((l) => l.name === r.name));
   const d = open ? splitDetail(m, open, per, typical) : null;
   const val = (r: SrPart) => (per === "3m" ? (typical ? r.t3 : r.m3) : typical ? r.t12 : r.m12) * k;
   const side = (title: string, rows: SrPart[]) => {
@@ -187,8 +188,8 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
     </div>;
   };
   return <>
-    <h2>What is inside needs and discretionary<small>this split, by sub-category</small></h2>
-    {side("Needs", c.needs)}{side("Discretionary", c.disc)}
+    <h2>What is inside needs and {phoneSplit ? "choices" : "discretionary"}<small>{phoneSplit ? "ten spending lines are choices" : "older statement split by sub-category"}</small></h2>
+    {side("Needs", c.needs)}{side(phoneSplit ? "Choices" : "Discretionary", c.disc)}
     {open && d && <Sheet title={open} onClose={() => setOpen(null)}>
       <p className="meta">{fmtFull(d.total / (d.months.length || 1))} a month on average over {d.months.length} months{typical && d.months.length < (per === "3m" ? 3 : 12) ? " (one-off pay months left out)" : ""} · {fmtFull(d.total)} in all</p>
       <div className="card flush cp-list">{d.rows.map((x, i) => <div className="mo-split" key={i}>
@@ -197,7 +198,7 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
         {!d.rows.length && <div className="mo-split"><span className="meta">No payments in these months.</span></div>}
       </div>
     </Sheet>}
-    <p className="note">This is the statement's own split. Income and outflows splits the same spending by spending line (upgrades, enriching, fun) instead, so its needs differ; both add to the same total. <button className="linkish" onClick={openFlow}>Open income and outflows</button></p>
+    <p className="note">{phoneSplit ? "The ten spending lines are choices; everything outside them is needs. Both add to the household spending total." : "This saved copy uses the older statement split. The latest desk update uses the ten spending lines as choices and everything else as needs."} <button className="linkish" onClick={openFlow}>Open income and outflows</button></p>
   </>;
 }
 import type { SrPart } from "./lib/moneyTypes.ts";

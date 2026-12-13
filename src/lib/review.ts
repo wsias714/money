@@ -1,12 +1,13 @@
 /* Review items for the Activity tab: the desk's "what changed" rows (new merchant, large charge, ...) that are still waiting for a look.
    "Looks fine" is remembered on this device only; it writes nothing to the desk. */
 import type { Money } from "./snapshot.ts";
+import { merchantKey } from "./inbox.ts";
 
 export type Today = NonNullable<Money["today"]>[number];
-const KEY = "bm-money-looks-fine";
-const KEEP = 200;   // the most recent dismissals kept on the device
+const KEY = "bm-money-normal-merchants";
+const KEEP = 200;
 
-export const reviewKey = (t: Today) => `${t.date}|${t.merchant}|${t.amount}`;
+export const reviewKey = (t: Today) => merchantKey(t.merchant);
 
 export function loadDismissed(): string[] {
   try {
@@ -21,9 +22,11 @@ export function saveDismissed(keys: string[]): string[] {
   return next;
 }
 
-/** What still needs a look: the desk's items minus the ones marked "Looks fine" here. */
-export const reviewItems = (data: Money | undefined, dismissed: string[]): Today[] =>
-  (data?.today ?? []).filter((t) => !dismissed.includes(reviewKey(t)));
+/** What still needs a look: the desk's items minus merchants marked ordinary on this phone or the desk. */
+export const reviewItems = (data: Money | undefined, normal: string[]): Today[] => {
+  const known = new Set([...normal, ...(data?.normal_merchants ?? [])]);
+  return (data?.today ?? []).filter((t) => !known.has(reviewKey(t)));
+};
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.abs(n));
 

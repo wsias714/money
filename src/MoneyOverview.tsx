@@ -126,9 +126,9 @@ export function MoneyOverviewBody({ m, file, plan, reviewCount, onGo }: { m: Mon
 
     <h2>Monthly average<small>last 3 full months, typical month (third paychecks and bonuses left out)</small></h2>
     <div className="mo-tiles t3">
-      <Tile label="Take-home" value={fmtK(flow.gross - flow.taxes)} sub="a month, regular pay, after tax" go={() => onGo({ tab: "spending", flow: "flow" })} />
+      <Tile label="After-tax income" value={fmtK(flow.gross - flow.taxes)} sub="a month, including business and taxable investment income" go={() => onGo({ tab: "spending", flow: "flow" })} />
       <Tile label="Spending" value={fmtK(flow.needs + flow.discretionary)} sub="a month, all personal" go={() => onGo({ tab: "spending", flow: "flow" })} />
-      <Tile label="Net" value={fmtK(flow.left)} sub="a month saved" go={() => onGo({ tab: "spending", flow: "flow" })} />
+      <Tile label="Left after spending" value={fmtK(flow.gross - flow.taxes - flow.needs - flow.discretionary)} sub="before 401(k)/HSA, health premiums and mortgage principal are taken off" go={() => onGo({ tab: "spending", flow: "flow" })} />
     </div>
 
     {m.businesses.length > 0 && <>

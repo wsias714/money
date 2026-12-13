@@ -27,8 +27,10 @@ const savedSub = (): Tab => {
 /** The four Money screens over data the caller holds (the Money app holds them). */
 export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const [sub, setSub] = useState<Tab>(savedSub);
-  const [dismissed, setDismissed] = useState<string[]>(loadDismissed);
-  const dismiss = (key: string) => setDismissed((d) => saveDismissed([...d, key]));
+  const [normalMerchants, setNormalMerchants] = useState<string[]>(loadDismissed);
+  const setMerchantNormal = (key: string, normal: boolean) => setNormalMerchants((items) => saveDismissed(normal
+    ? [...items.filter((x) => x !== key), key]
+    : items.filter((x) => x !== key)));
   const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; n: number } | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, n: Date.now() }); };
@@ -45,7 +47,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
     <div className="screen">
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} dismissed={dismissed} onDismiss={dismiss} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} normalMerchants={normalMerchants} setMerchantNormal={setMerchantNormal} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} go={go} data={data} send={send} can={can} />}
         {sub === "invest" && <MoneyInvest m={view} go={go} />}
         {sub === "plan" && plan && <>
@@ -58,9 +60,9 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
             </div>}
           </div>
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, dismissed).length} onGo={go} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, normalMerchants).length} onGo={go} />}
       </>}
     </div>
-    <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, dismissed).length }} />
+    <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, normalMerchants).length }} />
   </>;
 }

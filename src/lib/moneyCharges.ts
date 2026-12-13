@@ -1,6 +1,6 @@
 // Pure helpers for the spending drill-down pages: everything is worked out from the desk's list of charges
 // (spend.charges, newest first). No DOM.
-import type { Charge } from "./moneyTypes.ts";
+import type { Charge, MoneyFile } from "./moneyTypes.ts";
 import { fmtFull, shortDate } from "./moneyFormat.ts";
 
 /** What a row says about money that came back, and how its amount reads: a refunded charge stays in the list. */
@@ -87,4 +87,17 @@ export function mixOf(charges: Charge[], months: string[], max = 8): MixRow[] {
     keep.push({ name: "Other", total: rest.reduce((a, r) => a + r.total, 0), share: 0, count: rest.reduce((a, r) => a + r.count, 0) });
   }
   return keep.map((r) => ({ ...r, share: all > 0 ? r.total / all : 0 }));
+}
+
+/** Everything in the Needs total: card charges outside the ten lines (still openable by id), plus the payments with no charge
+    (mortgage, nanny, car) and the statement's adjustments. An older data file has no needs rows: fall back to the charges. */
+export function needCharges(m: MoneyFile): Charge[] {
+  const names = new Set((m.savings_review?.composition?.needs ?? []).map((x) => x.name));
+  const rows = (m.savings_review?.composition?.rows ?? []).filter((x) => names.has(x.s));
+  if (!rows.some((x) => x.i)) return (m.spend?.charges ?? []).filter((c) => c.k === "needs");
+  const byId = new Map((m.spend?.charges ?? []).map((c) => [c.i, c]));
+  return rows.map((x) => {
+    const c = x.i ? byId.get(x.i) : undefined;
+    return c ? { ...c, a: x.a, k: "needs" } : { d: x.d, a: x.a, v: x.v, c: x.c, s: x.s, k: "needs", b: "Personal" };
+  });
 }

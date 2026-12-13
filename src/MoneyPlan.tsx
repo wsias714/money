@@ -56,7 +56,7 @@ function Spend({ m, plan, setPlan, go }: P) {
         <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
         <b>{plan.target}%</b>
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
-      <div className="mp-line"><span>{m.year.label} saved of total compensation, usual spending only</span><b>{fmtPct(y.rate_base)}</b></div>
+      <div className="mp-line"><span>{m.year.label} saved of total compensation, regular pay only</span><b>{fmtPct(y.rate_base)}</b></div>
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
       <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
     </div>
@@ -259,7 +259,7 @@ export function CashChart({ rows, floor, ceiling, low: band, without, maybe }: {
   </svg>;
 }
 
-function Outlook({ m, plan, go, send, can }: P) {
+function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: () => void }) {
   const [hz, setHz] = useState<12 | 24>(12);
   const [walk, setWalk] = useState<number | null>(null);
   const [cas, setCas] = useState<Case>("likely");
@@ -268,13 +268,6 @@ function Outlook({ m, plan, go, send, can }: P) {
   const maybe = shown.some((r) => r.money_in > 0) ? shown.map((r) => r.cash + r.money_in) : undefined;
   const below = shown.filter((r) => r.cash < m.floor).length;
   const band = cashBand(m, shown.map((r) => r.cash));
-  const bs = m.balance_sheet, keys = Array.from(new Set([...Object.keys(bs.now), ...Object.keys(bs.dec_this), ...Object.keys(bs.dec_next)]));
-  const decThis = rows[11], decNext = rows[23];
-  const planHit = (k: string, i: 0 | 1) => {   // plans and budget changes come out of cash and net worth only
-    const row = i === 0 ? decThis : decNext, base = m.forecast.months[i === 0 ? 11 : 23];
-    if (!row || !base) return 0;
-    return /cash/i.test(k) || /net.?worth/i.test(k) ? row.cash - base.cash : 0;
-  };
   return <>
     <Seg label="Horizon" value={hz} opts={[[12, "12 months"], [24, "24 months"]]} set={setHz} />
     <h2>Cash runway with plans and projects</h2>
@@ -311,11 +304,7 @@ function Outlook({ m, plan, go, send, can }: P) {
       })}
     </div>
     {rows.findIndex((r) => r.cash > m.ceiling) >= 0 && <p className="note">Cash passes your {fmtK(m.ceiling)} ceiling in {monthLabel(rows[rows.findIndex((r) => r.cash > m.ceiling)].month)}. The extra is a candidate to invest.</p>}
-    <h2>Projected balance sheet</h2>
-    <div className="card"><table className="mo-table">
-      <thead><tr><th>Line</th><th>Now</th><th>Dec</th><th>Next Dec</th></tr></thead>
-      <tbody>{keys.map((k) => <tr key={k}><th scope="row">{k}</th><td>{fmtK(bs.now[k] ?? 0)}</td><td>{fmtK((bs.dec_this[k] ?? 0) + planHit(k, 0))}</td><td>{fmtK((bs.dec_next[k] ?? 0) + planHit(k, 1))}</td></tr>)}</tbody>
-    </table></div>
+    <button className="btn" onClick={openNetWorth}>Open Net worth view ›</button>
     {walk != null && rows[walk] && (() => {
       const r = rows[walk], base = m.forecast.months[walk], prev = walk > 0 ? rows[walk - 1].cash : m.cash_now, plansTo = (base?.cash ?? r.cash) - r.cash;
       const arr = m.income.arrivals.filter((a) => a.month === r.month), mine = plan.plans.filter((x) => x.on && itemMonth(m, x) === r.month);
@@ -350,7 +339,7 @@ export default function MoneyPlan(props: P & { initial?: View }) {
     {view === "bal" && <Balance {...props} />}
     {view === "tax" && <Tax {...props} />}
     {view === "mix" && <Mix {...props} />}
-    {view === "out" && <Outlook {...props} />}
+    {view === "out" && <Outlook {...props} openNetWorth={() => setView("nw")} />}
     {view === "nw" && <NetWorth m={props.m} plan={props.plan} go={props.go} send={props.send} can={props.can ?? false} />}
   </div>;
 }

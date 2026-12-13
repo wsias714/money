@@ -2,7 +2,7 @@ import type { Go } from "./Chrome.tsx";
 import { useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule } from "./lib/inbox.ts";
+import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink, moneyOk, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
@@ -16,7 +16,7 @@ const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("e
 export type ChargeRow = { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string };
 
 /** Everything you can do to one charge: recategorize (and make a merchant rule), put it in a group, leave a note. Works on any charge with an id, whatever its age. */
-export function ChargeEditor({ row, data, send, can }: { row: ChargeRow; data: Money; send: Sender; can: boolean }) {
+export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMarkNormal, onSaved }: { row: ChargeRow; data: Money; send: Sender; can: boolean; normalMerchants?: string[]; onMarkNormal?: (key: string) => Promise<void>; onSaved?: () => void }) {
   const choices = data.choices;
   const startBucket = choices && row.bucket in choices ? row.bucket : Object.keys(choices ?? {})[0] ?? row.bucket;
   const inList = (b: string, c: string) => (choices?.[b] ?? []).includes(c);
@@ -29,12 +29,21 @@ export function ChargeEditor({ row, data, send, can }: { row: ChargeRow; data: M
   const categories = choices?.[bucket] ?? [];
   const unchanged = bucket === row.bucket && category === row.category;
   const edited = data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false;
+  const flaggedMerchant = (data.today ?? []).some((t) => merchantKey(t.merchant) === merchantKey(row.merchant))
+    && !normalMerchants.includes(merchantKey(row.merchant)) && !(data.normal_merchants ?? []).includes(merchantKey(row.merchant));
   const go = async (p: Parameters<Sender>[0]) => {
     const message = await send(p);
     setErr(message);
     setSent(!message);
+    const marksNormal = p.kind === "money_recat" ? !("undo" in p && p.undo)
+      : p.kind === "money_link" && !("undo" in p && p.undo) && ("target" in p || "label" in p || "note" in p);
+    if (!message && flaggedMerchant && marksNormal) await (onMarkNormal ? onMarkNormal(merchantKey(row.merchant)) : send(moneyOk(merchantKey(row.merchant))));
+    if (!message && p.kind === "money_recat" && !("undo" in p && p.undo)) onSaved?.();
+    return message;
   };
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
+  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
+  useEffect(() => { if (pendingTarget === linkedTo) setPendingTarget(null); }, [linkedTo, pendingTarget]);
   const [rule, setRule] = useState(false);
   const key = merchantKey(row.merchant);
   const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
@@ -63,7 +72,9 @@ export function ChargeEditor({ row, data, send, can }: { row: ChargeRow; data: M
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
       <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
         <div className="row">{targets.length > 3
-          ? <select className="ans" aria-label="Link this charge to a group or project" value={linkedTo ?? ""} disabled={!can} onChange={(e) => e.target.value && void link(e.target.value)}>
+          ? <select className="ans" aria-label="Link this charge to a group or project" value={selectedLinkTarget(linkedTo, pendingTarget)} disabled={!can} onChange={(e) => {
+            if (e.target.value) { setPendingTarget(e.target.value); void link(e.target.value).then((message) => { if (message) setPendingTarget(null); }); }
+          }}>
             <option value="">Pick a group</option>
             {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
           : targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
@@ -95,33 +106,50 @@ function GroupTools({ gkey, label, send, can }: { gkey: string; label: string; s
   </div>;
 }
 
-function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean }) {
+function RecentRow({ row, data, send, can, normalMerchants, onMarkNormal }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean; normalMerchants: string[]; onMarkNormal: (key: string) => Promise<void> }) {
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
   const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
   const savedNote = lk?.notes?.[row.id] ?? "";
   return <div className="hs-rec">
-    <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+    <button className="hs-rec-head money-head" onClick={() => { setOpen(!open); setSaved(false); }} aria-expanded={open}>
       <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
     <div className="meta money-meta">{row.bucket} / {row.category}
       {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
       {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void send(moneyLink(row.id, suggestedFor, false))} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
     {savedNote && !open && <div className="meta money-meta money-note">Note: {savedNote}</div>}
-    {open && <ChargeEditor row={row} data={data} send={send} can={can} />}
+    {saved && !open && <div className="meta money-meta ok" role="status">✓ Category saved. The desk applies it within about 15 minutes.</div>}
+    {open && <><ChargeEditor row={row} data={data} send={send} can={can} normalMerchants={normalMerchants} onMarkNormal={onMarkNormal} onSaved={() => { setOpen(false); setSaved(true); }} />
+      <div className="btns"><button className="btn" onClick={() => setOpen(false)}>Close</button></div></>}
   </div>;
 }
 
 type Seg = "review" | "all" | "bills" | "notes" | "rules";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, dismissed, onDismiss, file, sendNote, sendDoc, go }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; dismissed: string[]; onDismiss: (key: string) => void; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void;
+export default function MoneyActivity({ data, send, can, bills, normalMerchants, setMerchantNormal, file, sendNote, sendDoc, go }: {
+  data?: Money; send: Sender; can: boolean; bills?: Bill[]; normalMerchants: string[]; setMerchantNormal: (key: string, normal: boolean) => void; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void;
 }) {
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<string | null>(null);   // the Bills tab's kind filter (null: all)
-  const review = reviewItems(data, dismissed);
+  const review = reviewItems(data, normalMerchants);
+  const [reviewNotice, setReviewNotice] = useState("");
+  const [reviewNoticeKey, setReviewNoticeKey] = useState("");
+  const markNormal = async (key: string) => {
+    setMerchantNormal(key, true);
+    const message = await send(moneyOk(key));
+    setReviewNoticeKey(key);
+    setReviewNotice(message ? `Saved on this phone; the desk could not be updated: ${message}` : "Done. This merchant will not be flagged again.");
+  };
+  const undoNormal = async (key: string) => {
+    setMerchantNormal(key, false);
+    const message = await send(moneyOk(key, false));
+    setReviewNoticeKey(key);
+    setReviewNotice(message || "Undone. This merchant will show in Review again when flagged.");
+  };
   const rules = file?.rules ?? [];
   const [removed, setRemoved] = useState<string[]>([]);
   const [ruleErr, setRuleErr] = useState("");
@@ -141,12 +169,14 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
     {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : review.length ? review.map((x) => <div className="card rv" key={reviewKey(x)}>
       <div className="split"><span className="chip warn">{x.label}</span><span className="meta">{shortDate(x.date)}</span></div>
       <div className="split rv-t"><b>{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
-      <div className="meta">{reviewWhy(x)}</div>
+      <div className="meta">{reviewWhy(x)}{(x.sub_category || x.category) && ` · ${x.sub_category || x.category}`}</div>
       <div className="btns">
         <button className="btn" onClick={() => { setQ(x.merchant); setSeg("all"); }}>Change category</button>
-        <button className="btn p" onClick={() => onDismiss(reviewKey(x))}>Looks fine</button>
+        <button className="btn p" onClick={() => void markNormal(reviewKey(x))}>Looks fine</button>
       </div>
     </div>) : <div className="empty">Nothing to review. New merchants, large charges and repeats show up here.</div>)}
+
+    {(seg === "review" || seg === "all") && reviewNotice && <div className="meta ok" role="status">{reviewNotice}{reviewNoticeKey && <button className="btn" onClick={() => void undoNormal(reviewNoticeKey)}>Undo</button>}</div>}
 
     {seg === "all" && <>
       <input className="search" type="search" placeholder="Search merchant or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
@@ -159,7 +189,7 @@ export default function MoneyActivity({ data, send, can, bills, dismissed, onDis
         </details>)}
         <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
-        : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div>
+        : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} normalMerchants={normalMerchants} onMarkNormal={markNormal} />)}</div>
         : <div className="empty">{needle ? "No charges match." : "No recent transactions."}</div>}
       {data?.available && !needle && <>
         <h2>This week</h2>

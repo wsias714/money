@@ -155,7 +155,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
         <div className="mo-split"><span><i className="fl-sw fl-kept" />Kept<span className="meta"> saved from regular and extra pay</span></span><span className={`mo-num ${kept < 0 ? "down" : ""}`}>{fmtK(v(kept))} <small>{pct(kept)}</small></span></div>
         <Bar value={Math.max(0, kept)} max={t.gross} tone="ok" label={`Kept ${pct(kept)} of income`} /></button>
     </div>
-    <p className="note">Needs against choices: of {fmtK(spend)} spent in {period}, {spend > 0 ? Math.round((t.needs / spend) * 100) : 0}% was needs and {spend > 0 ? Math.round((choices / spend) * 100) : 0}% choices. This cut follows the ten spending lines (everything outside them is a need), so it can differ from the top-line waterfall in Spending, which uses the dashboard's own needs and discretionary split. The two always add to the same total spent.</p>
+    <p className="note">Needs against choices: of {fmtK(spend)} spent in {period}, {spend > 0 ? Math.round((t.needs / spend) * 100) : 0}% was needs and {spend > 0 ? Math.round((choices / spend) * 100) : 0}% choices. Choices are the ten spending lines; everything else is a need.</p>
 
     <h2>Income, next 12 months<small>{monthLabel(outlook.from)} to {monthLabel(outlook.to)}, before tax, an estimate</small></h2>
     <div className="card flush">{outlook.rows.map((r) => <button key={r.key} className="mo-row tap" onClick={() => setLook(r)} aria-label={`${r.label}: ${fmtFull(r.value)}. Open`}>
