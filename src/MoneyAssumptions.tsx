@@ -58,7 +58,7 @@ export default function MoneyAssumptions({ d }: { d: MoneyData }) {
       <div className="meta" role="status">{status || (draft ? "Edits held here, not sent yet." : "In sync with the desk.")}</div>
       {draft && <div className="row">
         <button className="primary" disabled={!d.can} onClick={d.sendNow}>Send now</button>
-        <button onClick={d.discard}>Discard my edits</button>
+        <button disabled={d.sending} onClick={d.discard}>Discard my edits</button>
       </div>}
     </div>
     <h3>Set on the CFO desk</h3>

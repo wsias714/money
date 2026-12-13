@@ -5,9 +5,10 @@
    applies on a 15-minute tick, so a second edit sent before the first lands would carry the same base and be
    refused. The second edit waits; when the first shows up in the file, the draft is rebased onto it and sent. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { afterApplied, cachedMoney, clearSent, lastSent, loadDraft, loadMoney, nextSendStep, saveDraft, savePlan, sendStatus, SENT_NOTE } from "./money.ts";
+import { afterApplied, cachedMoney, clearSent, lastSent, loadDraft, loadMoney, saveDraft, savePlan, sendStatus, SENT_NOTE } from "./money.ts";
 import type { Draft } from "./money.ts";
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
+import { createPlanSender, REFUSED } from "./planSender.ts";
 
 export const AUTO_SEND_MS = 4000;
 const POLL_MS = 60_000;   // while a sent edit waits for Bench, look for it in the file this often
@@ -26,11 +27,10 @@ export interface MoneyData {
   setPlan: (next: PlanState) => void;
   sendNow: () => void;
   discard: () => void;
+  /** An upload is under way: it cannot be called back, so Discard waits. */
+  sending: boolean;
   reload: () => Promise<void>;
 }
-
-const WAITING = "Waiting for the desk to apply your last change; the next one is sent right after it.";
-const REFUSED = "The desk did not apply your last plan change (the plan version did not move). It may have changed elsewhere; your edits are kept here. Send now tries again.";
 
 export function useMoneyData(can: boolean): MoneyData {
   const [file, setFile] = useState<MoneyFile | null>(() => cachedMoney().file);
@@ -48,20 +48,12 @@ export function useMoneyData(can: boolean): MoneyData {
   const setDraft = (d: Draft | null) => { saveDraft(d); setDraftState(d); };
   const clearTimer = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
 
+  const [sending, setSending] = useState(false);
+  const sender = useRef<ReturnType<typeof createPlanSender> | null>(null);
+  sender.current ??= createPlanSender({ loadDraft, setDraft, lastSent, clearSent, file: () => fileRef.current,
+    save: (d) => savePlan(d.state, d.base), setStatus, setWaiting, setSending, sentNote: SENT_NOTE });
   /** Send the held draft if nothing earlier is still waiting on the desk. `force` is the person's own Send now. */
-  const trySend = useCallback(async (force = false) => {
-    clearTimer();
-    const step = nextSendStep(loadDraft(), lastSent(), fileRef.current, force);
-    if (step.action === "idle") return;
-    if (step.action === "wait") { setStatus(WAITING); setWaiting(true); return; }
-    if (step.action === "refused") { setStatus(REFUSED); return; }
-    if (step.clearMark) clearSent();
-    if (step.draft !== loadDraft()) setDraft(step.draft);
-    setStatus("Sending…");
-    const err = await savePlan(step.draft.state, step.draft.base);
-    setStatus(err || SENT_NOTE);
-    setWaiting(lastSent() != null);
-  }, []);
+  const trySend = useCallback(async (force = false) => { clearTimer(); await sender.current!.trySend(force); }, []);
 
   const reload = useCallback(async () => {
     const r = await loadMoney();
@@ -109,8 +101,8 @@ export function useMoneyData(can: boolean): MoneyData {
     else setStatus("Edited here. Connect Dropbox to send it.");
   }, [trySend]);
   const sendNow = useCallback(() => { void trySend(true); }, [trySend]);
-  const discard = useCallback(() => { clearTimer(); setDraft(null); setStatus(""); }, []);
+  const discard = useCallback(() => { if (sender.current!.discard()) clearTimer(); }, []);
 
   const view = file && plan ? { ...file, plan } : file;
-  return { file, offline, error, plan, view, draft, status, can, setPlan, sendNow, discard, reload };
+  return { file, offline, error, plan, view, draft, status, can, setPlan, sendNow, discard, sending, reload };
 }

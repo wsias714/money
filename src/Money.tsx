@@ -59,7 +59,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
             <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
             {draft && <div className="row">
               <button className="primary" disabled={!can} onClick={d.sendNow} aria-label="Send plan edits now">Send now</button>
-              <button onClick={d.discard} aria-label="Discard plan edits on this phone">Discard my edits</button>
+              <button disabled={d.sending} onClick={d.discard} aria-label="Discard plan edits on this phone">Discard my edits</button>
             </div>}
           </div>
         </>}
