@@ -1,6 +1,6 @@
 # Money
 
-Wade and Julie's household money app: an installable phone app (own name, icon and home-screen entry) with Overview, Spending, Plan and
+Wade and Julie's household money app: an installable phone app (own name, icon and home-screen entry) with Overview, Spending, Invest, Plan and
 Activity screens. It is its own app, not a Bench page.
 
 - **Open:** https://wsias714.github.io/money/ (Add to Home Screen to install)

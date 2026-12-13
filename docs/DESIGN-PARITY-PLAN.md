@@ -118,7 +118,7 @@ Wade: data looked wrong (####, income totals), LTIP out of the spending planner,
 annualized option, more tappable drill-downs.
 - **####**: Bench's label mask turned every 4+ digit run into ####, including years ("LTIP arrives ####-03"). Now only non-year runs.
 - **Income**: one-off pay is judged on the wage line (gross less NCPT's pay-out and AWT), months above 1.35 x the median. May and October
-  each carried about $10k extra, which made 3-month regular-pay savings read 13% when it was about 2%. Spending > Month by month shows all
+  each carried extra pay, which overstated the 3-month regular-pay savings rate. Spending > Month by month shows all
   12 months with the wages / NCPT / AWT split, tax, spending and what was left; tap a month for the detail.
 - **Planner**: Plan > Spend runs on regular pay only (`year.lump_net`, `current.lump_net` from the desk). Bonus, LTIP and one-off pay, and the
   month-by-month cash calendar, moved to Plan > Outlook.

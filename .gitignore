@@ -5,6 +5,8 @@ dist/
 .idea/
 .vscode/
 *.log
+# Reviews quote real figures and this repo is public.
+docs/MONEY-APP-BIG-PICTURE-REVIEW-*.md
 # Real snapshots are private data. They live only in Dropbox, never in git.
 snapshot*.json
 .env
