@@ -5,7 +5,7 @@ import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
 import {
-  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
+  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
@@ -31,7 +31,8 @@ function Seg<T extends string | number>({ value, opts, set, label }: { value: T;
 function Spend({ m, plan, setPlan, go }: P) {
   const rows = simulate(m, plan), y = yearSummary(m, plan), oneOff = oneOffPay(m);
   const months = m.forecast.months.slice(0, 12);
-  const [name, setName] = useState(""), [amt, setAmt] = useState(""), [mon, setMon] = useState(0);   // mon -1 is the month in progress
+  const [name, setName] = useState(""), [amt, setAmt] = useState(""), [picked, setMon] = useState(0);   // -1 is the month in progress
+  const mon = keepPick(picked, months.length);
   const cur = restOfMonth(m);
   const upd = (id: number, f: (x: PlanState["plans"][number]) => PlanState["plans"][number] | null) =>
     setPlan({ ...plan, plans: plan.plans.map((x) => (x.id === id ? f(x) : x)).filter((x): x is PlanState["plans"][number] => x != null) });

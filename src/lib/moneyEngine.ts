@@ -110,6 +110,8 @@ export function budgetDelta(m: MoneyFile, plan: PlanState): number {
 // ---- year and forecast overlay ----
 /** The calendar month a plan item sits in: its own ym, else the forecast month its count points at. */
 export const itemMonth = (m: MoneyFile, x: PlanItem): string => x.ym ?? m.forecast?.months?.[x.m]?.month ?? "";
+/** A picked month (a list index, -1 = the month in progress) kept inside a list that may have got shorter since it was picked. */
+export const keepPick = (pick: number, length: number): number => Math.max(-1, Math.min(pick, length - 1));
 /** Where the item falls in the forecast's 24 months; -1 when its month is before the forecast starts or beyond it. */
 export const itemIndex = (m: MoneyFile, x: PlanItem): number => (m.forecast?.months ?? []).slice(0, 24).findIndex((r) => r.month === itemMonth(m, x));
 

@@ -278,3 +278,8 @@ test("three-point estimates: each unpaid payment moves to its low or high, money
   assert.deepEqual(atCase(p, "low").lines.map((x) => x.remaining), [80, 0, 100]);
   assert.deepEqual(atCase(p, "high").lines.map((x) => x.remaining), [150, 0, 100]);
 });
+
+test("a picked plan month stays inside a forecast that got shorter", async () => {
+  const { keepPick } = await import("./moneyEngine.ts");
+  assert.deepEqual([keepPick(11, 12), keepPick(11, 9), keepPick(-1, 9), keepPick(0, 0)], [11, 8, -1, -1]);
+});
