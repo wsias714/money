@@ -159,7 +159,7 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
       <div className="card flush">{oldCharges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div></>}
     {!l && <p className="note">Needs is everything that is not one of the ten lines: mortgage interest, insurance, utilities, taxes spread over the year.</p>}
-    <p className="note">Charges are money out only, NCPT and the nanny left out. Refunds and money that came back in are not listed, so the list can run a little above the line's total. Tap a charge to recategorize it, put it in a group or leave a note.</p>
+    <p className="note">NCPT and the nanny are left out. A refund comes off the charge it paid back; money back that matches no charge is listed with a plus sign. Tap a charge to recategorize it, put it in a group or leave a note.</p>
   </>;
 }
 
