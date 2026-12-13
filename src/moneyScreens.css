@@ -51,3 +51,6 @@
 .chip.layer-fun { border-color: var(--warn); color: var(--warn); }
 .mo-line { padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
 .mo-line:first-child { border-top: 0; }
+.mo-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 6px; }
+.mo-filters .ans { margin: 0; width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.mo-found { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; }

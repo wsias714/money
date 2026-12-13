@@ -5,6 +5,7 @@ import type { Sender } from "./Answer.tsx";
 import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink, moneyOk, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
 import { reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
@@ -158,8 +159,16 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
     setRuleErr(message);
     if (!message) setRemoved((r) => [...r, key]);
   };
-  const needle = q.trim().toLowerCase();
-  const recent = (data?.recent ?? []).filter((r) => !needle || `${r.merchant} ${r.category} ${r.bucket}`.toLowerCase().includes(needle));
+  const [filter, setFilter] = useState(NO_FILTER);   // the text stays in q, which Review also sets
+  const active = { ...filter, q };
+  const filtered = isFiltered(active);
+  const all = data?.recent ?? [];
+  const recent = filterCharges(all, active);
+  const found = totals(recent);
+  const buckets = [...new Set(all.map((r) => r.bucket))].sort();
+  const categories = [...new Set(all.filter((r) => !filter.bucket || r.bucket === filter.bucket).map((r) => r.category).filter(Boolean))].sort();
+  const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"]];
+  const clear = () => { setQ(""); setFilter(NO_FILTER); };
   const tabs: [Seg, string][] = [["review", `Review${review.length ? ` (${review.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["notes", "Notes"], ["rules", `Rules${rules.length ? ` (${rules.length})` : ""}`]];
   return <>
     <div className="mo-seg" role="group" aria-label="Activity view">
@@ -171,7 +180,7 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
       <div className="split rv-t"><b>{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
       <div className="meta">{reviewWhy(x)}{(x.sub_category || x.category) && ` · ${x.sub_category || x.category}`}</div>
       <div className="btns">
-        <button className="btn" onClick={() => { setQ(x.merchant); setSeg("all"); }}>Change category</button>
+        <button className="btn" onClick={() => { setFilter(NO_FILTER); setQ(x.merchant); setSeg("all"); }}>Change category</button>
         <button className="btn p" onClick={() => void markNormal(reviewKey(x))}>Looks fine</button>
       </div>
     </div>) : <div className="empty">Nothing to review. New merchants, large charges and repeats show up here.</div>)}
@@ -179,8 +188,27 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
     {(seg === "review" || seg === "all") && reviewNotice && <div className="meta ok" role="status">{reviewNotice}{reviewNoticeKey && <button className="btn" onClick={() => void undoNormal(reviewNoticeKey)}>Undo</button>}</div>}
 
     {seg === "all" && <>
-      <input className="search" type="search" placeholder="Search merchant or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
-      {(data?.links?.spent?.length ?? 0) > 0 && !needle && <><h2>Groups and projects<small>spent so far, from linked charges</small></h2>
+      <input className="search" type="search" placeholder="Search merchant, category or amount" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
+      <div className="mo-seg" role="group" aria-label="Charges or deposits">
+        {flows.map(([k, label]) => <button key={k} aria-pressed={filter.flow === k} onClick={() => setFilter({ ...filter, flow: k })}>{label}</button>)}
+      </div>
+      <div className="mo-filters">
+        <input className="ans" inputMode="decimal" placeholder="Min $" value={filter.min} onChange={(e) => setFilter({ ...filter, min: e.target.value })} aria-label="Smallest amount" />
+        <input className="ans" inputMode="decimal" placeholder="Max $" value={filter.max} onChange={(e) => setFilter({ ...filter, max: e.target.value })} aria-label="Largest amount" />
+        <select className="ans" value={filter.bucket} onChange={(e) => setFilter({ ...filter, bucket: e.target.value, category: "" })} aria-label="Account group">
+          <option value="">All accounts</option>
+          {buckets.map((b) => <option key={b} value={b}>{b === "AWT" ? "Rental (AWT)" : b}</option>)}
+        </select>
+        <select className="ans" value={filter.category} onChange={(e) => setFilter({ ...filter, category: e.target.value })} aria-label="Category">
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      {data?.available && <div className="meta mo-found" role="status">
+        <span>{filtered ? `${recent.length} found · ${money(found.out)} charges · ${money(found.in)} deposits` : "Last 30 days"}</span>
+        {filtered && <button className="lnk" onClick={clear}>Clear</button>}
+      </div>}
+      {(data?.links?.spent?.length ?? 0) > 0 && !filtered && <><h2>Groups and projects<small>spent so far, from linked charges</small></h2>
         {data!.links!.spent.map((s) => <details className="more" key={s.key}><summary><span>{s.label}<span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"}</span></span><span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></summary>
           {(s.rows?.length ?? 0) > 0 ? <div className="card flush">{s.rows!.map((r, i) => <div className="mo-row" key={`${r.date}-${i}`}>
             <span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{money(r.amount)}</span></div>)}</div>
@@ -190,8 +218,8 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
         <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
         : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} normalMerchants={normalMerchants} onMarkNormal={markNormal} />)}</div>
-        : <div className="empty">{needle ? "No charges match." : "No recent transactions."}</div>}
-      {data?.available && !needle && <>
+        : <div className="empty">{filtered ? "No charges match in the last 30 days." : "No recent transactions."}</div>}
+      {data?.available && !filtered && <>
         <h2>This week</h2>
         {data.week?.length ? <div className="card">{data.week.map((item, i) => <div className="money-row" key={`${item.bucket}-${item.category}-${i}`}>
           <div className="t">{item.category} ({item.bucket})</div>
