@@ -112,7 +112,7 @@ export interface Homeschool {
   sync?: { last_ingest_at: string | null; last_attempt_at: string | null; added: number; ok: boolean; skipped: string | null };
 }
 export interface Money {
-  available: boolean; data_through?: string;
+  available: boolean; data_through?: string; file_problem?: string;
   today?: { kind: string; label: string; date: string; merchant: string; amount: number | null; bucket: string; category?: string; sub_category?: string; usual: number | null; first_seen: string }[];
   normal_merchants?: string[];
   week?: { bucket: string; category: string; this_week: number | null; usual: number | null; ratio: number | null }[];

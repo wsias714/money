@@ -11,6 +11,7 @@ import type { MoneyData } from "./lib/useMoneyData.ts";
 import { TabBar, TABS, Title } from "./Chrome.tsx";
 import type { Go, Tab } from "./Chrome.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
+import { moneyWarnings } from "./lib/moneyWarnings.ts";
 import { MoneyOverview, MoneyOverviewBody } from "./MoneyOverview.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
@@ -38,6 +39,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
   const updated = file && mins != null && !Number.isNaN(mins) ? `Desk updated ${mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`}` : undefined;
+  const warnings = moneyWarnings({ fileProblem: data?.file_problem, builtAt: file?.built_at, dataThrough: file?.data_through });
   const title = TABS.find(([k]) => k === sub)![1];
 
   return <>
@@ -45,6 +47,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
       ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onRefresh={onRefresh} onSettings={onSettings} go={go} />
       : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
     <div className="screen">
+      {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
       {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} normalMerchants={normalMerchants} setMerchantNormal={setMerchantNormal} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
