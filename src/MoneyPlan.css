@@ -87,6 +87,11 @@ button.mp-cal.tap:first-child { border-top: 0; }
 .mp-field { display: block; margin: 0 0 8px; }
 .mp-edit input, .mp-edit select, .mp-field select { width: 100%; min-width: 0; font-size: 16px; }
 .mp-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; font-size: 12px; align-items: end; }
+.mp-pay-head, .mp-pay-row { display: grid; grid-template-columns: 1.1fr repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; padding: 7px 10px; font-size: 10px; font-variant-numeric: tabular-nums; }
+.mp-pay-head { color: var(--muted); font-size: 9px; border-bottom: 1px solid var(--line); }
+.mp-pay-row + .mp-pay-row { border-top: 1px solid var(--line); }
+.mp-pay-row > span:not(:first-child), .mp-pay-row > b { text-align: right; white-space: nowrap; }
+.mp-pay-row small { display: block; color: var(--muted); font-size: 9px; }
 .mp-three.mp-when { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .mp-when > button { grid-column: 1 / -1; justify-self: end; }
 .money-app .mp-edit select, .money-app .mp-field select { display: block; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }

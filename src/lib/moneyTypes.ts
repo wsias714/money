@@ -94,6 +94,12 @@ export interface AllocClass { name: string; value: number; group?: string }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
+export interface AwtPhoneRow { d: string; v: string; a: number }
+export interface AwtPhoneCategory { amount: number; rows: AwtPhoneRow[] }
+export interface AwtPhoneMonth { month: string; income: number; expenses: number; net: number; net_rows: AwtPhoneRow[] }
+export interface AwtPhoneYear { year: number; income: number; expenses: number; net: number; categories: Record<string, AwtPhoneCategory>; months: AwtPhoneMonth[] }
+export interface CapitalPhoneItem { name: string; date: string; cost: number; years: number; monthly: number; yearly: number }
+export interface PayGrowthYear { year: number; salary: number; bonus: number; ltip: number; total: number; change: number | null; paid: boolean }
 
 // Project money plans (the desk's files, view only here). Bench works out `remaining` and `late`; the app only adds.
 export interface ProjectLine { n?: number; label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
@@ -104,6 +110,9 @@ export interface ProjectPlan { id: string; project: string; name: string; class:
 export interface MoneyFile {
   project_plans?: ProjectPlan[];         // added 12-12; absent in an older file
   project_plan_warnings?: string[];
+  rental_books?: { years: AwtPhoneYear[] };
+  capital_items?: { items: CapitalPhoneItem[] };
+  pay_growth?: { years: PayGrowthYear[] };
   v: 1;
   built_at: string;          // ISO
   data_through: string;      // YYYY-MM-DD, the newest bank row

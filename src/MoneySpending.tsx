@@ -4,7 +4,7 @@ import type { Charge, FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal
 import type { Money } from "./lib/snapshot.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
-import { centsSaved, fmtFull, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
+import { centsSaved, fmtFull, fmtK, LAYER_LABEL, shortDate, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import type { Go } from "./Chrome.tsx";
@@ -106,6 +106,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
+  const [capital, setCapital] = useState(false);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
   type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
@@ -170,6 +171,22 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     </>;
   }
   return <>
+    {(m.capital_items?.items.length ?? 0) > 0 && <>
+      <button className="mo-tap-card" onClick={() => setCapital(true)} aria-label="Capital items left out of household spending. Open">
+        <div className="card"><div className="mo-split"><b>Capital items</b><span>Left out of spending ›</span></div>
+          <div className="meta">{m.capital_items!.items.length} {m.capital_items!.items.length === 1 ? "item" : "items"} · counted over time</div></div>
+      </button>
+      {capital && <Sheet title="Capital items" onClose={() => setCapital(false)}>
+        <div className="card flush">
+          {m.capital_items!.items.map((it, i) => <div className="mo-step" key={`${it.date}-${i}`}>
+            <div className="mo-split"><b>{it.name}</b><b className="mo-num">{fmtFull(it.cost)}</b></div>
+            <div className="meta">{shortDate(it.date)} · spread over {it.years} years</div>
+            <div className="mo-split"><span>Counted per year</span><span className="mo-num">{fmtFull(it.yearly)}</span></div>
+            <div className="mo-split"><span>Counted per month</span><span className="mo-num">{fmtFull(it.monthly)}</span></div>
+          </div>)}
+        </div>
+      </Sheet>}
+    </>}
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
       <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total compensation, ${Math.round(headline * 100)} percent over 12 months. How it is built`}><span>Saved of total pay, 12 months</span><b>{Math.round(headline * 100)}%</b><em>{Math.round(typical * 100)}% in typical months · how it is built ›</em></button>

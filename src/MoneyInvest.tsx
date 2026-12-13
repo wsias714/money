@@ -40,9 +40,17 @@ function Holdings({ rows, total }: { rows: { name: string; value: number }[]; to
 const OLD_DAYS = 45;   // a balance older than this is called out
 
 /** Invest: what is held, where it sits, what to check. Every figure ties to the desk's Investments tab. */
+type RentalYear = NonNullable<MoneyFile["rental_books"]>["years"][number];
+/** One month's payments on the income or the expense side, from the year's categories (so adjustments stay with their own side). */
+const monthRows = (yr: RentalYear, month: string, income: boolean) => Object.entries(yr.categories)
+  .filter(([k]) => (k === "Rents" || k === "Other income") === income)
+  .flatMap(([, c]) => c.rows.filter((r) => r.d.startsWith(month)));
+
 export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
   const inv = m.investments;
   const [acct, setAcct] = useState<number | null>(null);
+  const [rental, setRental] = useState(false);
+  const [rentalDetail, setRentalDetail] = useState<{ title: string; rows: { d: string; v: string; a: number }[] } | null>(null);
   if (!inv) return <div className="empty">Investment figures arrive with the next update from the desk.</div>;
   const cls = [...m.allocation.classes].sort((a, b) => b.value - a.value);
   const top = cls.slice(0, 8), rest = cls.slice(8).reduce((s, c) => s + c.value, 0);
@@ -53,6 +61,40 @@ export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
   const checks = inv.checks ?? [], warns = checks.filter((c) => c.level === "warn"), infos = checks.filter((c) => c.level !== "warn");
   const old = (inv.accounts ?? []).filter((a) => a.days_old > OLD_DAYS);
   return <>
+    {m.rental_books && m.rental_books.years.length > 0 && <>
+      <button className="mo-tap-card" onClick={() => setRental(true)} aria-label="Rental property accounting. Open">
+        <div className="card"><div className="mo-split"><b>Rental property</b><span className="meta">{m.rental_books.years.map((y) => y.year).join(" · ")} ›</span></div>
+          <div className="meta">Income, expenses and net by year</div></div>
+      </button>
+      {rental && (() => {
+        const open = (title: string, rows: { d: string; v: string; a: number }[]) => setRentalDetail({ title, rows });
+        return <Sheet title="Rental property" onClose={() => setRental(false)}>
+          <div className="card flush">
+            {[...m.rental_books!.years].reverse().map((yr) => <section key={yr.year}>
+              <h3>{yr.year}</h3>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Income`, Object.entries(yr.categories).filter(([k]) => k === "Rents" || k === "Other income").flatMap(([, c]) => c.rows))}><span className="t">Income</span><b className="mo-num">{fmtFull(yr.income)}</b></button>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Expenses`, Object.entries(yr.categories).filter(([k]) => k !== "Rents" && k !== "Other income").flatMap(([, c]) => c.rows))}><span className="t">Expenses</span><b className="mo-num">{fmtFull(yr.expenses)}</b></button>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Net`, yr.months.flatMap((mo) => mo.net_rows))}><span className="t">Net</span><b className="mo-num">{fmtFull(yr.net)}</b></button>
+              {Object.entries(yr.categories).map(([name, c]) => <button key={name} className="mo-row tap" onClick={() => open(`${yr.year} · ${name}`, c.rows)}>
+                <span className="t">{name}</span><span className="mo-num">{fmtFull(c.amount)} ›</span></button>)}
+              <h3>By month</h3>
+              {yr.months.map((mo) => <div key={mo.month} className="mo-step">
+                <div className="mo-split"><b>{monthName(mo.month)}</b><button className="lnk" onClick={() => open(`${mo.month} · Net`, mo.net_rows)}>Net {fmtFull(mo.net)} ›</button></div>
+                <div className="mo-split"><button className="lnk" onClick={() => open(`${mo.month} · Income`, monthRows(yr, mo.month, true))}>Income {fmtFull(mo.income)} ›</button>
+                  <button className="lnk" onClick={() => open(`${mo.month} · Expenses`, monthRows(yr, mo.month, false))}>Expenses {fmtFull(mo.expenses)} ›</button></div>
+              </div>)}
+            </section>)}
+            <p className="note">Same figures as the desk's rental books: mortgage interest without principal, property tax and capital costs spread by month.</p>
+          </div>
+          {rentalDetail && <Sheet title={rentalDetail.title} onClose={() => setRentalDetail(null)}>
+            <div className="card flush">
+              {rentalDetail.rows.map((r, i) => <div className="mo-row" key={`${r.d}-${i}`}><span><span className="t">{r.v}</span><span className="meta"> · {shortDate(r.d)}</span></span><b className="mo-num">{fmtFull(r.a)}</b></div>)}
+              <div className="mo-row"><b>Total</b><b className="mo-num">{fmtFull(rentalDetail.rows.reduce((s, r) => s + r.a, 0))}</b></div>
+            </div>
+          </Sheet>}
+        </Sheet>;
+      })()}
+    </>}
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Total invested</span><b>{big(inv.total)}</b><em>brokerage, 401(k), IRA, UTMA, RSUs</em></div>
       <div className="mo-tile"><span>12-month change</span><b className={up ? "up" : "down"}>{up ? "+" : "\u2212"}{fmtK(Math.abs(inv.change_12m))}</b><em>{(Math.abs(inv.change_pct) * 100).toFixed(1)}%, includes contributions</em></div>

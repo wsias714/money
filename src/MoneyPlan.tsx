@@ -296,6 +296,17 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
       </div>
       <p className="note">These are in the cash runway above, and left out of the Spend planner, which runs on regular pay.</p>
     </>}
+    {(m.pay_growth?.years.length ?? 0) > 0 && <>
+      <h2>Pay by year<small>salary, bonus and LTIP before tax</small></h2>
+      <div className="card flush mp-pay-growth">
+        <div className="mp-pay-head"><span>Year</span><span>Salary</span><span>Bonus</span><span>LTIP</span><span>Total · change</span></div>
+        {m.pay_growth!.years.map((r) => <div className="mp-pay-row" key={r.year}>
+          <span>{r.year}<small>{r.year < Number(m.data_through.slice(0, 4)) ? "Paid" : r.year === Number(m.data_through.slice(0, 4)) ? "This year" : "Expected"}{r.change == null ? "" : ` · ${r.change >= 0 ? "+" : ""}${r.change.toFixed(1)}%`}</small></span>
+          <span>{fmtK(r.salary)}</span><span>{fmtK(r.bonus)}</span><span>{fmtK(r.ltip)}</span><b>{fmtK(r.total)}</b>
+        </div>)}
+      </div>
+      <p className="note">From the official pay grid on the desk. Change is against the prior year.</p>
+    </>}
     <h2>Month by month<small>cash at month end, with your plans</small></h2>
     <div className="card">
       {rows.slice(0, 12).map((r, i) => {
