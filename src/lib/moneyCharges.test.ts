@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupByMonth, mixOf, monthsThrough, seriesOf, vendorsOf } from "./moneyCharges.ts";
-import type { Charge } from "./moneyTypes.ts";
+import { groupByMonth, mixOf, monthsThrough, needCharges, seriesOf, vendorCharges, vendorsOf } from "./moneyCharges.ts";
+import type { Charge, MoneyFile } from "./moneyTypes.ts";
 
 const C: Charge[] = [
   { d: "2026-12-03", a: 40, v: "Shop A", k: "clothing" },
@@ -77,4 +77,14 @@ test("a refunded charge stays in the list with its mark, and a credit is not cou
   assert.match(refundNote(paid), /\$1,657 refunded Jan 31/);
   assert.equal(amountText(credit), "+$99");
   assert.equal(chargeCount([paid, credit]), 1);
+});
+
+test("a payment only the savings statement has still shows on its vendor page", () => {
+  const card = { d: "2026-11-05", a: 30, v: "Example Lender", k: "needs", i: "aaaaaaaaaa" };
+  const m = { spend: { charges: [card] }, savings_review: { composition: { needs: [{ name: "Mortgage" }], rows: [
+    { d: "2026-12-01", a: 500, v: "Example Lender", c: "Mortgage & Rent", s: "Mortgage" },
+    { d: "2026-11-05", a: 30, v: "Example Lender", c: "Fees", s: "Mortgage", i: "aaaaaaaaaa" },
+  ] } } } as unknown as MoneyFile;
+  assert.deepEqual(vendorCharges(m, "Example Lender").map((c) => c.a), [500, 30]);   // the card charge once, the statement payment added
+  assert.equal(needCharges(m).length, 2);
 });

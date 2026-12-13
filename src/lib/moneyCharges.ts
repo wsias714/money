@@ -101,3 +101,10 @@ export function needCharges(m: MoneyFile): Charge[] {
     return c ? { ...c, a: x.a, k: "needs" } : { d: x.d, a: x.a, v: x.v, c: x.c, s: x.s, k: "needs", b: "Personal" };
   });
 }
+
+/** One vendor's charges, plus the payments only the savings statement has (mortgage, nanny, its adjustments), so no row on Needs opens onto an empty page. */
+export function vendorCharges(m: MoneyFile, name: string): Charge[] {
+  const own = (m.spend?.charges ?? []).filter((c) => c.v === name);
+  const paid = needCharges(m).filter((c) => c.v === name && !c.i && !own.includes(c));
+  return paid.length ? [...own, ...paid].sort((a, b) => b.d.localeCompare(a.d)) : own;
+}

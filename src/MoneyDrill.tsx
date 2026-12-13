@@ -5,7 +5,7 @@ import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
-import { amountText, chargeCount, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, needCharges, seriesOf, vendorsOf } from "./lib/moneyCharges.ts";
+import { amountText, chargeCount, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, needCharges, seriesOf, vendorCharges, vendorsOf } from "./lib/moneyCharges.ts";
 import type { VendorRow } from "./lib/moneyCharges.ts";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
@@ -168,7 +168,7 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
 export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send }: { m: MoneyFile; name: string; vt?: VendorTotal; openCat: (n: string) => void; openCharge: (c: Charge) => void; month?: string; data?: Money; send?: Sender }) {
   const pick = (c: Charge) => (c.i && data && send ? openCharge(c) : openCat(lineName(m, c.k)));
   const months = useMemo(() => monthsThrough(m.data_through), [m.data_through]);
-  const allCharges = useMemo(() => (m.spend.charges ?? []).filter((c) => c.v === name), [m.spend.charges, name]);
+  const allCharges = useMemo(() => vendorCharges(m, name), [m, name]);
   const [mixSel, setMixSel] = useState<string | null>(null);
   const charges = useMemo(() => mixSel ? allCharges.filter((c) => mixKey(c) === mixSel) : allCharges, [allCharges, mixSel]);
   const have = allCharges.length > 0;
