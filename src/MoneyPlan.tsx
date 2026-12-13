@@ -198,7 +198,7 @@ function TaxTrackerView({ m, send, can }: { m: MoneyFile; send?: Sender; can?: b
   return <>
     <h2>Estimated tax and withholding, {t.year}</h2>
     {side("fed", "Federal")}{side("ca", "California")}
-    {bonusCaveat(t) && <div className="status err" role="status">{bonusCaveat(t)}</div>}
+    {bonusCaveat(t) && <p className="note">{bonusCaveat(t)}</p>}
     {t.actions.no_payment_needed && <div className="card"><b>No estimated payment needed to avoid a penalty</b><p className="meta">{t.actions.april_balance_due > 0 ? `Expected balance due with the return in April: ${fmtFull(t.actions.april_balance_due)}.` : `Expected refund with the return in April: about ${fmtFull(t.actions.april_refund ?? 0)}.`}</p></div>}
     <h3>Where withholding comes from</h3>
     <div className="card">{(["wade", "julie"] as const).map((person) => {
