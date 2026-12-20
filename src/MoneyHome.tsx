@@ -2,12 +2,12 @@
 import { useState } from "react";
 import "./moneyScreens.css";
 import { Sheet } from "./Chrome.tsx";
-import { CategorySheet, Charges } from "./SpendDrill.tsx";
+import { Charges, MonthList } from "./SpendDrill.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
-import { donutSlices, recentDays, savingsWindow } from "./lib/homeView.ts";
+import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 
@@ -70,7 +70,10 @@ function Where({ m }: { m: MoneyFile }) {
       <Seg label="What is counted" value={flex} set={setFlex} opts={[["all", "Everything"], ["flex", "Without mortgage and childcare"]]} />
     </div>
     {sel && (win !== "30" && !sel.parts.length
-      ? <CategorySheet m={m} names={[sel.name]} title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)} />
+      ? <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
+        <h2>Last {win === "90" ? 3 : 12} full months<small>tap a month for its charges</small></h2>
+        <MonthList windows={fullMonths(m, win === "90" ? 3 : 12) ?? []} names={[sel.name]} />
+      </Sheet>
       : <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
         {sel.parts.length > 0
           ? <div className="card flush">{sel.parts.map((p) => <details className="mo-month" key={p.name}>
@@ -101,7 +104,7 @@ function RateBars({ months, rate12, target }: { months: NonNullable<ReturnType<t
 function SavingsCard({ m, target, onGo }: { m: MoneyFile; target: number; onGo: (g: Go) => void }) {
   const s = savingsWindow(m.savings_review?.monthly ?? []);
   if (!s) return null;
-  const diff = Math.round((s.rate3 - s.rate12) * 100);
+  const diff = Math.round(s.rate3 * 100) - Math.round(s.rate12 * 100);
   return <>
     <h2>Savings rate<small>last 3 full months</small></h2>
     <button className="card mo-card-tap" onClick={() => onGo({ tab: "spending", flow: "rate" })}>
@@ -132,14 +135,14 @@ function MoneyIn({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
   const [open, setOpen] = useState<string | null>(null);   // a source name, or "" for all deposits
   const x = m.savings_review?.money_in;
   if (!x) return null;
-  const total = x.deposits.reduce((s, r) => s + r.a, 0);
+  const total = x.deposits.reduce((s, r) => s + r.a, 0), paid = x.deposits.reduce((s, r) => s + Math.max(0, r.a), 0);
   let before = 0;
   return <>
     <h2>Money in<small>pay deposited, last 30 days</small></h2>
     <div className="card">
       <button className="mo-row tap" onClick={() => setOpen("")}><span className="mo-split"><b>{fmtFull(total)}</b><span aria-hidden="true">›</span></span></button>
-      {total > 0 && <svg className="mo-stack" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">{x.deposits.map((r, i) => {
-        const w = (Math.max(0, r.a) / total) * 100, at = before;
+      {paid > 0 && <svg className="mo-stack" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">{x.deposits.map((r, i) => {
+        const w = (Math.max(0, r.a) / paid) * 100, at = before;
         before += w;
         return <rect key={r.name} className={`sl${i % 6}`} x={at} y="0" width={w} height="6" />;
       })}</svg>}

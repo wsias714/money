@@ -89,7 +89,7 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
       <div className="card flush">
         <div className="mo-row"><span className="t">Amount</span><b className="mo-num">{fmtFull(item.amount)}</b></div>
         <div className="mo-row"><span className="t">When</span><span className="mo-num">{when(item.date)}</span></div>
-        {item.details.map(([k, v]) => <div className="mo-row" key={k}><span className="t">{k}</span><span className="mo-num">{v}</span></div>)}
+        {item.details.map(([k, v]) => <div className="mo-row" key={k}><span className="t">{k}</span><span className="mo-val">{v}</span></div>)}
       </div>
       {item.from !== "bill" && <button className="wide" onClick={() => go?.({ tab: "plan", sub: item.from === "tax" ? "tax" : "out" })}>Open in Plan ›</button>}
     </Sheet>}
@@ -97,7 +97,7 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
       <div className="card flush">{up.monthly.map((r) => <details className="mo-month" key={r.name}>
         <summary className="mo-split"><span>{r.name}</span><span className="mo-num">{fmtFull(r.per_month)}/mo ›</span></summary>
         <div className="mo-row"><span className="t">{r.cadence}, last {shortDate(r.last)}, next {shortDate(r.next)}</span><span className="mo-num">{fmtFull(r.amount)}</span></div>
-        {findMerchants(m, r.vendor || r.name).slice(0, 1).map((x) => <Charges key={x.name} rows={x.charges} />)}
+        {findMerchants(m, r.vendor || r.name).slice(0, 1).map((x) => <div key={x.name}><div className="meta p">Every charge from {x.name} in {view.year - 1}–{view.year}</div><Charges rows={x.charges} /></div>)}
       </details>)}</div>
     </Sheet>}
   </>;

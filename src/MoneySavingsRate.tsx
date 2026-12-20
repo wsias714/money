@@ -174,7 +174,8 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
   const phoneSplit = c.needs.length === 1 && c.needs[0].name === "Needs" && c.disc.length === m.spend.lines.length && c.disc.every((r) => m.spend.lines.some((l) => l.name === r.name));
   const d = open ? splitDetail(m, open, per, typical) : null;
   const val = (r: SrPart) => (per === "3m" ? (typical ? r.t3 : r.m3) : typical ? r.t12 : r.m12) * k;
-  const side = (title: string, rows: SrPart[]) => {
+  const side = (title: string, all: SrPart[]) => {
+    const rows = all.filter((r) => Math.abs(val(r)) >= 1);   // no "−$0" lines
     const tot = rows.reduce((s, r) => s + val(r), 0);
     return <div className="card" key={title}>
       <div className="mo-split"><span><b>{title}</b></span><span className="mo-num">{fmtK(tot)}</span></div>
