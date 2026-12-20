@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocGroups, cashBand, lumpSplit, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, surplus, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly } from "./moneyEngine.ts";
+import { allocGroups, cashBand, lumpSplit, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, surplus, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly, planFor, defaultPlanYear } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -275,4 +275,16 @@ test("three-point estimates: each unpaid payment moves to its low or high, money
 test("a picked plan month stays inside a forecast that got shorter", async () => {
   const { keepPick } = await import("./moneyEngine.ts");
   assert.deepEqual([keepPick(11, 12), keepPick(11, 9), keepPick(-1, 9), keepPick(0, 0)], [11, 8, -1, -1]);
+});
+
+test("the plan year switches to next year from October and counts its project payments", () => {
+  const year = { label: "2030", income_net: 100000, usual_spend: 80000, saved_base: 20000, rate_base: 0.2 };
+  const line = (date: string, amount: number, extra = {}) => ({ label: "x", date, amount, remaining: amount, in: false, late: false, state: "estimate", ...extra });
+  const file = { data_through: "2030-10-02", year, next_year: { ...year, label: "2031", income_net: 110000 }, project_plans: [
+    { name: "Trip", status: "active", lines: [line("2031-04-01", 9000), line("2030-11-01", 500), line("2031-05-01", 100, { in: true })] },
+    { name: "Idea", status: "idea", lines: [line("2031-04-01", 7000)] }] } as unknown as MoneyFile;
+  assert.equal(defaultPlanYear(file), "next");
+  assert.equal(defaultPlanYear({ ...file, data_through: "2030-02-02" }), "this");
+  const y = yearSummary(planFor(file, "next"), { target: 10, plans: [] } as unknown as PlanState);
+  assert.deepEqual([y.income, y.projects, y.planned, y.budget, y.left], [110000, 9000, 9000, 19000, 10000]);
 });

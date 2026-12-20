@@ -160,20 +160,36 @@ export function planYearBase(m: MoneyFile): { income: number; usual: number } {
   return { income: num(m.year?.income_net) - num(m.year?.lump_net) + (curInYear ? cur.income - cur.lump : 0), usual: num(m.year?.usual_spend) + (curInYear ? cur.spend : 0) };
 }
 
+/** The file as the planner sees it for one year: the same data with that year's pay and spending totals. */
+export const planFor = (m: MoneyFile, which: "this" | "next"): MoneyFile => (which === "next" && m.next_year ? { ...m, year: m.next_year } : m);
+/** From October the year being planned is the next one. */
+export const defaultPlanYear = (m: MoneyFile): "this" | "next" => (m.next_year && Number(String(m.data_through).slice(5, 7)) >= 10 ? "next" : "this");
+
+/** Payments still to make on active project plans that fall in the plan year. A late one belongs to the month in progress. */
+export function projectsInYear(m: MoneyFile): { plan: string; label: string; date: string; amount: number }[] {
+  const label = String(m.year?.label ?? ""), cur = restOfMonth(m).month;
+  return activePlans(m).flatMap((p) => p.lines.filter((x) => !x.in && x.remaining > 0 && !!label && (x.late ? cur : x.date).startsWith(label))
+    .map((x) => ({ plan: p.name, label: x.label, date: x.date, amount: x.remaining }))).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
   const base = planYearBase(m);
   const income = base.income;
   const usual = base.usual + budgetDelta(m, plan);
   const inYear = inPlanYear(m);
-  const planned = sum((plan.plans ?? []).filter((x) => x.on && inYear(x)).map((x) => num(x.amt)));
+  const items = sum((plan.plans ?? []).filter((x) => x.on && inYear(x)).map((x) => num(x.amt)));
+  const projects = sum(projectsInYear(m).map((x) => x.amount));
+  const planned = items + projects;
   // One definition of the savings rate everywhere (Wade 12-09): saved of total compensation. The saving that happens on its own (401(k) and HSA from pay,
   // employer deposits) is in the numerator, the mortgage principal is neutral, and the target is a share of total compensation. An older file without the
   // plan-year totals falls back to the take-home basis.
   const comp = num(m.year?.comp_regular), auto = num(m.year?.auto_saved), neutral = num(m.year?.principal_neutral);
   const total = comp > 0;
-  const budget = total ? income + auto - neutral - (num(plan.target) / 100) * comp - usual : income * (1 - num(plan.target) / 100) - usual;
+  const goal = (num(plan.target) / 100) * (total ? comp : income);
+  const budget = (total ? income + auto - neutral : income) - goal - usual;
   const rate = (v: number) => (total ? (v + auto - neutral) / comp : income > 0 ? v / income : 0);
-  return { income, usual, budget, planned, left: budget - planned, rate_base: rate(income - usual), rate_plans: rate(income - usual - planned) };
+  return { income, usual, budget, planned, left: budget - planned, rate_base: rate(income - usual), rate_plans: rate(income - usual - planned),
+    auto: total ? auto : 0, neutral: total ? neutral : 0, goal, items, projects };
 }
 
 // ---- project plans: every active one counts, whatever its class ----

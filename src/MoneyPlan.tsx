@@ -2,10 +2,10 @@
    lib/moneyEngine.ts; this file only draws and edits the plan state (held by the Money shell until sent). */
 import { useState } from "react";
 import "./MoneyPlan.css";
-import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
+import type { MoneyFile, PlanState, YearSummary } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
 import {
-  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
+  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, planFor, defaultPlanYear, projectsInYear, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
@@ -30,7 +30,30 @@ function Seg<T extends string | number>({ value, opts, set, label }: { value: T;
   </div>;
 }
 
-function Spend({ m, plan, setPlan, go }: P) {
+/** Every line behind "left to spend", this year beside next, and the project payments counted in it. */
+function HowSheet({ m, shown, plan, onClose }: { m: MoneyFile; shown: MoneyFile; plan: PlanState; onClose: () => void }) {
+  const years = (m.next_year ? [m, planFor(m, "next")] : [m]).map((x) => ({ label: x.year.label, y: yearSummary(x, plan) }));
+  const rows: [string, (y: YearSummary) => number][] = [
+    ["Regular take-home pay", (y) => y.income], ["Saved before it reaches the bank", (y) => y.auto], ["Mortgage principal, not counted", (y) => -y.neutral],
+    ["Usual spending", (y) => -y.usual], [`${plan.target}% savings target`, (y) => -y.goal], ["Your plans", (y) => -y.items], ["Project payments", (y) => -y.projects]];
+  const paid = projectsInYear(shown);
+  return <Sheet title={`How ${shown.year.label} is worked out`} onClose={onClose}>
+    <table className="mp-how">
+      <thead><tr><th />{years.map((c) => <th key={c.label}>{c.label}</th>)}</tr></thead>
+      <tbody>{rows.map(([name, f]) => <tr key={name}><td>{name}</td>{years.map((c) => <td key={c.label}>{fmtK(f(c.y))}</td>)}</tr>)}</tbody>
+      <tfoot><tr><td>Left (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
+    </table>
+    <p className="note">Bonus and LTIP are left out of both. Next year is the desk's forecast: salary from the pay grid, NCPT pay from its payroll plan.</p>
+    <h2>Project payments in {shown.year.label}</h2>
+    <div className="card">
+      {paid.length === 0 && <div className="meta">None.</div>}
+      {paid.map((x, i) => <div className="mo-row" key={i}><span className="mo-who"><span className="t">{x.plan}</span><span className="meta">{x.label} · {monthLabel(x.date.slice(0, 7))}</span></span><span className="mo-num">{fmtFull(x.amount)}</span></div>)}
+    </div>
+  </Sheet>;
+}
+
+function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
+  const [how, setHow] = useState(false);
   const rows = simulate(m, plan), y = yearSummary(m, plan), oneOff = oneOffPay(m);
   const months = m.forecast.months.slice(0, 12);
   const [name, setName] = useState(""), [amt, setAmt] = useState(""), [picked, setMon] = useState(0);   // -1 is the month in progress
@@ -48,12 +71,12 @@ function Spend({ m, plan, setPlan, go }: P) {
   return <>
     <div className="card">
       <div className="meta">{y.left < 0 ? `Regular pay is short of your ${plan.target}% savings target in ${m.year.label} by` : `Room in ${m.year.label} after your ${plan.target}% savings target, regular pay only`}</div>
-      <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(Math.abs(y.left))}</div>
+      <button className={`mp-big mp-open${y.left < 0 ? " bad" : ""}`} onClick={() => setHow(true)}>{fmtK(Math.abs(y.left))} ›</button>
       <div className="meta">Regular pay saves {fmtPct(y.rate_base)}; target {plan.target}%. Bonus and LTIP are not counted.</div>
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
-      <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
-      {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, in the year and in cash.</div>}
-      <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due this year. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
+      <div className="mo-split"><small>planned {fmtK(y.planned)}{y.projects > 0 && (y.items ? `, ${fmtK(y.projects)} of it project payments` : " in project payments")}</small><small>budget {fmtK(y.budget)}</small></div>
+      {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, {cur.month.startsWith(m.year.label) ? "in the year and in cash" : "in cash"}.</div>}
+      <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due in {m.year.label}. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings target, of total compensation</span><span className="mp-ctl">
@@ -64,6 +87,7 @@ function Spend({ m, plan, setPlan, go }: P) {
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
       <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
     </div>
+    {how && <HowSheet m={all} shown={m} plan={plan} onClose={() => setHow(false)} />}
     <h2>Your plans</h2>
     <div className="card">
       {plan.plans.length === 0 && <div className="meta">No plans yet.</div>}
@@ -440,10 +464,13 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
 
 export default function MoneyPlan(props: P & { initial?: View }) {
   const [view, setView] = useState<View>(props.initial ?? "spend");
+  const [year, setYear] = useState(() => defaultPlanYear(props.m));
+  const planned = planFor(props.m, year);
   return <div className="mp">
     <Seg label="Plan views" value={view} opts={VIEWS} set={setView} />
-    {view === "spend" && <Spend {...props} />}
-    {view === "bal" && <Balance {...props} />}
+    {props.m.next_year && (view === "spend" || view === "bal") && <Seg label="Plan year" value={year} opts={[["this", props.m.year.label], ["next", props.m.next_year.label]]} set={setYear} />}
+    {view === "spend" && <Spend {...props} m={planned} all={props.m} />}
+    {view === "bal" && <Balance {...props} m={planned} />}
     {view === "tax" && <Tax {...props} />}
     {view === "mix" && <Mix {...props} />}
     {view === "out" && <Outlook {...props} openNetWorth={() => setView("nw")} />}

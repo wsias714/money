@@ -143,6 +143,7 @@ export interface MoneyFile {
     // on its own (401(k) and HSA from pay, employer deposits, reinvested taxable income) and the mortgage principal held neutral. Absent in an older file.
     comp_regular?: number; auto_saved?: number; principal_neutral?: number;
   };
+  next_year?: MoneyFile["year"];          // the year after, on the same basis, for the Plan screen's year switch; absent in an older file
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
     // added 12-09 (the desk's src/tax_levers.py): thresholds, what extra income costs, the options and the assumptions. Absent in an older file.
     thresholds?: TaxThreshold[]; what_if?: { ordinary: TaxWhatIf[]; gain: TaxWhatIf[] }; options?: TaxOptions; assumptions?: TaxAssumption[];
@@ -217,7 +218,8 @@ export interface PlanState {
 export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number; free: number;
   projects: number;   // project payments in the month
   money_in: number }  // expected project money in up to this month: never in cash
-export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number }
+export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number;
+  auto: number; neutral: number; goal: number; items: number; projects: number }   // budget = income + auto - neutral - goal - usual; planned = items + projects
 export interface BalanceResult { solo: [number[], number[]]; mid: number[]; share: [number, number]; income: number; short: boolean }
 export interface AllocFlag { id: string; text: string }
 
