@@ -288,3 +288,12 @@ test("the plan year switches to next year from October and counts its project pa
   const y = yearSummary(planFor(file, "next"), { target: 10, plans: [] } as unknown as PlanState);
   assert.deepEqual([y.income, y.projects, y.planned, y.budget, y.left], [110000, 9000, 9000, 19000, 10000]);
 });
+
+test("a whole-year file adds nothing of the month in progress and sets no one-off pay aside", () => {
+  const parts = { salary: 1, bonus: 1, ltip: 1, ncpt: 1, awt: 1, invest: 1, employer: 1, taxes: 1, health: 1, ncpt_source: "plan" };
+  const file = { current: { month: "2030-12", income_net: 50000, spend: 4000, lump_net: 40000 },
+    year: { label: "2030", income_net: 300000, lump_net: 0, usual_spend: 150000, saved_base: 150000, rate_base: 0.5, comp_regular: 400000, auto_saved: 60000, principal_neutral: 20000, parts } } as unknown as MoneyFile;
+  assert.equal(oneOffPay(file), 0);
+  const y = yearSummary(file, { target: 25, plans: [] } as unknown as PlanState);
+  assert.deepEqual([y.income, y.usual, y.budget, y.rate_base], [300000, 150000, 90000, 0.475]);
+});

@@ -145,6 +145,7 @@ export const isThisMonth = (m: MoneyFile, x: PlanItem): boolean => !!m.current?.
 /** One-off pay (bonus, LTIP, extra payments) in the plan year, after tax: what has landed plus what is still due this month. The
     planner leaves it out (it is forecasting); Outlook shows it. */
 export function oneOffPay(m: MoneyFile): number {
+  if (m.year?.parts) return 0;   // the whole-year figures already count it
   const cur = restOfMonth(m);
   const label = String(m.year?.label ?? "");
   return num(m.year?.lump_net) + (!!label && cur.month.startsWith(label) ? cur.lump : 0);
@@ -156,7 +157,7 @@ export function oneOffPay(m: MoneyFile): number {
 export function planYearBase(m: MoneyFile): { income: number; usual: number } {
   const cur = restOfMonth(m);
   const label = String(m.year?.label ?? "");
-  const curInYear = !!label && cur.month.startsWith(label);
+  const curInYear = !m.year?.parts && !!label && cur.month.startsWith(label);
   return { income: num(m.year?.income_net) - num(m.year?.lump_net) + (curInYear ? cur.income - cur.lump : 0), usual: num(m.year?.usual_spend) + (curInYear ? cur.spend : 0) };
 }
 

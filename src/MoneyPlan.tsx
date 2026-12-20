@@ -2,7 +2,7 @@
    lib/moneyEngine.ts; this file only draws and edits the plan state (held by the Money shell until sent). */
 import { useState } from "react";
 import "./MoneyPlan.css";
-import type { MoneyFile, PlanState, YearSummary } from "./lib/moneyTypes.ts";
+import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
 import {
   activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, planFor, defaultPlanYear, projectsInYear, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
@@ -30,20 +30,36 @@ function Seg<T extends string | number>({ value, opts, set, label }: { value: T;
   </div>;
 }
 
-/** Every line behind "left to spend", this year beside next, and the project payments counted in it. */
-function HowSheet({ m, shown, plan, onClose }: { m: MoneyFile; shown: MoneyFile; plan: PlanState; onClose: () => void }) {
-  const years = (m.next_year ? [m, planFor(m, "next")] : [m]).map((x) => ({ label: x.year.label, y: yearSummary(x, plan) }));
-  const rows: [string, (y: YearSummary) => number][] = [
-    ["Regular take-home pay", (y) => y.income], ["Saved before it reaches the bank", (y) => y.auto], ["Mortgage principal, not counted", (y) => -y.neutral],
-    ["Usual spending", (y) => -y.usual], [`${plan.target}% savings target`, (y) => -y.goal], ["Your plans", (y) => -y.items], ["Project payments", (y) => -y.projects]];
-  const paid = projectsInYear(shown);
+/** The whole year line by line, this year beside next, from pay before tax down to what is over or short of the target. */
+function HowSheet({ m, shown, plan, onClose, go }: { m: MoneyFile; shown: MoneyFile; plan: PlanState; onClose: () => void; go?: (g: Go) => void }) {
+  const years = (m.next_year ? [m, planFor(m, "next")] : [m]).map((x) => {
+    const y = yearSummary(x, plan), p = x.year.parts;
+    const before = p ? p.salary + p.ltip + p.bonus + p.ncpt + p.awt + p.invest + p.employer : 0;
+    const spent = y.usual + (p?.health ?? 0), saved = before - (p?.taxes ?? 0) - spent - y.neutral - y.planned;
+    return { label: x.year.label, y, p, before, spent, saved };
+  });
+  type Col = (typeof years)[number];
+  const whole = years.every((c) => c.p);
+  const rows: [string, (c: Col) => number, string?][] = whole ? [
+    ["Salary", (c) => c.p!.salary], ["LTIP, paid in March", (c) => c.p!.ltip], ["Cash bonus, paid Dec 31", (c) => c.p!.bonus],
+    ["NCPT pay and 401(k)", (c) => c.p!.ncpt], ["AWT net", (c) => c.p!.awt], ["Dividends and interest", (c) => c.p!.invest],
+    ["Employer 401(k) and HSA", (c) => c.p!.employer], ["Total before tax", (c) => c.before, "sum"],
+    ["Taxes", (c) => -c.p!.taxes], ["After tax", (c) => c.before - c.p!.taxes, "sum"],
+    ["Spending and health premiums", (c) => -c.spent], ["Mortgage principal, not counted", (c) => -c.y.neutral],
+    ["Your plans", (c) => -c.y.items], ["Project payments", (c) => -c.y.projects], ["Saved", (c) => c.saved, "sum"],
+    [`${plan.target}% savings target`, (c) => -c.y.goal],
+  ] : [
+    ["Regular take-home pay", (c) => c.y.income], ["Saved before it reaches the bank", (c) => c.y.auto], ["Mortgage principal, not counted", (c) => -c.y.neutral],
+    ["Usual spending", (c) => -c.y.usual], [`${plan.target}% savings target`, (c) => -c.y.goal], ["Your plans", (c) => -c.y.items], ["Project payments", (c) => -c.y.projects]];
+  const paid = projectsInYear(shown), source = shown.year.parts?.ncpt_source;
   return <Sheet title={`How ${shown.year.label} is worked out`} onClose={onClose}>
     <table className="mp-how">
       <thead><tr><th />{years.map((c) => <th key={c.label}>{c.label}</th>)}</tr></thead>
-      <tbody>{rows.map(([name, f]) => <tr key={name}><td>{name}</td>{years.map((c) => <td key={c.label}>{fmtK(f(c.y))}</td>)}</tr>)}</tbody>
-      <tfoot><tr><td>Left (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
+      <tbody>{rows.map(([name, f, kind]) => <tr key={name} className={kind}><td>{name}</td>{years.map((c) => <td key={c.label}>{fmtK(f(c))}</td>)}</tr>)}</tbody>
+      <tfoot><tr><td>Over (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
     </table>
-    <p className="note">Bonus and LTIP are left out of both. Next year is the desk's forecast: salary from the pay grid, NCPT pay from its payroll plan.</p>
+    {whole && <p className="note">Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : "a placeholder forecast: NCPT has not published a plan for it"}.</p>}
+    {go && <div className="row"><button onClick={() => go({ tab: "spending" })}>Spending ›</button><button onClick={() => go({ tab: "invest" })}>NCPT and AWT ›</button></div>}
     <h2>Project payments in {shown.year.label}</h2>
     <div className="card">
       {paid.length === 0 && <div className="meta">None.</div>}
@@ -70,24 +86,24 @@ function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
   const lastM = Math.max(0, rows.length - 1);
   return <>
     <div className="card">
-      <div className="meta">{y.left < 0 ? `Regular pay is short of your ${plan.target}% savings target in ${m.year.label} by` : `Room in ${m.year.label} after your ${plan.target}% savings target, regular pay only`}</div>
+      <div className="meta">{y.left < 0 ? `${m.year.parts ? "All pay" : "Regular pay"} is short of your ${plan.target}% savings target in ${m.year.label} by` : `Room in ${m.year.label} after your ${plan.target}% savings target${m.year.parts ? "" : ", regular pay only"}`}</div>
       <button className={`mp-big mp-open${y.left < 0 ? " bad" : ""}`} onClick={() => setHow(true)}>{fmtK(Math.abs(y.left))} ›</button>
-      <div className="meta">Regular pay saves {fmtPct(y.rate_base)}; target {plan.target}%. Bonus and LTIP are not counted.</div>
+      <div className="meta">{m.year.parts ? `Saves ${fmtPct(y.rate_base)} of total pay; target ${plan.target}%.` : `Regular pay saves ${fmtPct(y.rate_base)}; target ${plan.target}%. Bonus and LTIP are not counted.`}</div>
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}{y.projects > 0 && (y.items ? `, ${fmtK(y.projects)} of it project payments` : " in project payments")}</small><small>budget {fmtK(y.budget)}</small></div>
-      {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, {cur.month.startsWith(m.year.label) ? "in the year and in cash" : "in cash"}.</div>}
-      <div className="meta">Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning.{oneOff > 0 && <> {fmtK(oneOff)} after tax is due in {m.year.label}. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
+      {!m.year.parts && (cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, {cur.month.startsWith(m.year.label) ? "in the year and in cash" : "in cash"}.</div>}
+      <div className="meta">{m.year.parts ? "All pay in the year it lands: salary, the March LTIP, the December 31 cash bonus, NCPT and AWT." : "Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning."}{oneOff > 0 && <> {fmtK(oneOff)} after tax is due in {m.year.label}. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings target, of total compensation</span><span className="mp-ctl">
         <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
         <b>{plan.target}%</b>
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
-      <div className="mp-line"><span>{m.year.label} saved of total compensation, regular pay only</span><b>{fmtPct(y.rate_base)}</b></div>
+      <div className="mp-line"><span>{m.year.label} saved of total compensation{m.year.parts ? "" : ", regular pay only"}</span><b>{fmtPct(y.rate_base)}</b></div>
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
       <div className="meta">{plan.use ? "Your Balance budgets are in use." : "Usual spending is in use. Set everyday budgets in Balance."}</div>
     </div>
-    {how && <HowSheet m={all} shown={m} plan={plan} onClose={() => setHow(false)} />}
+    {how && <HowSheet m={all} shown={m} plan={plan} go={go} onClose={() => setHow(false)} />}
     <h2>Your plans</h2>
     <div className="card">
       {plan.plans.length === 0 && <div className="meta">No plans yet.</div>}

@@ -142,6 +142,9 @@ export interface MoneyFile {
     // 12-09: the plan year on the headline basis (the desk's src/phone_export.py): a regular year of total compensation (before tax, principal neutral), the saving that happens
     // on its own (401(k) and HSA from pay, employer deposits, reinvested taxable income) and the mortgage principal held neutral. Absent in an older file.
     comp_regular?: number; auto_saved?: number; principal_neutral?: number;
+    // 12-20: the whole year, every dollar in the year it is paid (bonus and LTIP included). With it, the fields above are whole-year figures,
+    // nothing of the month in progress is added, and no one-off pay is set aside.
+    parts?: { salary: number; bonus: number; ltip: number; ncpt: number; awt: number; invest: number; employer: number; taxes: number; health: number; ncpt_source: string };
   };
   next_year?: MoneyFile["year"];          // the year after, on the same basis, for the Plan screen's year switch; absent in an older file
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];

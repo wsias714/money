@@ -109,3 +109,4 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-how td:first-child, .mp-how th:first-child { text-align: left; padding-left: 0; }
 .mp-how tfoot td { font-weight: 700; border-bottom: 0; }
 .mp-line > b { white-space: nowrap; }
+.mp-how tr.sum td { font-weight: 700; }
