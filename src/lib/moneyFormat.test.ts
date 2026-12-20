@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { centsSaved, cashState, fmtK, fmtSigned, freeToPlan, headerLine, investmentsToCheck, savedSpent, shortDate, taxRoomUnused, vsUsual, waterfallSteps } from "./moneyFormat.ts";
+import { centsSaved, cashState, fmtK, fmtSigned, headerLine, shortDate, vsUsual, waterfallSteps } from "./moneyFormat.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 // Every figure here is invented.
@@ -34,17 +34,7 @@ test("header line names the weekday and build time", () => {
   assert.equal(shortDate("2026-01-05"), "Jan 5");
 });
 
-test("scorecard helpers", () => {
-  assert.deepEqual(savedSpent(m), [50, 50]);   // from the two amounts, whatever unit rate_base is in
-  assert.deepEqual(savedSpent({ ...m, year: { ...m.year, income_net: 200000, usual_spend: 197760, rate_base: 1.12 } }), [1, 99]);   // a 1.1 percent rate must not read as 110%
-  assert.deepEqual(savedSpent({ ...m, year: { ...m.year, income_net: 0 } }), [0, 100]);
-  // what is still due this month (the month-end bonus) is part of the year: 200k + 100k pay in, 197.76k + 8k out
-  const withCur = { ...m, year: { ...m.year, label: "2026", income_net: 200000, usual_spend: 197760 }, current: { month: "2026-12", income_net: 100000, spend: 8000 } };
-  assert.deepEqual(savedSpent(withCur), [31, 69]);
-  assert.equal(freeToPlan(m), 1000 * 0.8 - 500 - 50);
-  assert.equal(taxRoomUnused(m), 60);
-  const inv = investmentsToCheck(m);
-  assert.equal(inv.count, 3); // stocks and bonds 10 points off, one account heavy in cash
+test("cash below the floor is called out", () => {
   assert.equal(cashState(m), "below");
 });
 
@@ -80,10 +70,4 @@ test("vsUsual follows the band it is given", () => {
   assert.deepEqual(vsUsual(125, 100), { state: "above", pct: 25 });                      // the default 20 percent band
   assert.deepEqual(vsUsual(125, 100, 30), { state: "usual", pct: 0 });
   assert.deepEqual(vsUsual(70, 100, 25), { state: "below", pct: 30 });
-});
-
-test("investmentsToCheck reads the plan's drift and idle-cash assumptions", () => {
-  const n = (over: object) => investmentsToCheck({ ...m, plan: { ...m.plan, ...over } as typeof m.plan }).count;
-  const base = n({});
-  assert.ok(n({ drift_pts: 50, cash_pct: 100 }) < base);
 });

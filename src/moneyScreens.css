@@ -54,3 +54,33 @@
 .mo-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 6px; }
 .mo-filters .ans { margin: 0; width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
 .mo-found { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+
+/* Home: donut, savings bars, money in, plan changes */
+.sl0 { --sl: #2a78d6; } .sl1 { --sl: #1f9d8a; } .sl2 { --sl: #c58a1d; } .sl3 { --sl: #8a63c9; } .sl4 { --sl: #d0605a; } .sl5 { --sl: #9aa4b6; }
+.mo-where { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; }
+.mo-donut { width: 132px; height: 132px; flex: none; }
+.mo-donut .sl { fill: none; stroke: var(--sl); stroke-width: 22; }
+.mo-donut text { fill: var(--ink); font: 700 16px var(--head); }
+.mo-legend { flex: 1; min-width: 0; }
+.mo-legend button { display: flex; justify-content: space-between; gap: 6px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 13px; text-align: left; }
+.mo-legend button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; background: var(--sl); }
+.money-app .mo-card-tap { display: block; width: 100%; text-align: left; color: var(--ink); }
+.mo-rate { font: 700 30px var(--head); }
+.mo-rate-chart { display: block; width: 100%; margin: 6px 0; }
+.mo-rate-chart .bar { fill: var(--line); }
+.mo-rate-chart .bar.cur { fill: var(--accent); }
+.mo-rate-chart .lump { fill: var(--muted); }
+.mo-rate-chart .year { stroke: var(--muted); }
+.mo-rate-chart .target { stroke: var(--ok); stroke-dasharray: 4 3; }
+.mo-rate-chart text { fill: var(--muted); font-size: 9px; }
+.mo-in { color: var(--ok); font-weight: 600; }
+.mo-stack { display: block; width: 100%; height: 10px; margin: 6px 0; }
+.mo-stack rect { fill: var(--sl); }
+.mo-sub { margin-top: 10px; }
+.mo-change { align-items: center; }
+.mo-go { flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
+.mo-row > .mo-split { flex: 1; min-width: 0; align-items: center; }
+.mo-who { min-width: 0; }
+.mo-who > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-seg + .mo-where { margin-top: 8px; }

@@ -1,0 +1,60 @@
+/** What the Home screen's cards show, worked out from the desk's file. No DOM here, so node can test it. */
+import type { MoneyFile } from "./moneyTypes.ts";
+
+export type Window = "30" | "90" | "365";
+export interface Slice { name: string; value: number; charges: { d: string; a: number; v: string }[]; parts: { name: string; value: number }[] }
+
+/** The fixed payments the "without mortgage and childcare" view leaves out (the desk's sub-category names). */
+export const FIXED = ["Mortgage", "Nanny Payment"];
+const OTHER = ["Other", "Other adjustments"];
+
+/** Spending by category for a window: the biggest `top` named, the rest as Other. Null when the file has nothing for it.
+ *  30 days comes with its charges; 3 and 12 months are the desk's monthly averages times the months. */
+export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top = 5): { total: number; slices: Slice[] } | null {
+  const c = m.savings_review?.composition;
+  let rows: { name: string; value: number; charges: Slice["charges"] }[];
+  if (window === "30") {
+    if (!c?.d30) return null;
+    rows = c.d30.rows.map((r) => ({ name: r.name, value: r.a, charges: r.rows }));
+  } else {
+    if (!c) return null;
+    const months = window === "90" ? 3 : 12, key = window === "90" ? "m3" : "m12";
+    rows = [...c.needs, ...c.disc].map((r) => ({ name: r.name, value: r[key] * months, charges: [] }));
+  }
+  const byName = new Map<string, Slice>();
+  for (const r of rows) {
+    if (flexOnly && FIXED.includes(r.name)) continue;
+    const name = OTHER.includes(r.name) ? "Other" : r.name;
+    const s = byName.get(name) ?? { name, value: 0, charges: [], parts: [] };
+    s.value += r.value;
+    s.charges.push(...r.charges);
+    byName.set(name, s);
+  }
+  const all = [...byName.values()].filter((s) => s.value >= 1).sort((a, b) => b.value - a.value);
+  const named = all.filter((s) => s.name !== "Other"), head = named.slice(0, top);
+  const rest = [...named.slice(top), ...all.filter((s) => s.name === "Other")];
+  if (rest.length) head.push({ name: "Other", value: rest.reduce((t, s) => t + s.value, 0), charges: rest.flatMap((s) => s.charges),
+    parts: rest.map((s) => ({ name: s.name, value: s.value })) });
+  return { total: head.reduce((t, s) => t + s.value, 0), slices: head };
+}
+
+type Month = NonNullable<MoneyFile["savings_review"]>["monthly"][number];
+
+/** The savings rate of the last 3 full months, against the last 12: saved over total pay, summed before dividing. */
+export function savingsWindow(rows: Month[]) {
+  const year = rows.slice(-12);
+  const rate = (xs: Month[]) => {
+    const den = xs.reduce((s, r) => s + r.den, 0);
+    return den > 0 ? xs.reduce((s, r) => s + r.saved, 0) / den : null;
+  };
+  const rate3 = rate(year.slice(-3)), rate12 = rate(year);
+  if (year.length < 3 || rate3 == null || rate12 == null) return null;
+  return { rate3, rate12, months: year.map((r, i) => ({ month: r.month, rate: r.den > 0 ? r.saved / r.den : 0, lump: r.lump, last3: i >= year.length - 3 })) };
+}
+
+/** The charges of the last `days` days, newest first, transfers left out. The window ends at the file's date, or at a newer charge. */
+export function recentDays<T extends { date: string; category: string }>(recent: T[], through: string, days = 7): T[] {
+  const end = recent.reduce((latest, r) => (r.date > latest ? r.date : latest), through.slice(0, 10));
+  const start = new Date(Date.parse(`${end}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  return recent.filter((r) => r.category !== "Transfer" && r.date >= start && r.date <= end).sort((a, b) => b.date.localeCompare(a.date));
+}

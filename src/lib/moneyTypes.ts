@@ -54,7 +54,8 @@ export interface SavingsReview {
   measures: { t12: SrRates; typical: SrRates; typical_months: number };
   monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean; ltip_award?: number; collected?: number }[];
   match: number; employer: number; ltip_award?: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
-  composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[] };
+  composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[]; d30?: { from: string; to: string; rows: { name: string; a: number; rows: { d: string; a: number; v: string }[] }[] } };
+  money_in?: { from: string; to: string; month: string; deposits: { name: string; a: number }[]; monthly: { name: string; a: number }[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
   // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
   tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;

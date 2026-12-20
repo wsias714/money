@@ -12,7 +12,8 @@ import { TabBar, TABS, Title } from "./Chrome.tsx";
 import type { Go, Tab } from "./Chrome.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { moneyWarnings } from "./lib/moneyWarnings.ts";
-import { MoneyOverview, MoneyOverviewBody } from "./MoneyOverview.tsx";
+import { MoneyOverview } from "./MoneyOverview.tsx";
+import { MoneyOverviewBody } from "./MoneyHome.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
 import { MoneyInvest } from "./MoneyInvest.tsx";
@@ -63,7 +64,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
             </div>}
           </div>
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} file={file} plan={plan} reviewCount={reviewItems(data, normalMerchants).length} onGo={go} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={reviewItems(data, normalMerchants).length} onGo={go} />}
       </>}
     </div>
     <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, normalMerchants).length }} />

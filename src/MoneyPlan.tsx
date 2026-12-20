@@ -47,8 +47,9 @@ function Spend({ m, plan, setPlan, go }: P) {
   const lastM = Math.max(0, rows.length - 1);
   return <>
     <div className="card">
-      <div className="meta">Left to spend on extras in {m.year.label}</div>
-      <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(y.left)}</div>
+      <div className="meta">{y.left < 0 ? `Regular pay is short of your ${plan.target}% savings target in ${m.year.label} by` : `Room in ${m.year.label} after your ${plan.target}% savings target, regular pay only`}</div>
+      <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(Math.abs(y.left))}</div>
+      <div className="meta">Regular pay saves {fmtPct(y.rate_base)}; target {plan.target}%. Bonus and LTIP are not counted.</div>
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
       {(cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, in the year and in cash.</div>}

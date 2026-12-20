@@ -39,6 +39,39 @@ function Holdings({ rows, total }: { rows: { name: string; value: number }[]; to
 
 const OLD_DAYS = 45;   // a balance older than this is called out
 
+/** A business, by what it paid the household each month (the household's own view of it; the business's books stay in its app). */
+function BusinessSheet({ b, m, onClose, onGo }: { b: MoneyFile["businesses"][number]; m: MoneyFile; onClose: () => void; onGo: (g: Go) => void }) {
+  const key = /ncpt/i.test(b.name) ? "ncpt" : /awt/i.test(b.name) ? "awt" : null;
+  const rows = (m.monthly ?? []).map((r) => ({ month: r.month, v: key ? r[key] : 0 }));
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  const label = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return <Sheet title={b.name} onClose={onClose}>
+    <div className="card flush">
+      <div className="mo-row"><span className="t">Net cash flow, year to date</span><span className="mo-num">{fmtFull(b.ytd_net)}</span></div>
+      <div className="mo-row"><span className="t">Net cash flow, last 12 months</span><b className="mo-num">{fmtFull(b.net_cash_flow_12m)}</b></div>
+    </div>
+    {key && rows.length > 0 && <><h2>{key === "ncpt" ? "Paid to the household" : "Rental, net to the household"}<small>tap a month</small></h2>
+      <div className="card flush">{rows.map((r) => <button key={r.month} className="mo-step tap" onClick={() => { onClose(); onGo({ tab: "spending", flow: "flow", month: r.month }); }} aria-label={`${label(r.month)}: ${fmtFull(r.v)}. Open the month`}>
+        <div className="mo-split"><span>{label(r.month)}</span><span className="mo-num">{fmtFull(r.v)}</span></div>
+        <Bar value={r.v} max={max} label={`${label(r.month)} ${fmtFull(r.v)}`} /></button>)}</div></>}
+    <p className="note">{key === "ncpt" ? "Totals only: the practice's transactions stay in the NCPT accounting app." : "Defined by the AWT books: rent less costs, mortgage interest only, property tax spread over the year, capital items depreciated."}</p>
+  </Sheet>;
+}
+
+/** What each business paid the household; on Invest beside the rental since 12-19. */
+function Businesses({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
+  const [biz, setBiz] = useState<MoneyFile["businesses"][number] | null>(null);
+  if (!m.businesses.length) return null;
+  return <>
+    <h2>Businesses<small>totals only</small></h2>
+    <div className="card flush">{m.businesses.map((b) => <button className="mo-row tap" key={b.name} onClick={() => setBiz(b)} aria-label={`${b.name}: year to date ${fmtK(b.ytd_net)}, 12 months ${fmtK(b.net_cash_flow_12m)}. Open`}>
+      <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · year to date {fmtK(b.ytd_net)}</span></span>
+      <span className="mo-num">{fmtK(b.net_cash_flow_12m)}<span className="meta"> 12 mo</span></span></span>
+    </button>)}</div>
+    {biz && <BusinessSheet b={biz} m={m} onClose={() => setBiz(null)} onGo={(g) => go?.(g)} />}
+  </>;
+}
+
 /** Invest: what is held, where it sits, what to check. Every figure ties to the desk's Investments tab. */
 type RentalYear = NonNullable<MoneyFile["rental_books"]>["years"][number];
 /** One month's payments on the income or the expense side, from the year's categories (so adjustments stay with their own side). */
@@ -95,6 +128,7 @@ export function MoneyInvest({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
         </Sheet>;
       })()}
     </>}
+    <Businesses m={m} go={go} />
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Total invested</span><b>{big(inv.total)}</b><em>brokerage, 401(k), IRA, UTMA, RSUs</em></div>
       <div className="mo-tile"><span>12-month change</span><b className={up ? "up" : "down"}>{up ? "+" : "\u2212"}{fmtK(Math.abs(inv.change_12m))}</b><em>{(Math.abs(inv.change_pct) * 100).toFixed(1)}%, includes contributions</em></div>

@@ -1,6 +1,6 @@
 // Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
 import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
-import { assume, planYearBase, yearSummary } from "./moneyEngine.ts";
+
 
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
@@ -29,38 +29,6 @@ export function headerLine(dataThrough: string, builtAt: string): string {
   const b = new Date(builtAt);
   const time = Number.isNaN(b.getTime()) ? "" : `${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}`;
   return time ? `through ${day}, built ${time}` : `through ${day}`;
-}
-
-/** Saved vs spent split of the plan year's after-tax pay, as whole percents [saved, spent]. Worked out from the two
-    amounts: the file's own rate_base is a percent while the engine's is a fraction, and 1.1 (percent) read as a fraction is 110%. */
-export function savedSpent(m: MoneyFile): [number, number] {
-  const { income: inc, usual } = planYearBase(m);
-  const s = inc > 0 ? Math.max(0, Math.min(100, Math.round(((inc - usual) / inc) * 100))) : 0;
-  return [s, 100 - s];
-}
-
-/** Budget left in the plan year: after-tax income less the savings target, usual spending and plans that are on. */
-export function freeToPlan(m: MoneyFile): number {
-  return yearSummary(m, m.plan).left;   // one rule for the tile and the Plan screen: plan-year plans only, budgets in force
-}
-
-/** Tax-advantaged room not yet planned, summed over accounts (never negative per row). */
-export const taxRoomUnused = (m: MoneyFile) => m.tax.room.reduce((s, r) => s + Math.max(0, r.limit - r.planned), 0);
-
-/** Asset classes off their target mix by the drift threshold, plus accounts holding too much cash. */
-export function investmentsToCheck(m: MoneyFile): { count: number; items: string[] } {
-  const { classes, accounts } = m.allocation;
-  const { drift, cash } = assume(m);
-  const total = classes.reduce((s, c) => s + c.value, 0);
-  const items: string[] = [];
-  if (total > 0) for (const c of classes) {
-    const target = m.plan.mix_targets[c.name];
-    if (target == null) continue;
-    const pct = (c.value / total) * 100;
-    if (Math.abs(pct - target) >= drift) items.push(`${c.name} ${Math.round(pct)}% vs ${target}% target`);
-  }
-  for (const a of accounts) if (a.cash_pct >= cash) items.push(`${a.label} ${Math.round(a.cash_pct)}% cash`);
-  return { count: items.length, items };
 }
 
 export type CashState = "below" | "within" | "above";
