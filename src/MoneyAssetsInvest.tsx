@@ -7,7 +7,7 @@ import { shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import type { AssetsCtx } from "./MoneyAssetsDrill.tsx";
 import { LineChart, Row, Seg, fmtFull, fmtK, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
-import { monthLabel } from "./lib/moneyAssets.ts";
+import { closesLabel, monthLabel } from "./lib/moneyAssets.ts";
 
 export type Lens = "acct" | "fund" | "type";
 const OLD_DAYS = 45;
@@ -68,7 +68,7 @@ export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsC
       <div className="as-pad"><Seg value={lens} options={[["acct", "By account"], ["fund", "By holding"], ["type", "By type"]]} onPick={setLens} label="Group holdings" /></div>
       <div className="as-grid three head"><span>{lens === "acct" ? "Account" : lens === "fund" ? "Holding" : "Type"}</span><span>Value</span><span>{short ? "Gain" : "1-yr gain"}</span><span>Yield</span></div>
       {lens === "acct" && accts.map((a, i) => <button key={i} className="as-grid three" onClick={() => open(`acct:${i}`)} aria-label={`${acctName(a)}: ${fmtFull(a.value)}. Open`}>
-        <span>{acctName(a)}<small>{total > 0 ? Math.round((a.value / total) * 100) : 0}% of total{a.days_old > OLD_DAYS ? ` · ${a.days_old} days old` : ""}</small></span><span>{fmtK(a.value)}</span>
+        <span>{acctName(a)}<small>{total > 0 ? Math.round((a.value / total) * 100) : 0}% of total{a.tracked ? " · priced daily" : a.days_old > OLD_DAYS ? ` · ${a.days_old} days old` : ""}</small></span><span>{fmtK(a.value)}</span>
         <span className={tone(a.market)}>{a.market == null ? "–" : sk(a.market)}<small>{a.market == null ? "not split" : spc(gainPct(a.market, a.value))}</small></span>
         <span>{a.earns == null || a.value <= 0 ? "–" : pc(a.earns / a.value)}</span></button>)}
       {lens === "fund" && hold.map((h) => <button key={h.key} className="as-grid three" onClick={() => open(`fund:${h.key}`)} aria-label={`${h.name}: ${fmtFull(h.value)}. Open`}>
@@ -91,7 +91,7 @@ export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsC
       <div className="card flush">{m.tax.room.map((r, i) => <button key={r.id} className="mo-step tap" onClick={() => open(`room:${i}`)} aria-label={`${r.label}: ${fmtFull(r.planned)} of ${fmtFull(r.limit)}. Open`}>
         <div className="mo-split"><span>{r.label}</span><span className="mo-num">{fmtFull(r.planned)} of {fmtFull(r.limit)} ›</span></div>
         <Bar value={r.planned} max={r.limit || 1} label={`${r.label} ${fmtFull(r.planned)} of ${fmtFull(r.limit)}`} />
-        {r.note && <div className="meta">{r.note}</div>}</button>)}</div>
+        {(r.due || r.note) && <div className="meta">{[closesLabel(r.due), r.note].filter(Boolean).join(" · ")}</div>}</button>)}</div>
     </>}
 
     <div className="mo-tiles t2">

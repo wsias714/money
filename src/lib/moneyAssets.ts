@@ -267,5 +267,11 @@ export const monthLabel = (ym: string | undefined) => {
   return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m) - 1] ?? m} ${y}`;
 };
 
+/** "closes Apr 15, 2027" for a room row's `due` date (YYYY-MM-DD); "" when the file has none. */
+export const closesLabel = (due: string | undefined): string => {
+  const p = due ? /^(\d{4})-(\d\d)-(\d\d)/.exec(due) : null;
+  return p ? `closes ${monthLabel(`${p[1]}-${p[2]}`).slice(0, 3)} ${Number(p[3])}, ${p[1]}` : "";
+};
+
 /** Is the file new enough to draw the Assets screen's year-over-year figures? */
 export const hasYearAgo = (m: MoneyFile) => !!m.balance_sheet.lines?.some((l) => l.prior != null);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gainOn, bridge, changeOf, earnsVsCosts, holdingRows, idleCash, milestones, perf, perfSeries, projCols, projGroups, rateLadder, resetMonth, sheetGroups, shortHistory, spareTen, totals, totalYield, typeRows, yieldOf } from "./moneyAssets.ts";
+import { closesLabel, gainOn, bridge, changeOf, earnsVsCosts, holdingRows, idleCash, milestones, perf, perfSeries, projCols, projGroups, rateLadder, resetMonth, sheetGroups, shortHistory, spareTen, totals, totalYield, typeRows, yieldOf } from "./moneyAssets.ts";
 import type { BalanceLine, InvAccount, NetWorthPath } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -192,4 +192,11 @@ test("the performance chart counts the same accounts as the performance totals, 
   const b = { ...a, n: 2, series: [null, ...Array(12).fill(100)] } as unknown as InvAccount;
   assert.ok(perfSeries([a]));
   assert.equal(perfSeries([a, b]), null);
+});
+
+test("closesLabel names the day a contribution year's room closes, and is empty for an older file", () => {
+  assert.equal(closesLabel("2027-04-15"), "closes Apr 15, 2027");
+  assert.equal(closesLabel("2026-12-31"), "closes Dec 31, 2026");
+  assert.equal(closesLabel(undefined), "");
+  assert.equal(closesLabel("soon"), "");
 });

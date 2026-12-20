@@ -39,7 +39,9 @@ export interface InvHolding { fund: string; sym: string; cls: string; value: num
 /** One investment account (by kind, never a name). 12-20: `prior` is its balance a year ago; `added` is money put in net of withdrawals and `market` the rest of the change
  *  (dividends included); both are null, with `why`, where the bank feed or ledger is not complete. `series` is 13 month-end values, `by_month` the 12 months of `added`. */
 export interface InvAccount { kind: string; n: number; of: number; value: number; days_old: number; stale: boolean; statement: boolean; cash_pct: number;
-  prior?: number | null; added?: number | null; market?: number | null; why?: string; earns?: number | null; series?: (number | null)[]; by_month?: number[]; holdings?: InvHolding[] }
+  prior?: number | null; added?: number | null; market?: number | null; why?: string; earns?: number | null; series?: (number | null)[]; by_month?: number[]; holdings?: InvHolding[];
+  /** 12-20: valued by the desk each day from the units held and public fund prices (an account with no bank feed); `price_date` is the newest close it used. */
+  tracked?: boolean; price_date?: string }
 /** What moved: a fund's price move or money added to an account, over the last 90 days (`d90`) or since the first holdings reading (`m12`). `inv` indexes `accounts`. */
 export interface InvMove { k: "market" | "added"; label: string; amt: number; pct?: number | null; sym?: string; inv?: number }
 export interface Investments {
@@ -93,7 +95,8 @@ export interface RecurringBill { name: string; amount: number; cadence: "weekly"
 export interface RecurringKind { kind: string; count: number; per_month: number }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
-export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
+/** `due` (12-20): the day the year's room closes (YYYY-MM-DD): Dec 31 for payroll deferrals, the next April 15 for an IRA or an HSA. Absent in an older file. */
+export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string; due?: string }
 export interface TaxThreshold { id: string; label: string; at: number; now: number; gap: number; note: string }
 export interface TaxWhatIf { extra: number; tax: number; rate: number; watch: string }
 export interface TaxAssumption { id: string; label: string; value: string; basis: string; status: "ok" | "refresh" | "watch" }

@@ -6,7 +6,8 @@ import type { Go } from "./Chrome.tsx";
 import type { Sender } from "./Answer.tsx";
 import type { BalanceLine, InvAccount, MoneyFile, NetWorthPath } from "./lib/moneyTypes.ts";
 import { acctName, bridge, debtLines, earnsVsCosts, gainOn, gainPct, holdingRows, idleCash, monthLabel, ownedLines, owedLines, perf, perfSeries, projCols, projDebt, projGroups, resetMonth,
-  rateLadder, sheetGroups, shortHistory, spareTen, totals, typeRows, yieldOf, OWED } from "./lib/moneyAssets.ts";
+  rateLadder, sheetGroups, shortHistory, spareTen, totals, typeRows, yieldOf, OWED, closesLabel } from "./lib/moneyAssets.ts";
+import { shortDate } from "./lib/moneyFormat.ts";
 import type { Basis, IndexedLine } from "./lib/moneyAssets.ts";
 import { LineChart, MonthBars, Row, fmtFull, fmtK, monthsAfter, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 import { HomeValue } from "./MoneyNetWorth.tsx";
@@ -245,9 +246,11 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
       <Card title="Income"><Row title="Dividends and interest" sub={paid ? `${pc(paid.yield)} of its value, part of the market change` : a.earns == null ? "not known for this account" : "paid nothing in 12 months"}
         value={a.earns == null ? "–" : fmtFull(a.earns)} onClick={paid ? () => ctx.open(`divs:${i}`) : undefined} /></Card>
       <Card title="This account">{li >= 0 && <Row title="On the balance sheet" sub={lines[li].group} value={fmtFull(lines[li].value)} onClick={() => ctx.open(`line:${li}`)} />}
-        <Row title="Balance as of" value={`${a.days_old} days ago${a.days_old > 45 ? " (old)" : ""}`} />
+        {a.tracked ? <Row title="Priced" sub="units held times the day's fund prices" value={a.price_date ? shortDate(a.price_date) : "daily"} />
+          : <Row title="Balance as of" value={`${a.days_old} days ago${a.days_old > 45 ? " (old)" : ""}`} />}
         {a.cash_pct >= 1 && <Row title="Held in cash" value={`${a.cash_pct.toFixed(0)}%`} valueSub={fmtFull((a.value * a.cash_pct) / 100)} />}</Card>
       {a.stale && <Note>The desk calls this balance stale. Refresh it from the account's latest statement.</Note>}
+      {a.tracked && <Note>This account has no bank feed. The desk values it every day from the units held and public fund prices, counts deposits from the pay pattern checked against the account's own deposit history, and ties it to the account's site about once a month.</Note>}
     </> };
   }
 
@@ -297,7 +300,8 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
     const r = m.tax.room[Number(arg)];
     if (!r) return null;
     return { title: r.label, body: <>
-      <Card title="This year"><Row title="Put in or planned" value={fmtFull(r.planned)} /><Row title="Limit" value={fmtFull(r.limit)} /><Row title="Room left" sub={r.note} value={fmtFull(Math.max(0, r.limit - r.planned))} /></Card>
+      <Card title="This year"><Row title="Put in or planned" value={fmtFull(r.planned)} /><Row title="Limit" value={fmtFull(r.limit)} /><Row title="Room left" sub={r.note} value={fmtFull(Math.max(0, r.limit - r.planned))} />
+        {r.due && <Row title="Room closes" sub={r.due.endsWith("-12-31") ? "pay deferrals must come out of a paycheck by then" : "contributions for the year can go in until then"} value={closesLabel(r.due).replace("closes ", "")} />}</Card>
       <button className="btn" onClick={() => go({ tab: "plan", sub: "tax" })}>Open the tax plan ›</button></> };
   }
 
