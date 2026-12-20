@@ -33,9 +33,19 @@ export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: n
   principal?: number; employer?: number; rate?: number }   // 12-09: principal (neutral, out of left), employer 401(k)/HSA deposits, and the headline rate (a fraction)
 /** The Invest tab. Accounts are by kind only (no names); checks are the desk's alerts with account names swapped for kinds.
  *  The detail fields (accounts onward) are absent in an older file. */
+/** One holding in an account (12-20). `gain` is the price move since `since` (the first reading in holdings history; it starts 2026-02-22, so until a year of history
+ *  exists it is "since February"); `cost` is the cost basis where the broker gives one; `earns` what it paid in the last 12 full months; `er` the expense ratio, percent. */
+export interface InvHolding { fund: string; sym: string; cls: string; value: number; cost: number | null; er: number | null; earns: number | null; gain: number | null; base?: number | null; since: string }
+/** One investment account (by kind, never a name). 12-20: `prior` is its balance a year ago; `added` is money put in net of withdrawals and `market` the rest of the change
+ *  (dividends included); both are null, with `why`, where the bank feed or ledger is not complete. `series` is 13 month-end values, `by_month` the 12 months of `added`. */
+export interface InvAccount { kind: string; n: number; of: number; value: number; days_old: number; stale: boolean; statement: boolean; cash_pct: number;
+  prior?: number | null; added?: number | null; market?: number | null; why?: string; earns?: number | null; series?: (number | null)[]; by_month?: number[]; holdings?: InvHolding[] }
+/** What moved: a fund's price move or money added to an account, over the last 90 days (`d90`) or since the first holdings reading (`m12`). `inv` indexes `accounts`. */
+export interface InvMove { k: "market" | "added"; label: string; amt: number; pct?: number | null; sym?: string; inv?: number }
 export interface Investments {
   total: number; change_12m: number; change_pct: number; tax_advantaged_ytd: number; dividends_ytd: number; trend_labels: string[]; trend: number[];
-  accounts?: { kind: string; n: number; of: number; value: number; days_old: number; stale: boolean; statement: boolean; cash_pct: number }[];
+  moves?: { d90: InvMove[]; m12: InvMove[]; since: string; from90: string };
+  accounts?: InvAccount[];
   funds?: { fund: string; asset_class: string; value: number; pct: number; gain: number | null }[];
   managers?: { name: string; value: number; pct: number }[];
   checks?: { level: string; kind: string; text: string }[];
@@ -173,7 +183,8 @@ export interface MoneyFile {
   notes?: { items: NoteItem[]; year: { donations: number; miles_awt: number; miles_personal: number; receipts_awt: number; receipts_personal: number; count: number; mileage_rate?: number | null; mileage_deduction_awt?: number | null; rate_confirmed?: boolean } };
   net_worth?: { change_12m: number; trend: number[] };
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number>;
-    lines?: BalanceLine[]; path?: NetWorthPath; notes?: string[] };   // lines, path and notes added 12-08 (absent in an older file)
+    lines?: BalanceLine[]; path?: NetWorthPath; notes?: string[];   // lines, path and notes added 12-08 (absent in an older file)
+    now_month?: string; prior_month?: string };   // 12-20: the months the lines compare (YYYY-MM), a year apart
   businesses: Business[];    // NCPT and AWT totals only
   plan: PlanState;           // saved plan; the editable part
   // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
@@ -232,7 +243,10 @@ export interface TaxDocs { years: TaxDocsYear[]; choices: { key: string; label: 
 
 /** One account on the balance sheet, named by kind (never an account name or number). */
 export interface BalanceLine { line: string; group: string; side: "asset" | "debt"; value: number; basis: string; as_of: string; stale: boolean;
-  detail?: string[]; home?: string; links?: { name: string; url: string }[] }   // detail: a loan's terms; home and links: a home's id and where to read its value
+  detail?: string[]; home?: string; links?: { name: string; url: string }[];   // detail: a loan's terms; home and links: a home's id and where to read its value
+  // 12-20 (the Assets screen): the value a year ago (`prior_est`: estimated, the account had no reading that far back) and 13 month-end values, what the line paid
+  // in 12 months (a loan's interest over the next 12), a loan's rate, the investment account behind it (index into investments.accounts), a home's mortgage line (`rent`: a rental)
+  prior?: number | null; prior_est?: boolean; series?: (number | null)[]; earns?: number | null; rate?: number | null; inv?: number; loan?: string; rent?: boolean }
 /** The 10-year net worth forecast: the last 25 actual months, then 120 forecast months in three cases; the base case split by group. */
 export interface NetWorthPath {
   hist_months: string[]; hist: number[]; months: string[]; start: number; owed_now?: number;

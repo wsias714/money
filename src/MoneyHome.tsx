@@ -19,7 +19,8 @@ const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }>
 
 /** Where a desk insight sends you: the screen the desk named, else the one that explains its id. */
 const insightGo = (x: Insight): Go | null => {
-  const tab = x.go_tab === "spending" || x.go_tab === "plan" || x.go_tab === "invest" || x.go_tab === "activity" || x.go_tab === "overview" ? x.go_tab : null;
+  const named = x.go_tab === "invest" ? "assets" : x.go_tab;   // the desk's older files still say "invest"
+  const tab = named === "spending" || named === "plan" || named === "assets" || named === "activity" || named === "overview" ? named : null;
   if (!tab) return null;
   const sub = x.go_sub === "spend" || x.go_sub === "bal" || x.go_sub === "tax" || x.go_sub === "mix" || x.go_sub === "out" ? x.go_sub : undefined;
   return { tab, sub, cat: x.go_cat };
@@ -149,7 +150,7 @@ function MoneyIn({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
       {x.deposits.map((r) => <button className="mo-row tap" key={r.name} onClick={() => setOpen(r.name)}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}
       {x.deposits.length === 0 && <div className="meta">No pay deposits in these 30 days.</div>}
       {x.monthly.length > 0 && <><div className="meta mo-sub">Also, in {new Date(`${x.month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" })} (last full month)</div>
-        {x.monthly.map((r) => <button className="mo-row tap" key={r.name} onClick={() => onGo(r.name.startsWith("Rental") ? { tab: "invest" } : { tab: "spending", flow: "invest" })}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}</>}
+        {x.monthly.map((r) => <button className="mo-row tap" key={r.name} onClick={() => onGo(r.name.startsWith("Rental") ? { tab: "assets", view: "bs" } : { tab: "spending", flow: "invest" })}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}</>}
     </div>
     {open != null && <Sheet title={open || "Pay deposits"} onClose={() => setOpen(null)}>
       <div className="card flush"><Charges rows={x.deposits.filter((r) => !open || r.name === open).flatMap((r) => r.rows ?? [])} /></div>

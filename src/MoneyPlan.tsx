@@ -59,7 +59,7 @@ function HowSheet({ m, shown, plan, onClose, go }: { m: MoneyFile; shown: MoneyF
       <tfoot><tr><td>Over (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
     </table>
     {whole && <p className="note">Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : "a placeholder forecast: NCPT has not published a plan for it"}.</p>}
-    {go && <div className="row"><button onClick={() => go({ tab: "spending" })}>Spending ›</button><button onClick={() => go({ tab: "invest" })}>NCPT and AWT ›</button></div>}
+    {go && <div className="row"><button onClick={() => go({ tab: "spending" })}>Spending ›</button><button onClick={() => go({ tab: "assets", view: "bs" })}>NCPT and AWT ›</button></div>}
     <h2>Project payments in {shown.year.label}</h2>
     <div className="card">
       {paid.length === 0 && <div className="meta">None.</div>}
@@ -330,7 +330,7 @@ function Tax({ m, plan, setPlan, go, send, can }: P) {
       </div>
       {room.note && <p className="note">{room.note}</p>}
       <p className="note">Contributions the desk has seen in the ledger count as put in. Money for a year can often still go in until the tax deadline, so check the account's own rules before relying on the open room.</p>
-      <div className="row"><button onClick={() => { setRoom(null); go?.({ tab: "invest" }); }}>Open Invest ›</button><button onClick={() => { setRoom(null); go?.({ tab: "plan", sub: "nw" }); }}>Balance sheet ›</button></div>
+      <div className="row"><button onClick={() => { setRoom(null); go?.({ tab: "assets", view: "inv" }); }}>Open Assets ›</button><button onClick={() => { setRoom(null); go?.({ tab: "assets", view: "bs" }); }}>Balance sheet ›</button></div>
     </Sheet>}
   </>;
 }
@@ -474,7 +474,7 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
         <div className="row"><button onClick={() => { setWalk(null); go?.({ tab: "spending", flow: "flow" }); }}>Income and outflows behind it ›</button></div>
       </Sheet>;
     })()}
-    <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.{go && m.balance_sheet.lines ? <> <button className="lnk" onClick={() => go({ tab: "plan", sub: "nw" })}>Every account and the 10-year forecast ›</button></> : null}</p>
+    <p className="note">The forecast is built on the desk; your plans and budgets are taken off its cash and net worth here. An estimate.{go && m.balance_sheet.lines ? <> <button className="lnk" onClick={() => go({ tab: "assets", view: "proj" })}>Every account and the 10-year forecast ›</button></> : null}</p>
   </>;
 }
 

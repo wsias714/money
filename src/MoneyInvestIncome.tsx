@@ -63,7 +63,7 @@ function DetailSheet({ d, onClose, go }: { d: Detail; onClose: () => void; go?: 
       <div className="mo-split"><span>{monthName(mo)}</span><span className="mo-num">{fmtFull(d.series[i] ?? 0)}</span></div>
       <Bar value={d.series[i] ?? 0} max={max} label={`${monthName(mo)} ${fmtFull(d.series[i] ?? 0)}`} /></div>)}</div>
     <p className="note">{d.sub} {q[3]}</p>
-    {go && <button className="lnk" onClick={() => { onClose(); go({ tab: "invest" }); }}>Open Invest ›</button>}
+    {go && <button className="lnk" onClick={() => { onClose(); go({ tab: "assets", view: "inv" }); }}>Open Assets ›</button>}
   </Sheet>;
 }
 

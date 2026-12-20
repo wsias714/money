@@ -34,7 +34,7 @@ function Chart({ hist, series, sel, histN }: { hist: number[]; series: { key: st
 }
 
 /** Read a home's value on Zillow or Redfin (the links open the home's own page), type it here: the desk dates it today and every figure follows. */
-function HomeValue({ l, send, can }: { l: BalanceLine; send?: Sender; can: boolean }) {
+export function HomeValue({ l, send, can }: { l: BalanceLine; send?: Sender; can: boolean }) {
   const [v, setV] = useState("");
   const [src, setSrc] = useState<"Zillow" | "Redfin">((l.links?.[0]?.name === "Redfin" ? "Redfin" : "Zillow"));
   const [msg, setMsg] = useState("");
@@ -65,7 +65,7 @@ function GroupSheet({ g, then, label, onClose, go, send, can }: { g: GroupRow; t
     {g.lines.filter((l) => l.home).map((l) => <HomeValue key={l.home} l={l} send={send} can={can} />)}
     {g.name === "Real estate" && <p className="note">These are estimates from the last value read on Zillow or Redfin, grown at the yearly rate on the desk's Admin screen. Save a newer value here and every figure follows.</p>}
     {g.name === OWED && <p className="note">Counted like a receivable: earned or granted but not yet paid, after estimated tax. Each item turns into cash when it lands. The LTIP amounts can move with performance factors.</p>}
-    {invest && go && <button className="btn" onClick={() => { onClose(); go({ tab: "invest" }); }}>Open Invest</button>}
+    {invest && go && <button className="btn" onClick={() => { onClose(); go({ tab: "assets", view: "inv" }); }}>Open Assets</button>}
     <button className="btn" onClick={onClose}>Close</button>
   </Sheet>;
 }

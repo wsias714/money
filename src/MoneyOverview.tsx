@@ -30,9 +30,9 @@ export function MoneyOverview({ m, offline = false, through, updated, onRefresh,
       <span>{offline ? "Offline copy · " : ""}{through}
         <button className="icon" onClick={onRefresh} aria-label="Refresh"><RefreshIcon /></button>
         <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button></span></div>
-    {go ? <button className="big mo-hero-big" onClick={() => go({ tab: "plan", sub: "nw" })} aria-label={`Net worth ${fmtFull(nw)}. Open the balance sheet`}>{fmtFull(nw)}</button> : <div className="big">{fmtFull(nw)}</div>}
+    {go ? <button className="big mo-hero-big" onClick={() => go({ tab: "assets", view: "bs" })} aria-label={`Net worth ${fmtFull(nw)}. Open the balance sheet`}>{fmtFull(nw)}</button> : <div className="big">{fmtFull(nw)}</div>}
     {chg != null && <div className="chg">{chg >= 0 ? "+" : "−"}{fmtFull(Math.abs(chg))} in 12 months{nw - chg > 0 ? ` (${(Math.abs(chg) / (nw - chg) * 100).toFixed(1)}%)` : ""}</div>}
-    {go && <button className="lnk hero-link" onClick={() => go({ tab: "plan", sub: "nw" })}>Balance sheet and net worth forecast ›</button>}
+    {go && <button className="lnk hero-link" onClick={() => go({ tab: "assets", view: "bs" })}>Balance sheet and net worth forecast ›</button>}
     {updated && <div className="chg upd">{updated}</div>}
     {trend.length > 1 && <svg className="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d={sparkPath(trend)} vectorEffect="non-scaling-stroke" /></svg>}
   </div>;

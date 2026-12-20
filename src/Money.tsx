@@ -16,12 +16,13 @@ import { MoneyOverview } from "./MoneyOverview.tsx";
 import { MoneyOverviewBody } from "./MoneyHome.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
-import { MoneyInvest } from "./MoneyInvest.tsx";
+import { MoneyAssets } from "./MoneyAssets.tsx";
 import MoneyActivity from "./MoneyActivity.tsx";
 
 const savedSub = (): Tab => {
   try {
-    const s = localStorage.getItem("bm-money-tab");
+    const raw = localStorage.getItem("bm-money-tab");
+    const s = raw === "invest" ? "assets" : raw;   // the tab was called Invest until 12-20
     return TABS.some(([k]) => k === s) ? (s as Tab) : "overview";
   } catch { return "overview"; }
 };
@@ -33,9 +34,9 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
   const setMerchantNormal = (key: string, normal: boolean) => setNormalMerchants((items) => saveDismissed(normal
     ? [...items.filter((x) => x !== key), key]
     : items.filter((x) => x !== key)));
-  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; n: number } | null>(null);   // where a tap on a tile or insight asked to land
+  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; n: number } | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
-  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, n: Date.now() }); };
+  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, n: Date.now() }); };
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
@@ -53,7 +54,7 @@ export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh,
       {error && <div className="status err">{error}</div>}
       {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} normalMerchants={normalMerchants} setMerchantNormal={setMerchantNormal} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} go={go} data={data} send={send} can={can} />}
-        {sub === "invest" && <MoneyInvest m={view} go={go} />}
+        {sub === "assets" && <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} go={go} send={send} can={can} initial={focus?.view} />}
         {sub === "plan" && plan && <>
           <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} />
           <div className="card mp-send">
