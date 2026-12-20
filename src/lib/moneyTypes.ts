@@ -48,14 +48,15 @@ export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
 export interface SrLine { k: string; label: string; amt: number; kind: string; note?: string }
 export interface SrRate { num: number; den: number; rate: number }
 export interface SrRates { total: SrRate; aftertax: SrRate; spendable: SrRate; spend_total: number; tax_total: number; spend_aftertax: number; spend_spendable: number }   // total (12-09): the headline, saved of total compensation before tax
+export interface SpendWindow { from: string; to: string; rows: { name: string; a: number; rows: { d: string; a: number; v: string }[] }[] }
 export interface SavingsReview {
   basis: string; months: string[]; statement: SrLine[]; total_pay?: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
   cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };
   measures: { t12: SrRates; typical: SrRates; typical_months: number };
   monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean; ltip_award?: number; collected?: number }[];
   match: number; employer: number; ltip_award?: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
-  composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[]; d30?: { from: string; to: string; rows: { name: string; a: number; rows: { d: string; a: number; v: string }[] }[] } };
-  money_in?: { from: string; to: string; month: string; deposits: { name: string; a: number }[]; monthly: { name: string; a: number }[] };
+  composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[]; d30?: SpendWindow; months?: { year: number; current: SpendWindow[]; prior: SpendWindow[] } };
+  money_in?: { from: string; to: string; month: string; deposits: { name: string; a: number; rows?: { d: string; a: number; v: string }[] }[]; monthly: { name: string; a: number }[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
   // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
   tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;

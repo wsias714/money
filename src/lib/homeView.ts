@@ -1,15 +1,21 @@
 /** What the Home screen's cards show, worked out from the desk's file. No DOM here, so node can test it. */
-import type { MoneyFile } from "./moneyTypes.ts";
+import type { MoneyFile, SpendWindow } from "./moneyTypes.ts";
 
 export type Window = "30" | "90" | "365";
-export interface Slice { name: string; value: number; charges: { d: string; a: number; v: string }[]; parts: { name: string; value: number }[] }
+export interface Slice { name: string; value: number; charges: { d: string; a: number; v: string }[]; parts: { name: string; value: number; charges: { d: string; a: number; v: string }[] }[] }
 
 /** The fixed payments the "without mortgage and childcare" view leaves out (the desk's sub-category names). */
 export const FIXED = ["Mortgage", "Nanny Payment"];
 const OTHER = ["Other", "Other adjustments"];
 
+/** The last `n` full months, oldest first: this year's before the month in progress, filled from last year. Null without them. */
+export function fullMonths(m: MoneyFile, n: number): SpendWindow[] | null {
+  const data = m.savings_review?.composition?.months;
+  return data ? [...data.prior, ...data.current.slice(0, -1)].slice(-n) : null;
+}
+
 /** Spending by category for a window: the biggest `top` named, the rest as Other. Null when the file has nothing for it.
- *  30 days comes with its charges; 3 and 12 months are the desk's monthly averages times the months. */
+ *  30 days comes with its charges; Every window carries its charges, so each slice opens to them. */
 export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top = 5): { total: number; slices: Slice[] } | null {
   const c = m.savings_review?.composition;
   let rows: { name: string; value: number; charges: Slice["charges"] }[];
@@ -18,8 +24,10 @@ export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top
     rows = c.d30.rows.map((r) => ({ name: r.name, value: r.a, charges: r.rows }));
   } else {
     if (!c) return null;
-    const months = window === "90" ? 3 : 12, key = window === "90" ? "m3" : "m12";
-    rows = [...c.needs, ...c.disc].map((r) => ({ name: r.name, value: r[key] * months, charges: [] }));
+    const months = window === "90" ? 3 : 12;
+    const full = fullMonths(m, months);
+    if (full) rows = full.flatMap((w) => w.rows.map((r) => ({ name: r.name, value: r.a, charges: r.rows })));
+    else rows = [...c.needs, ...c.disc].map((r) => ({ name: r.name, value: r[window === "90" ? "m3" : "m12"] * months, charges: [] }));
   }
   const byName = new Map<string, Slice>();
   for (const r of rows) {
@@ -34,7 +42,7 @@ export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top
   const named = all.filter((s) => s.name !== "Other"), head = named.slice(0, top);
   const rest = [...named.slice(top), ...all.filter((s) => s.name === "Other")];
   if (rest.length) head.push({ name: "Other", value: rest.reduce((t, s) => t + s.value, 0), charges: rest.flatMap((s) => s.charges),
-    parts: rest.map((s) => ({ name: s.name, value: s.value })) });
+    parts: rest.map((s) => ({ name: s.name, value: s.value, charges: s.charges })) });
   return { total: head.reduce((t, s) => t + s.value, 0), slices: head };
 }
 

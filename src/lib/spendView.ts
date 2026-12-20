@@ -1,0 +1,94 @@
+/** Spending against the year: what was spent, what was planned, what stands out and what is coming. No DOM, so node can test it. */
+import type { MoneyFile, SpendWindow } from "./moneyTypes.ts";
+
+export interface Category {
+  name: string; spent: number; target: number; expected: number; diff: number; last30: number;
+  source: "budget" | "last year" | "usual payment"; oneOff: number;            // how much of last year was left out of the target as a one-off
+}
+
+export const amountIn = (w: SpendWindow | undefined, name: string): number => w?.rows.find((r) => r.name === name)?.a ?? 0;
+
+const median = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b), mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
+
+/** Last year's months with one-off spikes (over 3 times the median month, and over 5,000 above it) swapped for the median. */
+export function typicalMonths(values: number[]): number[] {
+  const mid = median(values);
+  return values.map((v) => (v > mid * 3 && v - mid > 5000 ? mid : v));
+}
+
+/** Every category against its target for the year in the file. A budget set in Plan is the target; else last year without
+ *  its one-offs. "Expected" is where the target should be by the file's date: a budget evenly, last year by its own months. */
+export function yearView(m: MoneyFile, budgets: Record<string, number> = {}) {
+  const data = m.savings_review?.composition?.months;
+  if (!data || !data.current.length) return null;
+  const last = data.current[data.current.length - 1];
+  const day = Number(last.to.slice(8, 10)), monthDays = new Date(Date.UTC(Number(last.to.slice(0, 4)), Number(last.to.slice(5, 7)), 0)).getUTCDate();
+  const elapsed = (data.current.length - 1 + day / monthDays) / 12;
+  const keyOf = new Map(m.spend.lines.map((l) => [l.name, l.key]));
+  const names = new Set([...data.current, ...data.prior].flatMap((w) => w.rows.map((r) => r.name)));
+  const d30 = m.savings_review?.composition?.d30;
+  const categories: Category[] = [...names].map((name) => {
+    const prior = data.prior.map((w) => amountIn(w, name));
+    // a loan payment is the same every month: its usual one, twelve times, even if the loan began partway through last year
+    const paid = prior.slice(-6).filter((v) => v > 0);
+    const level = name === "Mortgage" && paid.length ? median(paid) : null;
+    const typical = level != null ? prior.map(() => level) : typicalMonths(prior);
+    const spent = data.current.reduce((t, w) => t + amountIn(w, name), 0);
+    const budget = budgets[keyOf.get(name) ?? ""];
+    const sum = (v: number[]) => v.reduce((t, x) => t + x, 0);
+    const target = budget ?? sum(typical);
+    const n = data.current.length;
+    const expected = budget != null ? budget * elapsed : sum(typical.slice(0, n - 1)) + (typical[n - 1] ?? 0) * (day / monthDays);
+    return { name, spent, target, expected, diff: spent - expected, last30: amountIn(d30, name),
+      source: budget != null ? "budget" as const : level != null ? "usual payment" as const : "last year" as const,
+      oneOff: budget != null || level != null ? 0 : sum(prior) - sum(typical) };
+  }).filter((c) => c.spent >= 1 || c.target >= 1).sort((a, b) => b.spent - a.spent);
+  const total = (k: "spent" | "target" | "expected") => categories.reduce((t, c) => t + c[k], 0);
+  return { year: data.year, through: last.to, categories, spent: total("spent"), target: total("target"), expected: total("expected") };
+}
+
+/** Over the year's pace by 500 and a tenth, or the last 30 days at least 1.5 times a planned month and 500 over it. */
+export const offPlan = (categories: Category[]) => categories.filter((c) =>
+  (c.diff >= 500 && c.diff >= c.expected * 0.1) || (c.last30 >= (c.target / 12) * 1.5 && c.last30 - c.target / 12 >= 500))
+  .sort((a, b) => b.diff - a.diff);
+
+export interface Upcoming { date: string; name: string; amount: number; from: "plan" | "tax" | "bill"; details: [string, string][] }
+
+/** Cash going out in the next `days`: plan payments, tax estimates and bills that come less often than monthly. Monthly
+ *  and more frequent bills are returned apart, as one line's worth. */
+export function comingUp(m: MoneyFile, through: string, days = 90) {
+  const start = through.slice(0, 10), end = new Date(Date.parse(`${start}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const inWindow = (d: string) => (d.length === 7 ? d >= start.slice(0, 7) && d <= end.slice(0, 7) : d >= start && d <= end);
+  const items: Upcoming[] = [];
+  for (const p of m.project_plans ?? []) if (p.status === "active") for (const l of p.lines) {
+    if (!l.in && l.remaining > 0 && (l.late || inWindow(l.date)))
+      items.push({ date: l.date, name: `${p.name}: ${l.label}`, amount: l.remaining, from: "plan", details: [["Plan", p.name], ["Payment", l.label], ["State", l.late ? "late" : l.state]] });
+  }
+  for (const b of m.bills ?? []) if (inWindow(b.date)) items.push({ date: b.date, name: b.name, amount: b.amount, from: "tax", details: [["Kind", b.kind]] });
+  const frequent = ["weekly", "biweekly", "monthly"];
+  const monthly = (m.recurring ?? []).filter((r) => frequent.includes(r.cadence));
+  for (const r of m.recurring ?? []) if (!frequent.includes(r.cadence) && inWindow(r.next))
+    items.push({ date: r.next, name: r.name, amount: r.amount, from: "bill", details: [["How often", r.cadence], ["Last paid", r.last]] });
+  return { items: items.sort((a, b) => a.date.localeCompare(b.date)), monthly: [...monthly].sort((a, b) => b.per_month - a.per_month) };
+}
+
+export interface Merchant { name: string; total: number; charges: { d: string; a: number; v: string; category: string }[] }
+
+/** Merchants whose name holds the text, over this year and last, biggest first. */
+export function findMerchants(m: MoneyFile, text: string): Merchant[] {
+  const q = text.trim().toLowerCase();
+  const data = m.savings_review?.composition?.months;
+  if (q.length < 2 || !data) return [];
+  const found = new Map<string, Merchant>();
+  for (const w of [...data.prior, ...data.current]) for (const r of w.rows) for (const c of r.rows) {
+    if (c.v === "Monthly share and adjustments" || !c.v.toLowerCase().includes(q)) continue;
+    const hit = found.get(c.v) ?? { name: c.v, total: 0, charges: [] };
+    hit.total += c.a;
+    hit.charges.push({ ...c, category: r.name });
+    found.set(c.v, hit);
+  }
+  return [...found.values()].sort((a, b) => b.total - a.total);
+}

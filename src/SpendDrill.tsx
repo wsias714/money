@@ -1,0 +1,33 @@
+/** A category opened: month by month, each month opening to its charges. Used by Home and Spending, so a figure always leads to the same place. */
+import { Sheet } from "./Chrome.tsx";
+import type { MoneyFile, SpendWindow } from "./lib/moneyTypes.ts";
+import { amountIn } from "./lib/spendView.ts";
+import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
+
+const monthName = (ym: string) => new Date(`${ym.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
+export function Charges({ rows }: { rows: { d: string; a: number; v: string }[] }) {
+  return <>{[...rows].sort((a, b) => b.d.localeCompare(a.d)).map((c, i) => <div className="mo-row" key={i}>
+    <span className="mo-split"><span className="mo-who"><span className="t">{c.v}</span><span className="meta">{shortDate(c.d)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>
+  </div>)}</>;
+}
+
+/** Months of one or more categories, newest first; each opens to its charges. */
+export function MonthList({ windows, names }: { windows: SpendWindow[]; names: string[] }) {
+  return <div className="card flush">{[...windows].reverse().map((w) => {
+    const rows = w.rows.filter((r) => names.includes(r.name)), total = names.reduce((t, n) => t + amountIn(w, n), 0);
+    return <details className="mo-month" key={w.from}>
+      <summary className="mo-split"><span>{monthName(w.from)}</span><span className="mo-num">{fmtFull(total)} ›</span></summary>
+      {rows.length ? <Charges rows={rows.flatMap((r) => r.rows)} /> : <div className="meta p">Nothing this month.</div>}
+    </details>;
+  })}</div>;
+}
+
+export function CategorySheet({ m, names, title, onClose, children }: { m: MoneyFile; names: string[]; title: string; onClose: () => void; children?: React.ReactNode }) {
+  const data = m.savings_review?.composition?.months;
+  return <Sheet title={title} onClose={onClose}>
+    {children}
+    {data && <><h2>{data.year}<small>tap a month for its charges</small></h2><MonthList windows={data.current} names={names} />
+      <h2>{data.year - 1}</h2><MonthList windows={data.prior} names={names} /></>}
+  </Sheet>;
+}

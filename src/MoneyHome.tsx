@@ -2,6 +2,7 @@
 import { useState } from "react";
 import "./moneyScreens.css";
 import { Sheet } from "./Chrome.tsx";
+import { CategorySheet, Charges } from "./SpendDrill.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
@@ -49,7 +50,7 @@ function Donut({ slices, total }: { slices: Slice[]; total: number }) {
   </svg>;
 }
 
-function Where({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
+function Where({ m }: { m: MoneyFile }) {
   const d30 = m.savings_review?.composition?.d30;
   const [picked, setWin] = useState<Window | null>(null), [flex, setFlex] = useState<"all" | "flex">("all"), [open, setOpen] = useState<string | null>(null);
   const win: Window = picked ?? (d30 ? "30" : "90");
@@ -63,16 +64,21 @@ function Where({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
       <Seg label="Period" value={win} set={setWin} opts={opts} />
       <div className="mo-where">
         <Donut slices={got.slices} total={got.total} />
-        <div className="mo-legend">{got.slices.map((s, i) => <button key={s.name} onClick={() => (win === "30" || s.parts.length ? setOpen(s.name) : onGo({ tab: "spending", flow: "flow" }))} aria-label={`${s.name}: ${fmtFull(s.value)}. Open`}>
+        <div className="mo-legend">{got.slices.map((s, i) => <button key={s.name} onClick={() => setOpen(s.name)} aria-label={`${s.name}: ${fmtFull(s.value)}. Open`}>
           <span><i className={`mo-key sl${i % 6}`} />{s.name}</span><b>{fmtK(s.value)}</b></button>)}</div>
       </div>
       <Seg label="What is counted" value={flex} set={setFlex} opts={[["all", "Everything"], ["flex", "Without mortgage and childcare"]]} />
     </div>
-    {sel && <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
-      {sel.parts.length > 0 && <div className="card flush">{sel.parts.map((p) => <div className="mo-row" key={p.name}><span className="t">{p.name}</span><span className="mo-num">{fmtFull(p.value)}</span></div>)}</div>}
-      {sel.charges.length > 0 && <div className="card flush">{[...sel.charges].sort((a, b) => b.d.localeCompare(a.d)).map((c, i) => <div className="mo-row" key={i}><span><span className="t">{c.v}</span><span className="meta"> · {shortDate(c.d)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></div>)}</div>}
-      <button className="wide" onClick={() => onGo({ tab: "spending", flow: "flow" })}>Month by month in Spending ›</button>
-    </Sheet>}
+    {sel && (win !== "30" && !sel.parts.length
+      ? <CategorySheet m={m} names={[sel.name]} title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)} />
+      : <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
+        {sel.parts.length > 0
+          ? <div className="card flush">{sel.parts.map((p) => <details className="mo-month" key={p.name}>
+            <summary className="mo-split"><span>{p.name}</span><span className="mo-num">{fmtFull(p.value)} ›</span></summary>
+            <Charges rows={p.charges} />
+          </details>)}</div>
+          : <div className="card flush"><Charges rows={sel.charges} /></div>}
+      </Sheet>)}
   </>;
 }
 
@@ -122,7 +128,8 @@ function RecentCard({ m, data, reviewCount, onGo }: { m: MoneyFile; data?: Money
   </>;
 }
 
-function MoneyIn({ m }: { m: MoneyFile }) {
+function MoneyIn({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
+  const [open, setOpen] = useState<string | null>(null);   // a source name, or "" for all deposits
   const x = m.savings_review?.money_in;
   if (!x) return null;
   const total = x.deposits.reduce((s, r) => s + r.a, 0);
@@ -130,17 +137,20 @@ function MoneyIn({ m }: { m: MoneyFile }) {
   return <>
     <h2>Money in<small>pay deposited, last 30 days</small></h2>
     <div className="card">
-      <div className="mo-split"><b>{fmtFull(total)}</b></div>
+      <button className="mo-row tap" onClick={() => setOpen("")}><span className="mo-split"><b>{fmtFull(total)}</b><span aria-hidden="true">›</span></span></button>
       {total > 0 && <svg className="mo-stack" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">{x.deposits.map((r, i) => {
         const w = (Math.max(0, r.a) / total) * 100, at = before;
         before += w;
         return <rect key={r.name} className={`sl${i % 6}`} x={at} y="0" width={w} height="6" />;
       })}</svg>}
-      {x.deposits.map((r) => <div className="mo-row" key={r.name}><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)}</span></div>)}
+      {x.deposits.map((r) => <button className="mo-row tap" key={r.name} onClick={() => setOpen(r.name)}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}
       {x.deposits.length === 0 && <div className="meta">No pay deposits in these 30 days.</div>}
       {x.monthly.length > 0 && <><div className="meta mo-sub">Also, in {new Date(`${x.month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" })} (last full month)</div>
-        {x.monthly.map((r) => <div className="mo-row" key={r.name}><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)}</span></div>)}</>}
+        {x.monthly.map((r) => <button className="mo-row tap" key={r.name} onClick={() => onGo(r.name.startsWith("Rental") ? { tab: "invest" } : { tab: "spending", flow: "invest" })}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}</>}
     </div>
+    {open != null && <Sheet title={open || "Pay deposits"} onClose={() => setOpen(null)}>
+      <div className="card flush"><Charges rows={x.deposits.filter((r) => !open || r.name === open).flatMap((r) => r.rows ?? [])} /></div>
+    </Sheet>}
   </>;
 }
 
@@ -170,10 +180,10 @@ function PlanChanges({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
 
 export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
   return <>
-    <Where m={m} onGo={onGo} />
+    <Where m={m} />
     <SavingsCard m={m} target={plan?.target ?? m.plan.target} onGo={onGo} />
     <RecentCard m={m} data={data} reviewCount={reviewCount} onGo={onGo} />
-    <MoneyIn m={m} />
+    <MoneyIn m={m} onGo={onGo} />
     <PlanChanges m={m} onGo={onGo} />
     {weekly(m.insights, new Date(), 1).map((x) => {
       const t = TONE[x.tone] ?? TONE.info;

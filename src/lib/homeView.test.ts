@@ -41,3 +41,11 @@ test("plan changes last by the hour, newest first", () => {
   assert.deepEqual(recentPlansWithin(file, new Date("2030-01-03T12:00:00Z"), 48).map((p) => p.id), ["b", "a"]);
   assert.deepEqual(recentPlansWithin({} as MoneyFile, new Date()), []);
 });
+
+test("3 and 12 months come from the monthly windows, charges and all, when the file has them", () => {
+  const w = (from: string, a: number) => ({ from, to: from, rows: [{ name: "House", a, rows: [{ d: from, a, v: "x" }] }] });
+  const file = { savings_review: { composition: { needs: [], disc: [], months: { year: 2030, prior: [w("2029-11-01", 1), w("2029-12-01", 2)], current: [w("2030-01-01", 4), w("2030-02-01", 100)] } } } } as unknown as MoneyFile;
+  const got = donutSlices(file, "90", false)!;
+  assert.equal(got.total, 7);
+  assert.equal(got.slices[0].charges.length, 3);
+});

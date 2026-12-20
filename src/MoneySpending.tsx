@@ -1,3 +1,4 @@
+import { SpendPlan } from "./SpendPlan.tsx";
 import { useEffect, useRef, useState } from "react";
 import "./moneyScreens.css";
 import type { Charge, FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
@@ -134,10 +135,6 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   const raw = m.top_line[per]?.[lumps === "with" ? "with_lumps" : "without_lumps"];
   const flow = raw ? scaleFlow(raw, k) : raw;
   const lines = [...m.spend.lines].sort((a, b) => b.n30 / Math.max(1, b.usual30) - a.n30 / Math.max(1, a.usual30));
-  const last30 = m.trends.reduce((s, r) => s + r.d30, 0), usual30 = m.trends.reduce((s, r) => s + r.usual30, 0);
-  const vs = last30 - usual30;
-  const headline = m.savings_review?.measures.t12?.total.rate ?? m.top_line["12m"].with_lumps.rate ?? 0;
-  const typical = m.savings_review?.measures.typical?.total.rate ?? m.top_line["12m"].without_lumps.rate ?? 0;
   const top = stack[stack.length - 1];
   // Where a step of the top-line waterfall leads: the page with the figures behind it (click-through is a standing rule)
   const stepTarget = (key: string): { go: () => void; what: string } | null => {
@@ -145,7 +142,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     if (key === "taxes" || key === "pretax_savings" || key === "health") return go ? { go: () => go({ tab: "plan", sub: "tax" }), what: "tax and retirement room" } : null;
     if (key === "needs") return { go: () => setCat("Needs"), what: "its charges" };
     if (key === "discretionary") return { go: () => drill({ k: "flow", name: "Income and outflows" }), what: "needs against choices, by spending line" };
-    if (key === "left") return { go: () => drill({ k: "rate", name: "Savings rate" }), what: "how the savings rate is built" };
+    if (key === "left" || key === "principal") return { go: () => drill({ k: "rate", name: "Savings rate" }), what: "how the savings rate is built" };
     return null;
   };
   const sheet = month ? <MonthSheet r={month} m={m} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} open={(line, ym) => { setMonth(null); drill({ k: "cat", name: line, month: ym }); }} onClose={() => setMonth(null)} /> : null;
@@ -171,27 +168,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     </>;
   }
   return <>
-    {(m.capital_items?.items.length ?? 0) > 0 && <>
-      <button className="mo-tap-card" onClick={() => setCapital(true)} aria-label="Capital items left out of household spending. Open">
-        <div className="card"><div className="mo-split"><b>Capital items</b><span>Left out of spending ›</span></div>
-          <div className="meta">{m.capital_items!.items.length} {m.capital_items!.items.length === 1 ? "item" : "items"} · counted over time</div></div>
-      </button>
-      {capital && <Sheet title="Capital items" onClose={() => setCapital(false)}>
-        <div className="card flush">
-          {m.capital_items!.items.map((it, i) => <div className="mo-step" key={`${it.date}-${i}`}>
-            <div className="mo-split"><b>{it.name}</b><b className="mo-num">{fmtFull(it.cost)}</b></div>
-            <div className="meta">{shortDate(it.date)} · spread over {it.years} years</div>
-            <div className="mo-split"><span>Counted per year</span><span className="mo-num">{fmtFull(it.yearly)}</span></div>
-            <div className="mo-split"><span>Counted per month</span><span className="mo-num">{fmtFull(it.monthly)}</span></div>
-          </div>)}
-        </div>
-      </Sheet>}
-    </>}
-    <div className="mo-tiles t2">
-      <div className="mo-tile"><span>Last 30 days</span><b>{fmtK(last30)}</b><em className={vs > 0 ? "down" : "up"}>{vs > 0 ? "+" : "−"}{fmtK(Math.abs(vs))} vs usual</em></div>
-      <button className="mo-tile tap" onClick={() => drill({ k: "rate", name: "Savings rate" })} aria-label={`Saved of total compensation, ${Math.round(headline * 100)} percent over 12 months. How it is built`}><span>Saved of total pay, 12 months</span><b>{Math.round(headline * 100)}%</b><em>{Math.round(typical * 100)}% in typical months · how it is built ›</em></button>
-    </div>
-    <FlowCard m={m} open={(mo) => drill({ k: "flow", name: "Income and outflows", month: mo })} />
+    <SpendPlan m={m} go={go} />
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />
     <Seg label="Months counted" value={lumps} set={setLumps} opts={[["without", "Typical month"], ["with", "All months"]]} />
@@ -209,6 +186,8 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       <SplitBars m={m} per={per} k={k} typical={lumps === "without"} openFlow={() => drill({ k: "flow", name: "Income and outflows" })} />
     </> : <div className="empty">No income figures for this period.</div>}
 
+    <details className="more"><summary>More: month by month, trends, vendors, capital items</summary>
+    <FlowCard m={m} open={(mo) => drill({ k: "flow", name: "Income and outflows", month: mo })} />
     {(m.monthly?.length ?? 0) > 0 && <>
       <h2 id="sp-months">Month by month<small>tap a month</small></h2>
       <div className="card flush">
@@ -256,6 +235,23 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>
       <div className="card flush">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} k={k} open={() => setCat(l.name)} />)}</div>
     </details>}
+    {(m.capital_items?.items.length ?? 0) > 0 && <>
+      <button className="mo-tap-card" onClick={() => setCapital(true)} aria-label="Capital items left out of household spending. Open">
+        <div className="card"><div className="mo-split"><b>Capital items</b><span>Left out of spending ›</span></div>
+          <div className="meta">{m.capital_items!.items.length} {m.capital_items!.items.length === 1 ? "item" : "items"} · counted over time</div></div>
+      </button>
+      {capital && <Sheet title="Capital items" onClose={() => setCapital(false)}>
+        <div className="card flush">
+          {m.capital_items!.items.map((it, i) => <div className="mo-step" key={`${it.date}-${i}`}>
+            <div className="mo-split"><b>{it.name}</b><b className="mo-num">{fmtFull(it.cost)}</b></div>
+            <div className="meta">{shortDate(it.date)} · spread over {it.years} years</div>
+            <div className="mo-split"><span>Counted per year</span><span className="mo-num">{fmtFull(it.yearly)}</span></div>
+            <div className="mo-split"><span>Counted per month</span><span className="mo-num">{fmtFull(it.monthly)}</span></div>
+          </div>)}
+        </div>
+      </Sheet>}
+    </>}
+    </details>
     {sheet}
   </>;
 }
