@@ -41,7 +41,9 @@ export function yearView(m: MoneyFile, budgets: Record<string, number> = {}) {
     const sum = (v: number[]) => v.reduce((t, x) => t + x, 0);
     const target = budget ?? sum(typical);
     const n = data.current.length;
-    const expected = budget != null ? budget * elapsed : sum(typical.slice(0, n - 1)) + (typical[n - 1] ?? 0) * (day / monthDays);
+    // a loan is paid in one go: once this month's payment is in, the whole month is expected, not the days gone by
+    const thisMonth = level != null ? Math.min(level, amountIn(data.current[n - 1], name)) : (typical[n - 1] ?? 0) * (day / monthDays);
+    const expected = budget != null ? budget * elapsed : sum(typical.slice(0, n - 1)) + thisMonth;
     return { name, spent, target, expected, diff: spent - expected, last30: amountIn(d30, name),
       source: budget != null ? "budget" as const : level != null ? "usual payment" as const : "last year" as const,
       oneOff: budget != null || level != null ? 0 : sum(prior) - sum(typical) };

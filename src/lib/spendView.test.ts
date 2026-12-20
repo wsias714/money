@@ -52,3 +52,11 @@ test("the mortgage is planned at its usual payment, not last year's part total",
   const got = yearView(file)!.categories[0];
   assert.deepEqual([got.source, got.target, got.diff], ["usual payment", 6000, 0]);
 });
+
+test("a loan paid on the 2nd is on plan that day, not a month ahead", () => {
+  const months = Array.from({ length: 12 }, (_, i) => win(`2029-${String(i + 1).padStart(2, "0")}`, `2029-${String(i + 1).padStart(2, "0")}-28`, [["Mortgage", 6000]]));
+  const file = { spend: { lines: [] }, savings_review: { composition: { months: { year: 2030, prior: months, current: [win("2030-01", "2030-01-02", [["Mortgage", 6000]])] } } } } as unknown as MoneyFile;
+  const got = yearView(file)!;
+  assert.equal(got.categories[0].diff, 0);
+  assert.deepEqual(offPlan(got.categories), []);
+});
