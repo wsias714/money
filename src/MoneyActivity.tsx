@@ -8,6 +8,7 @@ import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
 import { reviewCategory, reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
 import { BillMark } from "./MoneyBill.tsx";
+import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
@@ -18,7 +19,10 @@ const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("e
 export type ChargeRow = { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string };
 
 /** Everything you can do to one charge: recategorize (and make a merchant rule), put it in a group, leave a note. Works on any charge with an id, whatever its age. */
-export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMarkNormal, onSaved }: { row: ChargeRow; data: Money; send: Sender; can: boolean; normalMerchants?: string[]; onMarkNormal?: (key: string) => Promise<void>; onSaved?: () => void }) {
+export function ChargeEditor({ row: fileRow, data, send, can, normalMerchants = [], onMarkNormal, onSaved }: { row: ChargeRow; data: Money; send: Sender; can: boolean; normalMerchants?: string[]; onMarkNormal?: (key: string) => Promise<void>; onSaved?: () => void }) {
+  // a change sent from this phone shows at once; the file only follows after the desk applies it
+  const shown = usePendingRecat(fileRow.id, fileRow.bucket, fileRow.category);
+  const row: ChargeRow = { ...fileRow, bucket: shown.bucket, category: shown.category };
   const choices = data.choices;
   const startBucket = choices && row.bucket in choices ? row.bucket : Object.keys(choices ?? {})[0] ?? row.bucket;
   const inList = (b: string, c: string) => (choices?.[b] ?? []).includes(c);
@@ -30,7 +34,7 @@ export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMar
   const canEdit = choices != null;
   const categories = choices?.[bucket] ?? [];
   const unchanged = bucket === row.bucket && category === row.category;
-  const edited = data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false;
+  const edited = shown.pending || (data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false);
   const flaggedMerchant = (data.today ?? []).some((t) => merchantKey(t.merchant) === merchantKey(row.merchant))
     && !normalMerchants.includes(merchantKey(row.merchant)) && !(data.normal_merchants ?? []).includes(merchantKey(row.merchant));
   const go = async (p: Parameters<Sender>[0]) => {
@@ -41,7 +45,10 @@ export function ChargeEditor({ row, data, send, can, normalMerchants = [], onMar
       : p.kind === "money_bill" ? p.cadence !== ""
       : p.kind === "money_link" && !("undo" in p && p.undo) && ("target" in p || "label" in p || "note" in p);
     if (!message && flaggedMerchant && marksNormal) await (onMarkNormal ? onMarkNormal(merchantKey(row.merchant)) : send(moneyOk(merchantKey(row.merchant))));
-    if (!message && p.kind === "money_recat" && !("undo" in p && p.undo)) onSaved?.();
+    if (!message && p.kind === "money_recat") {
+      if ("undo" in p && p.undo) forgetRecat(fileRow.id);
+      else { rememberRecat(fileRow.id, [fileRow.bucket, fileRow.category], [p.bucket, p.category]); onSaved?.(); }
+    }
     return message;
   };
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
@@ -117,11 +124,12 @@ function RecentRow({ row, data, send, can, normalMerchants, onMarkNormal }: { ro
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
   const label = (k?: string) => targets.find((x) => x.key === k)?.label ?? "";
   const savedNote = lk?.notes?.[row.id] ?? "";
+  const shown = usePendingRecat(row.id, row.bucket, row.category);
   return <div className="hs-rec">
     <button className="hs-rec-head money-head" onClick={() => { setOpen(!open); setSaved(false); }} aria-expanded={open}>
       <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
-    <div className="meta money-meta">{row.bucket} / {row.category}
+    <div className="meta money-meta">{shown.bucket} / {shown.category}{shown.pending && <span className="chip info"> sent</span>}
       {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
       {!linkedTo && suggestedFor && <button className="chip info lnkchip" onClick={() => void send(moneyLink(row.id, suggestedFor, false))} disabled={!can} aria-label={`Link to ${label(suggestedFor)}`}>Link to {label(suggestedFor)}?</button>}</div>
     {savedNote && !open && <div className="meta money-meta money-note">Note: {savedNote}</div>}

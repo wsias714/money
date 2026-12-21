@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Sender } from "./Answer.tsx";
 import { ChargeEditor } from "./MoneyActivity.tsx";
+import { usePendingRecat } from "./usePendingRecat.ts";
 import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
@@ -104,10 +105,11 @@ function MonthCharges({ charges, month, title, meta, open, clear }: { charges: C
 /** A charge opened from a list, as a normal scrolling page: the same editor as Activity (category, group, note), for a charge of any age, plus a way on to its vendor or category. */
 export function ChargePage({ c, data, send, can, vendor, line }: { c: Charge; data: Money; send: Sender; can: boolean; vendor: () => void; line: { label: string; go: () => void } }) {
   const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -(c.a + (c.r ?? 0)), bucket: c.b || "Personal", category: c.c ?? "" };
+  const shown = usePendingRecat(row.id, row.bucket, row.category);   // a change sent from this phone shows until the desk has applied it
   return <>
     <div className="card flush">
       <div className="mo-row"><span className="t">{shortDate(c.d)}{refundNote(c)}</span><span className="mo-num">{amountText(c)}</span></div>
-      <div className="mo-row"><span className="t">{row.bucket} / {row.category || "–"}</span></div>
+      <div className="mo-row"><span className="t">{shown.bucket} / {shown.category || "–"}{shown.pending && <span className="meta block">Sent. The desk applies it within 15 minutes; totals update after that.</span>}</span></div>
     </div>
     <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} /></div>
     <button className="btn mo-more" onClick={vendor}>All charges at {c.v}</button>
