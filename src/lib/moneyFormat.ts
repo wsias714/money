@@ -1,7 +1,6 @@
 // Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
 import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
 
-
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "–";
@@ -18,9 +17,6 @@ const trim = (s: string) => s.replace(/\.0$/, "");
 /** Whole dollars with thousands separators. */
 export const fmtFull = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
 export const fmtSigned = (n: number) => (n > 0 ? `+${fmtK(n)}` : fmtK(n));
-
-/** A rate that may arrive as a fraction (0.31) or a percent (31), as a whole percent number. */
-export const pctOf = (r: number) => Math.round(Math.abs(r) <= 1.5 ? r * 100 : r);
 
 /** "through Mon, built 07:42" from data_through (YYYY-MM-DD) and built_at (ISO). */
 export function headerLine(dataThrough: string, builtAt: string): string {

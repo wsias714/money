@@ -1,7 +1,7 @@
 // Pure figures for the Assets screen (12-20): the balance sheet in one go with its change over a year, what each asset earns against what each loan costs, performance
 // of the investments, holdings three ways, and the projection read off the desk's 10-year forecast. No DOM. Every figure here ties to the lines the desk sent:
 // a total is the sum of what is shown, a bridge always adds up to the change it explains, and a figure the desk could not compute is null, never zero.
-import type { BalanceLine, InvAccount, InvHolding, InvMove, MoneyFile, NetWorthPath } from "./moneyTypes.ts";
+import type { BalanceLine, InvAccount, InvHolding, InvMove, NetWorthPath } from "./moneyTypes.ts";
 
 export const OWED = "Pay owed to you";
 export type Basis = "value" | "equity";
@@ -272,6 +272,3 @@ export const closesLabel = (due: string | undefined): string => {
   const p = due ? /^(\d{4})-(\d\d)-(\d\d)/.exec(due) : null;
   return p ? `closes ${monthLabel(`${p[1]}-${p[2]}`).slice(0, 3)} ${Number(p[3])}, ${p[1]}` : "";
 };
-
-/** Is the file new enough to draw the Assets screen's year-over-year figures? */
-export const hasYearAgo = (m: MoneyFile) => !!m.balance_sheet.lines?.some((l) => l.prior != null);
