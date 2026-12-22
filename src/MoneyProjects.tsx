@@ -32,7 +32,7 @@ function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: nu
   });
   const coming = p.lines.filter((x) => x.in && x.remaining > 0 && !x.late && (lineIndex(m, x) ?? months) < months);
   return <button className="mp-lane" onClick={open}>
-    <div className="mp-line"><span><b>{p.name}</b> <span className="chip">{CLASS[p.class]}</span>{p.status !== "active" && <span className="chip">idea, not counted</span>}{p.lines.some((x) => x.late) && <span className="chip bad">late</span>}</span><span>{fmtK(toPay(p))} to pay ›</span></div>
+    <div className="mp-line"><span><b>{p.name}</b> <span className="chip">{CLASS[p.class]}</span>{p.status !== "active" && <span className="chip">idea, not counted</span>}{p.sent && <span className="chip info">sent</span>}{p.lines.some((x) => x.late) && <span className="chip bad">late</span>}</span><span>{fmtK(toPay(p))} to pay ›</span></div>
     <svg viewBox={`0 0 ${W} 30`} aria-hidden="true">
       <line x1={PAD} x2={W - PAD} y1="10" y2="10" />
       {coming.map((x, i) => {
@@ -54,7 +54,7 @@ function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanStat
   const range = (x: ProjectLine) => (!x.in && x.low != null && x.high != null && x.low !== x.high ? ` · ${fmtFull(x.low)} to ${fmtFull(x.high)}` : "");
   if (editing && send) return <Sheet title={`Edit ${p.name}`} onClose={close}><MoneyProjectEdit key={p.token} p={p} send={send} can={can ?? false} close={() => setEditing(false)} /></Sheet>;
   return <Sheet title={p.name} onClose={close}>
-    <div className="meta">{CLASS[p.class]} · {p.status}</div>
+    <div className="meta">{CLASS[p.class]} · {p.status}{p.sent ? " · sent, waiting for the desk" : ""}</div>
     {e && <div className="mo-tiles t3">{(["low", "likely", "high"] as const).map((k) => <div className="mo-tile" key={k}><span className="meta">{k === "low" ? "Low" : k === "high" ? "High" : "Likely"}</span><b>{fmtK(e[k] ?? 0)}</b></div>)}</div>}
     <div className="card">
       <div className="mp-line"><span>Paid</span><b>{fmtFull(p.paid)}</b></div>

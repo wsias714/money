@@ -131,7 +131,7 @@ export interface PayGrowthYear { year: number; salary: number; bonus: number; lt
 export interface ProjectLine { n?: number; label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
   low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean }
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
-  paid: number; received: number; unscheduled: number; updated_at: string; token?: string; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
+  paid: number; received: number; unscheduled: number; updated_at: string; token?: string; sent?: boolean /* set here, never by the desk: a status sent from this phone and not in the file yet */; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
 
 export interface MoneyFile {
   project_plans?: ProjectPlan[];         // added 12-12; absent in an older file

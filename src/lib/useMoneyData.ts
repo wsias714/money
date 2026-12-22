@@ -4,10 +4,12 @@
    Sends go one at a time. Bench applies a plan edit only if its base_version is the current plan version, and it
    applies on a 15-minute tick, so a second edit sent before the first lands would carry the same base and be
    refused. The second edit waits; when the first shows up in the file, the draft is rebased onto it and sent. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { afterApplied, cachedMoney, clearSent, lastSent, loadDraft, loadMoney, saveDraft, savePlan, sendStatus, SENT_NOTE } from "./money.ts";
 import type { Draft } from "./money.ts";
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
+import { plansWaiting, withPendingPlans } from "./planPending.ts";
+import { usePendingPlans } from "../usePendingPlans.ts";
 import { createPlanSender, REFUSED } from "./planSender.ts";
 
 export const AUTO_SEND_MS = 4000;
@@ -33,13 +35,16 @@ export interface MoneyData {
 }
 
 export function useMoneyData(can: boolean): MoneyData {
-  const [file, setFile] = useState<MoneyFile | null>(() => cachedMoney().file);
+  const [desk, setFile] = useState<MoneyFile | null>(() => cachedMoney().file);
   const [offline, setOffline] = useState(true);
   const [error, setError] = useState("");
   const [draft, setDraftState] = useState<Draft | null>(loadDraft);
   const [status, setStatus] = useState("");
   const [waiting, setWaiting] = useState(() => lastSent() != null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sentPlans = usePendingPlans();
+  const file = useMemo(() => desk && withPendingPlans(desk, sentPlans), [desk, sentPlans]);      // a plan status sent from here counts at once
+  const planSent = plansWaiting(desk, sentPlans);
   const fileRef = useRef<MoneyFile | null>(file);
   const canRef = useRef(can);
   canRef.current = can;
@@ -83,10 +88,10 @@ export function useMoneyData(can: boolean): MoneyData {
   }, [can, trySend]);
   // while an edit waits for Bench, look for it in the file
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting && !planSent) return;
     const id = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, POLL_MS);
     return () => clearInterval(id);
-  }, [waiting, reload]);
+  }, [waiting, planSent, reload]);
   useEffect(() => clearTimer, []);
 
   const plan = draft?.state ?? file?.plan;

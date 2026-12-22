@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSent, type Sender } from "./Answer.tsx";
 import { moneyProjectPlan, type PlanLineEdit } from "./lib/inbox.ts";
+import { rememberPlanStatus } from "./usePendingPlans.ts";
 import { editProblem, lineEdits } from "./lib/moneyPlanEdit.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
 
@@ -23,9 +24,9 @@ export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPl
     setBusy(true); setErr("");
     const m = await send(moneyProjectPlan(p.id, p.token ?? "", status, lines));
     setBusy(false);
-    if (m) setErr(m); else mark(key);
+    if (m) setErr(m); else { mark(key); rememberPlanStatus(p, status); }
   };
-  if (waiting(key)) return <div className="card"><div className="meta" role="status">Sent. The desk applies it in about 15 minutes, then this updates. If it has not changed after 30 minutes, the desk refused it because the plan had changed; open it again and redo the edit.</div>
+  if (waiting(key)) return <div className="card"><div className="meta" role="status">Sent. The status shows at once; payments update when the desk applies the change, in about 15 minutes. If it has not changed after 30 minutes, the desk refused it because the plan had changed; open it again and redo the edit.</div>
     <div className="row"><button onClick={close}>Close</button></div></div>;
   return <>
     <label className="mp-field">Status

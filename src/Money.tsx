@@ -1,8 +1,9 @@
 /* Money: a tabbed shell. Overview, Spending and Plan read money.json (its own file in the app folder);
    Activity is the snapshot's what-changed / recent rows with recategorize and undo. The data and the plan edits
    live in useMoneyData, so the Money app's Settings sheet can edit the same plan. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { loadDismissed, reviewItems, saveDismissed } from "./lib/review.ts";
+import { withAwtCategories } from "./lib/awtCategory.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
@@ -28,7 +29,8 @@ const savedSub = (): Tab => {
 };
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
-export function MoneyScreens({ d, data, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+  const data = useMemo(() => snapshot && withAwtCategories(snapshot, d.file), [snapshot, d.file]);
   const [sub, setSub] = useState<Tab>(savedSub);
   const [normalMerchants, setNormalMerchants] = useState<string[]>(loadDismissed);
   const setMerchantNormal = (key: string, normal: boolean) => setNormalMerchants((items) => saveDismissed(normal
