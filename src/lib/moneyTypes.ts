@@ -190,8 +190,8 @@ export interface MoneyFile {
     now_month?: string; prior_month?: string };   // 12-20: the months the lines compare (YYYY-MM), a year apart
   businesses: Business[];    // NCPT and AWT totals only
   plan: PlanState;           // saved plan; the editable part
-  // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
-  // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
+  // The rest of the month in progress: pay (the 12/31 bonus included) and spending still due. The forecast's cash and net worth
+  // already start from it; the plan year's totals do not count it. Absent in an older file.
   current?: { month: string; income_net: number; spend: number; lump_net?: number };
   recurring?: RecurringBill[];   // absent in an older file
   recurring_stopped?: RecurringBill[];   // steady bills that missed their date (recently stopped or moved); absent before 12-09

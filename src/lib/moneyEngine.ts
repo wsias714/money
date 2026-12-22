@@ -228,9 +228,8 @@ export function recentPlansWithin(m: MoneyFile, now: Date, hours = 48): ProjectP
 export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
-  // before the first forecast month: this month's own plans come out, and what is still due this month goes in
-  const cur = restOfMonth(m);
-  let cum = sum((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => num(x.amt))) - (cur.income - cur.spend);
+  // before the first forecast month: this month's own plans come out (the desk's cash already has what is still due this month)
+  let cum = sum((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => num(x.amt)));
   const out = months.map(() => 0), into = months.map(() => 0);
   let inSoFar = 0;
   for (const p of projects) for (const x of p.lines) {

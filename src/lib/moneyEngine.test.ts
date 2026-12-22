@@ -189,7 +189,7 @@ test("a plan item whose month is already past is not simulated, and counts in th
   assert.equal(yearSummary(m, plan({ plans: [{ ...past, ym: "2030-06" }] })).planned, 5000);
 });
 
-test("what is still due this month counts in the plan year and shifts every cash row", () => {
+test("what is still due this month counts in the plan year; the desk's cash rows already have it", () => {
   const base = file();
   const cur = { month: "2029-12", income_net: 100000, spend: 8000 };
   const m = file({ year: { ...base.year, label: "2029" }, current: cur });
@@ -197,9 +197,7 @@ test("what is still due this month counts in the plan year and shifts every cash
   assert.deepEqual(restOfMonth(m), { month: "2029-12", income: 100000, spend: 8000, lump: 0 });
   assert.equal(yearSummary(m, plan()).income, 150000 + 100000);
   assert.equal(yearSummary(m, plan()).usual, 90000 + 8000);
-  const lift = simulate(m, plan())[0].cash - simulate(plain, plan())[0].cash;
-  assert.equal(lift, 92000);                                                              // pay in less spending, from the first forecast month on
-  assert.equal(simulate(m, plan())[23].cash - simulate(plain, plan())[23].cash, 92000);
+  assert.deepEqual(simulate(m, plan()), simulate(plain, plan()));
   assert.equal(yearSummary(file({ current: cur }), plan()).income, 150000);               // a month outside the plan year is not added to it
 });
 
