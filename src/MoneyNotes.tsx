@@ -1,9 +1,9 @@
-import { notesCsv } from "./lib/notesCsv.ts";
+import { noteProblem, noteYears, notesCsv } from "./lib/notesCsv.ts";
 import { useState } from "react";
 import type { Payload, NoteKind } from "./lib/inbox.ts";
 import { moneyNote } from "./lib/inbox.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
-import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { shrinkPhoto } from "./lib/photo.ts";
 import { MoneyTaxDocs } from "./MoneyTaxDocs.tsx";
 import type { DocSender } from "./MoneyTaxDocs.tsx";
@@ -12,7 +12,6 @@ export type NoteSender = (p: Payload, photos: Blob[]) => Promise<string>;
 
 const KINDS: [NoteKind, string][] = [["donation", "Donation"], ["mileage", "Mileage"], ["receipt", "Receipt"], ["note", "Note"]];
 const KIND_WORD: Record<string, string> = { donation: "Donation", mileage: "Mileage", receipt: "Receipt", note: "Note" };
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const num = (s: string) => { const v = Number(s.replace(/[$,\s]/g, "")); return s.trim() !== "" && Number.isFinite(v) && v >= 0 ? v : null; };
 
 const HINT: Record<NoteKind, string> = {
@@ -33,7 +32,7 @@ const download = (text: string, name: string) => {
 export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; send: NoteSender; sendDoc: DocSender; can: boolean }) {
   const [kind, setKind] = useState<NoteKind>("donation");
   const [bucket, setBucket] = useState<"Personal" | "AWT">("Personal");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => localDay());
   const [text, setText] = useState("");
   const [amount, setAmount] = useState("");
   const [miles, setMiles] = useState("");
@@ -54,8 +53,10 @@ export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; sen
   };
 
   const a = kind === "mileage" ? null : num(amount), m = kind === "mileage" ? num(miles) : null;
-  const empty = !text.trim() && a == null && m == null && photos.length === 0;
+  const empty = !text.trim() && !(kind === "mileage" ? miles : amount).trim() && photos.length === 0;
   const submit = async () => {
+    const bad = noteProblem(date, kind === "mileage" ? { miles } : { amount }, kind === "mileage" ? m : a);
+    if (bad) { setMsg({ ok: false, text: bad }); return; }
     setBusy(true); setMsg(null);
     const p = moneyNote({ nkind: kind, bucket, date, text, amount: a, miles: m, photos: photos.length });
     const err = await send(p, photos.map((x) => x.blob));
@@ -65,7 +66,7 @@ export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; sen
     setText(""); setAmount(""); setMiles(""); setPhotos([]);
   };
 
-  const items = file?.notes?.items ?? [], yr = file?.notes?.year, year = (file?.data_through ?? "").slice(0, 4) || String(new Date().getFullYear());
+  const items = file?.notes?.items ?? [], yr = file?.notes?.year;
   return <>
     <div className="card nt">
       <div className="mo-seg" role="group" aria-label="What kind of note">
@@ -93,7 +94,7 @@ export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; sen
     </div>
 
     {yr && yr.count > 0 && <>
-      <h2>Year-end pack<small>for the preparer and the AWT books</small></h2>
+      <h2>{file?.year.label ? `${file.year.label} so far` : "Year-end pack"}<small>for the preparer and the AWT books</small></h2>
       <div className="card flush">
         <div className="mo-row"><span className="t">Donations</span><span className="mo-num">{fmtFull(yr.donations)}</span></div>
         {(yr.miles_awt > 0 || yr.miles_personal > 0) && <div className="mo-row"><span><span className="t">AWT miles</span>{yr.mileage_rate != null && <span className="meta"> · IRS rate for each trip's date, now {(yr.mileage_rate * 100).toFixed(1)}¢{yr.rate_confirmed ? "" : ", a rate still to confirm"}</span>}</span>
@@ -102,8 +103,8 @@ export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; sen
         {(yr.receipts_awt > 0) && <div className="mo-row"><span className="t">AWT receipts</span><span className="mo-num">{fmtFull(yr.receipts_awt)}</span></div>}
         {(yr.receipts_personal > 0) && <div className="mo-row"><span className="t">Personal receipts</span><span className="mo-num">{fmtFull(yr.receipts_personal)}</span></div>}
       </div>
-      <button className="btn" onClick={() => download(notesCsv(items, year), `money-notes-${year}.csv`)}>Download {year} notes (CSV)</button>
     </>}
+    {noteYears(items).map((y) => <button key={y} className="btn" onClick={() => download(notesCsv(items, y), `money-notes-${y}.csv`)}>Download {y} notes (CSV)</button>)}
 
     {file?.tax_docs && <MoneyTaxDocs docs={file.tax_docs} send={sendDoc} can={can} />}
 

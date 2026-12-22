@@ -8,6 +8,7 @@ import type { BalanceLine, InvAccount, MoneyFile, NetWorthPath } from "./lib/mon
 import { acctName, bridge, debtLines, earnsVsCosts, gainOn, gainPct, holdingRows, idleCash, monthLabel, ownedLines, owedLines, perf, perfSeries, projCols, projDebt, projGroups, resetMonth,
   rateLadder, sheetGroups, shortHistory, spareTen, totals, typeRows, yieldOf, OWED, closesLabel } from "./lib/moneyAssets.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
+import { yearEnds } from "./lib/moneyNetWorth.ts";
 import type { Basis, IndexedLine } from "./lib/moneyAssets.ts";
 import { LineChart, MonthBars, Row, fmtFull, fmtK, monthsAfter, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 import { HomeValue } from "./MoneyNetWorth.tsx";
@@ -310,7 +311,7 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
     if (!sc || Number.isNaN(idx)) return null;
     const now = idx < 0, g = now ? groups.map((x) => ({ name: x.name, value: x.value })) : projGroups(path, idx);
     const assets = now ? tot.owns + tot.owedToYou : sc.assets[idx], debts = now ? tot.owed : sc.debts[idx], nw = now ? tot.nw + tot.owedToYou : ctx.adjNw(sc.nw)[idx];
-    return { title: `${now ? "Now" : `End of ${path.months[idx].slice(0, 4)}`} · ${sc.label}`, body: <>
+    return { title: `${now ? "Now" : path.months[idx].endsWith("-12") ? `End of ${path.months[idx].slice(0, 4)}` : monthLabel(path.months[idx])} · ${sc.label}`, body: <>
       <Card title="Owns">{ctx.scen === "base" && g.map((x) => <Row key={x.name} title={x.name} value={fmtFull(x.value)} onClick={() => ctx.open(`pline:g:${x.name}`)} />)}
         <Row title={<b>Total</b>} value={<b>{fmtFull(assets)}</b>} onClick={() => ctx.open("pline:assets")} /></Card>
       <Card title="Owes">{ctx.scen === "base" && ["Mortgages", "Credit cards"].map((n) => <Row key={n} title={n} value={fmtFull(now ? lines.filter((l) => l.group === n).reduce((a, l) => a + l.value, 0) : projDebt(path, idx, n))} onClick={() => ctx.open(`pline:d:${n}`)} />)}
@@ -335,8 +336,8 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
     return { title: `${title} · ${sc.label}`, body: <>
       <Card title="10 years"><div className="as-pad"><LineChart series={[{ vals: series }]} first={monthLabel(path.months[0])} last={monthLabel(path.months[path.months.length - 1])} aria={`${title} projection`} /></div></Card>
       <Card title="Year by year"><div className="as-grid three head"><span>Year</span><span>End of year</span><span>Change</span><span /></div>
-        {Array.from({ length: Math.floor(path.months.length / 12) }, (_, y) => { const v = series[y * 12 + 11], p = y ? series[y * 12 - 1] : null; return <button key={y} className="as-grid three" onClick={() => ctx.open(`year:${y * 12 + 11}`)}>
-          <span>{path.months[y * 12 + 11].slice(0, 4)}</span><span>{fmtK(v)}</span><span className={p == null ? "" : tone(v - p, debt)}>{p == null ? "" : sk(v - p)}</span><span>›</span></button>; })}</Card>
+        {yearEnds(path.months).map((at, y, ends) => { const v = series[at], p = y ? series[ends[y - 1]] : null; return <button key={at} className="as-grid three" onClick={() => ctx.open(`year:${at}`)}>
+          <span>{path.months[at].slice(0, 4)}</span><span>{fmtK(v)}</span><span className={p == null ? "" : tone(v - p, debt)}>{p == null ? "" : sk(v - p)}</span><span>›</span></button>; })}</Card>
       {cols.length === 0 && <Note>The forecast does not reach a full year yet.</Note>}
     </> };
   }

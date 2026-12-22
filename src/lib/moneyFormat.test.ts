@@ -71,3 +71,9 @@ test("vsUsual follows the band it is given", () => {
   assert.deepEqual(vsUsual(125, 100, 30), { state: "usual", pct: 0 });
   assert.deepEqual(vsUsual(70, 100, 25), { state: "below", pct: 30 });
 });
+
+test("today is this device's day, also when it is already tomorrow in UTC", async () => {
+  const { localDay } = await import("./moneyFormat.ts");
+  assert.equal(localDay(new Date(2026, 11, 31, 23, 30)), "2026-12-31");
+  assert.equal(localDay(new Date(2027, 0, 1, 0, 5)), "2027-01-01");
+});

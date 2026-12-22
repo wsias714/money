@@ -163,8 +163,9 @@ export function planYearBase(m: MoneyFile): { income: number; usual: number } {
 
 /** The file as the planner sees it for one year: the same data with that year's pay and spending totals. */
 export const planFor = (m: MoneyFile, which: "this" | "next"): MoneyFile => (which === "next" && m.next_year ? { ...m, year: m.next_year } : m);
-/** From October the year being planned is the next one. */
-export const defaultPlanYear = (m: MoneyFile): "this" | "next" => (m.next_year && Number(String(m.data_through).slice(5, 7)) >= 10 ? "next" : "this");
+/** From October the year being planned is the next one. On the first days of January the newest bank row is still December's, but the file's year has moved on. */
+export const defaultPlanYear = (m: MoneyFile): "this" | "next" =>
+  (m.next_year && String(m.data_through).startsWith(String(m.year.label)) && Number(String(m.data_through).slice(5, 7)) >= 10 ? "next" : "this");
 
 /** Payments still to make on active project plans that fall in the plan year. A late one belongs to the month in progress. */
 export function projectsInYear(m: MoneyFile): { plan: string; label: string; date: string; amount: number }[] {

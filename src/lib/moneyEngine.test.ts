@@ -283,6 +283,7 @@ test("the plan year switches to next year from October and counts its project pa
     { name: "Idea", status: "idea", lines: [line("2031-04-01", 7000)] }] } as unknown as MoneyFile;
   assert.equal(defaultPlanYear(file), "next");
   assert.equal(defaultPlanYear({ ...file, data_through: "2030-02-02" }), "this");
+  assert.equal(defaultPlanYear({ ...file, data_through: "2029-12-31" }), "this");   // Jan 2, newest bank row still December: not the year after
   const y = yearSummary(planFor(file, "next"), { target: 10, plans: [] } as unknown as PlanState);
   assert.deepEqual([y.income, y.projects, y.planned, y.budget, y.left], [110000, 9000, 9000, 19000, 10000]);
 });

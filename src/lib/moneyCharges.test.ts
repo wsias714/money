@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupByMonth, mixOf, monthsThrough, needCharges, seriesOf, vendorCharges, vendorsOf } from "./moneyCharges.ts";
+import { deskMonth, groupByMonth, mixOf, monthsThrough, needCharges, seriesOf, vendorCharges, vendorsOf } from "./moneyCharges.ts";
 import type { Charge, MoneyFile } from "./moneyTypes.ts";
 
 const C: Charge[] = [
@@ -87,4 +87,12 @@ test("a payment only the savings statement has still shows on its vendor page", 
   ] } } } as unknown as MoneyFile;
   assert.deepEqual(vendorCharges(m, "Example Lender").map((c) => c.a), [500, 30]);   // the card charge once, the statement payment added
   assert.equal(needCharges(m).length, 2);
+});
+
+test("the month in progress follows the desk's last full month, not the newest bank row", () => {
+  const f = (month: string | null, data_through: string) => ({ data_through, monthly: month ? [{ month }] : [] }) as unknown as MoneyFile;
+  assert.equal(deskMonth(f("2026-12", "2026-12-31")), "2027-01");
+  assert.equal(deskMonth(f("2026-11", "2026-12-21")), "2026-12");
+  assert.equal(monthsThrough(deskMonth(f("2026-12", "2026-12-31")))[11], "2026-12");
+  assert.equal(deskMonth(f(null, "2026-12-21")), "2026-12-21");
 });

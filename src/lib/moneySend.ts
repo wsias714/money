@@ -9,10 +9,23 @@ export interface Draft { base: number; state: PlanState }
 /** sig: the exact plan that was sent, to tell it from edits made since. */
 export interface SentMark { base: number; at: number; sig?: string }
 
+const canon = (v: unknown): unknown => (typeof v === "string" ? v.trim().replace(/\s+/g, " ")
+  : Array.isArray(v) ? v.map(canon)
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, canon(x)])) : v);
+/** Does the saved plan hold what was sent? Only the keys that were sent count: the desk sets the version and date and fills in defaults. */
+function holds(plan: PlanState, sig: string): boolean {
+  let sent: Record<string, unknown>;
+  try { sent = JSON.parse(sig) as Record<string, unknown>; } catch { return true; }
+  const saved = plan as unknown as Record<string, unknown>;
+  return Object.keys(sent).every((k) => k === "version" || k === "updated_at" || JSON.stringify(canon(sent[k])) === JSON.stringify(canon(saved[k])));
+}
+
 /** After a send: applied once the file's plan version moved past the base; refused if it has not after 30 minutes
-    (Bench applies on a 15-minute tick and the file follows on the next one). */
+    (Bench applies on a 15-minute tick and the file follows on the next one). One version on but holding another plan: an edit from
+    elsewhere got there first and the desk turned this one down, so it is refused, not applied. */
 export function sendStatus(sent: SentMark | null, file: MoneyFile | null, now = Date.now()): "none" | "waiting" | "applied" | "refused" {
   if (!sent || !file) return "none";
+  if (file.plan.version === sent.base + 1 && sent.sig && !holds(file.plan, sent.sig)) return "refused";
   if (file.plan.version > sent.base) return "applied";
   return now - sent.at > 30 * 60000 ? "refused" : "waiting";
 }

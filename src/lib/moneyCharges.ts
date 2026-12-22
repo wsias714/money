@@ -27,6 +27,14 @@ export function monthsThrough(through: string): string[] {
   return out;
 }
 
+/** The month in progress as the desk counts it: the one after its last full month. The newest bank row can still be last month's on the first days of a month. */
+export function deskMonth(m: MoneyFile): string {
+  const last = /^(\d{4})-(\d{2})/.exec(m.monthly?.[m.monthly.length - 1]?.month ?? "");
+  if (!last) return m.data_through;
+  const y = Number(last[1]), mo = Number(last[2]);
+  return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+}
+
 /** Dollars per month, in the order of `months`. */
 export function seriesOf(charges: Charge[], months: string[]): number[] {
   const at = new Map(months.map((ym, i) => [ym, i] as const));

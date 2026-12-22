@@ -37,7 +37,7 @@ function Chart({ hist, series, sel, histN }: { hist: number[]; series: { key: st
 export function HomeValue({ l, send, can }: { l: BalanceLine; send?: Sender; can: boolean }) {
   const [v, setV] = useState("");
   const [src, setSrc] = useState<"Zillow" | "Redfin">((l.links?.[0]?.name === "Redfin" ? "Redfin" : "Zillow"));
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const n = Number(v.replace(/[$,\s]/g, ""));
   const ok = Number.isFinite(n) && n >= 10000 && n <= 100000000;
   return <div className="hs-link">
@@ -46,9 +46,9 @@ export function HomeValue({ l, send, can }: { l: BalanceLine; send?: Sender; can
     {send && <>
       <div className="row mo-newgroup"><input className="ans" inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} placeholder="Value you read, e.g. 1,480,000" aria-label={`New value for ${l.line}`} />
         <select className="ans nw-src" value={src} onChange={(e) => setSrc(e.target.value as "Zillow" | "Redfin")} aria-label="Where you read it"><option>Zillow</option><option>Redfin</option></select></div>
-      <div className="row"><button className="primary" disabled={!can || !ok || !l.home} onClick={async () => { const m = await send(moneyHome(l.home!, n, src)); setMsg(m || "Sent. The desk applies it within 15 minutes and every figure follows."); setV(""); }}>Save value</button></div>
+      <div className="row"><button className="primary" disabled={!can || !ok || !l.home} onClick={async () => { const m = await send(moneyHome(l.home!, n, src)); if (m) { setMsg({ ok: false, text: m }); return; } setMsg({ ok: true, text: "Sent. The desk applies it within 15 minutes and every figure follows." }); setV(""); }}>Save value</button></div>
     </>}
-    {msg && <div className="meta ok">{msg}</div>}
+    {msg && <div className={`meta ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</div>}
   </div>;
 }
 

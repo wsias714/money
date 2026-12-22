@@ -70,3 +70,12 @@ test("a second send while one is under way does not start a second upload", asyn
   await first;
   assert.equal(r.written.length, 1);
 });
+
+test("discarding a refused edit also forgets it was sent, so the refusal is not shown again", () => {
+  let draft: Draft | null = { base: 4, state: state(20) }, mark: SentMark | null = { base: 4, at: Date.now() - 40 * 60_000, sig: "x" };
+  const s = createPlanSender({ loadDraft: () => draft, setDraft: (d) => { draft = d; }, lastSent: () => mark, clearSent: () => { mark = null; }, file: () => file(4),
+    save: async () => "", setStatus: () => {}, setWaiting: () => {}, setSending: () => {}, sentNote: "sent" });
+  assert.equal(s.discard(), true);
+  assert.equal(draft, null);
+  assert.equal(mark, null);
+});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupsOf, planDelta, yearIndex, yearLabel } from "./moneyNetWorth.ts";
+import { groupsOf, planDelta, yearEnds, yearIndex, yearLabel } from "./moneyNetWorth.ts";
 import type { BalanceLine, MoneyFile, NetWorthPath, PlanState } from "./moneyTypes.ts";
 
 const L = (line: string, group: string, side: "asset" | "debt", value: number): BalanceLine => ({ line, group, side, value, basis: "x", as_of: "2026-12-06", stale: false });
@@ -29,4 +29,15 @@ test("with no plans nothing comes off the forecast, and money a plan spends is n
   assert.equal(d[0], 0);
   assert.equal(d[1], 3000);
   assert.equal(d[2], 3000);
+});
+
+test("a forecast that starts in February still reads Decembers, not Januaries", () => {
+  const p = { ...path(120), months: path(121).months.slice(1) };
+  assert.equal(p.months[0], "2027-02");
+  assert.deepEqual([1, 2, 5, 10].map((y) => p.months[yearIndex(p, y)]), ["2027-12", "2028-12", "2031-12", "2036-12"]);
+  assert.deepEqual([yearLabel(p, 1), yearLabel(p, 10)], ["Dec 2027", "Dec 2036"]);
+  assert.equal(yearEnds(p.months).length, 10);
+  const aug = { ...path(120), months: path(127).months.slice(7) };
+  assert.equal(yearLabel(aug, 1), "Dec 2028");
+  assert.equal(yearLabel(path(30), 10), "Jun 29");   // too short for ten years: the last month, named as it is
 });

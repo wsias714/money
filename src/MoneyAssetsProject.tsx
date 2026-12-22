@@ -1,6 +1,7 @@
 /* Assets > Projection: the desk's 10-year net worth forecast (src/net_worth.py) in three cases, the balance sheet it implies, the round numbers it passes and what it assumes.
    The split by group exists for the base case only; the other two cases are totals. Plans can be taken off it, as on the Plan screen. */
 import { milestones, monthLabel, OWED, projCols, projDebt, projGroups, resetMonth, sheetGroups, totals } from "./lib/moneyAssets.ts";
+import { yearEnds } from "./lib/moneyNetWorth.ts";
 import type { AssetsCtx, ScenKey } from "./MoneyAssetsDrill.tsx";
 import { LineChart, Row, Seg, fmtFull, fmtK, pc, sk } from "./MoneyAssetsParts.tsx";
 
@@ -34,7 +35,7 @@ export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }
     <h2>Net worth, {years} years<small>{sc.label} case</small></h2>
     <div className="card flush">
       <div className="as-pad"><Seg value={scen} options={CASES.filter(([k]) => path.scenarios.some((s) => s.key === k))} onPick={setScen} label="Case" />
-        <small className="meta">{sc.label} case, end of {path.months[endIdx].slice(0, 4)}</small><span className="as-big">{fmtFull(last)}</span>
+        <small className="meta">{sc.label} case, {monthLabel(path.months[endIdx])}</small><span className="as-big">{fmtFull(last)}</span>
         <LineChart series={[...others.map((s) => ({ vals: nwOf(s), cls: "b" as const })), { vals: main }]} first={monthLabel(path.months[0])} last={monthLabel(path.months[endIdx])} aria="Net worth projection, three cases" />
         <div className="as-legend"><span><i />{sc.label}</span><span><i className="b" />Other cases</span></div>
         <small className="meta">{path.scenarios.map((s) => `${s.label} ${fmtK(nwOf(s)[endIdx])}`).join(" · ")}</small>
@@ -56,7 +57,7 @@ export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }
     {(mil.length > 0 || reset >= 0) && <>
       <h2>Along the way</h2>
       <div className="card flush">
-        {mil.map((x) => <Row key={x.at} title={`Net worth passes ${fmtK(x.at)}`} value={monthLabel(x.month)} onClick={() => open(`year:${Math.min(path.months.length - 1, Math.floor(path.months.indexOf(x.month) / 12) * 12 + 11)}`)} />)}
+        {mil.map((x) => <Row key={x.at} title={`Net worth passes ${fmtK(x.at)}`} value={monthLabel(x.month)} onClick={() => open(`year:${yearEnds(path.months).find((i) => i >= path.months.indexOf(x.month)) ?? endIdx}`)} />)}
         {reset >= 0 && <Row title={`${lines[reset].line}: the rate can reset`} sub={`${pc(lines[reset].rate, 3)} today`} value={resetMonth(lines[reset]) ?? ""} onClick={() => open(`line:${reset}`)} />}
       </div>
     </>}

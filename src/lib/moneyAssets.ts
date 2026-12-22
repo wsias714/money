@@ -1,6 +1,7 @@
 // Pure figures for the Assets screen (12-20): the balance sheet in one go with its change over a year, what each asset earns against what each loan costs, performance
 // of the investments, holdings three ways, and the projection read off the desk's 10-year forecast. No DOM. Every figure here ties to the lines the desk sent:
 // a total is the sum of what is shown, a bridge always adds up to the change it explains, and a figure the desk could not compute is null, never zero.
+import { yearEndLabel, yearEndNear } from "./moneyNetWorth.ts";
 import type { BalanceLine, InvAccount, InvHolding, InvMove, NetWorthPath } from "./moneyTypes.ts";
 
 export const OWED = "Pay owed to you";
@@ -243,8 +244,8 @@ export interface ProjCol { label: string; idx: number | null; years: number }
 export function projCols(path: NetWorthPath): ProjCol[] {
   const cols: ProjCol[] = [{ label: "Now", idx: null, years: 0 }];
   for (const y of [1, 5, 10]) {
-    const idx = y * 12 - 1;
-    if (idx < path.months.length) cols.push({ label: `Dec ${path.months[idx].slice(0, 4)}`, idx, years: y });
+    const idx = yearEndNear(path.months, y);
+    if (idx != null) cols.push({ label: yearEndLabel(path.months[idx]), idx, years: y });
   }
   return cols;
 }

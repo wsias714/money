@@ -66,3 +66,6 @@ export function shortDate(d: string): string {
   const p = /^(\d{4})-(\d\d)-(\d\d)/.exec(d);
   return p ? new Date(+p[1], +p[2] - 1, +p[3]).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : d;
 }
+
+/** This device's calendar day as YYYY-MM-DD (toISOString is UTC: from late afternoon in California it is already tomorrow). */
+export const localDay = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

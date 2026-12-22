@@ -1,10 +1,20 @@
 // Pure helpers for the Net worth view: the forecast's year-ends, what the plans take off it, and the balance sheet's groups.
 import type { BalanceLine, MoneyFile, NetWorthPath, PlanState } from "./moneyTypes.ts";
-import { simulate } from "./moneyEngine.ts";
+import { monthLabel, simulate } from "./moneyEngine.ts";
 
-/** Index into the forecast months of the December `years` years after the last actual month (the path starts the month after it). */
-export const yearIndex = (path: NetWorthPath, years: number) => Math.min(path.months.length - 1, Math.max(0, years * 12 - 1));
-export const yearLabel = (path: NetWorthPath, years: number) => { const m = path.months[yearIndex(path, years)] ?? ""; return m ? `Dec ${m.slice(0, 4)}` : ""; };
+/** Indexes of the Decembers in a list of months. The forecast starts the month after the current one, so only a file built in December has them at 11, 23, ... */
+export const yearEnds = (months: string[]): number[] => months.flatMap((mo, i) => (mo.endsWith("-12") ? [i] : []));
+/** The December closest to `years` years ahead, or null when the forecast does not reach that far. */
+export function yearEndNear(months: string[], years: number): number | null {
+  const want = years * 12 - 1;
+  if (want >= months.length) return null;
+  return yearEnds(months).reduce<number | null>((best, i) => (best == null || Math.abs(i - want) < Math.abs(best - want) ? i : best), null);
+}
+/** "Dec 2031"; a month that is not a December is named as it is. */
+export const yearEndLabel = (ym: string | undefined): string => (!ym ? "" : ym.endsWith("-12") ? `Dec ${ym.slice(0, 4)}` : monthLabel(ym));
+/** Index into the forecast months of the December about `years` years ahead; the last month when the forecast is shorter. */
+export const yearIndex = (path: NetWorthPath, years: number) => yearEndNear(path.months, years) ?? Math.max(0, path.months.length - 1);
+export const yearLabel = (path: NetWorthPath, years: number) => yearEndLabel(path.months[yearIndex(path, years)]);
 
 /** Dollars the plans and budget changes take out of cash by each forecast month (the same arithmetic the Outlook uses), carried
     forward after the 24 months the plans cover: money spent does not come back. Zero everywhere when there are no plans. */

@@ -12,7 +12,7 @@ import { Sheet } from "./Chrome.tsx";
 import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import { NetWorth } from "./MoneyNetWorth.tsx";
 import type { Sender } from "./Answer.tsx";
-import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { bonusCaveat } from "./lib/taxCaveat.ts";
 import { moneyTaxPayment, moneyTaxRemove, moneyTaxStub } from "./lib/inbox.ts";
 
@@ -201,9 +201,9 @@ function Balance({ m, plan, setPlan, go }: P) {
 
 function TaxTrackerView({ m, send, can }: { m: MoneyFile; send?: Sender; can?: boolean }) {
   const t = m.tax.tracker;
-  const [who, setWho] = useState<"wade" | "julie">("wade"), [stubDate, setStubDate] = useState(new Date().toISOString().slice(0, 10));
+  const [who, setWho] = useState<"wade" | "julie">("wade"), [stubDate, setStubDate] = useState(() => localDay());
   const [fedYtd, setFedYtd] = useState(""), [caYtd, setCaYtd] = useState(""), [fedPeriod, setFedPeriod] = useState(""), [caPeriod, setCaPeriod] = useState("");
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10)), [taxYear, setTaxYear] = useState(String(t?.year ?? new Date().getFullYear()));
+  const [payDate, setPayDate] = useState(() => localDay()), [taxYear, setTaxYear] = useState(String(t?.year ?? new Date().getFullYear()));
   const [jurisdiction, setJurisdiction] = useState<"fed" | "ca">("fed"), [amount, setAmount] = useState(""), [message, setMessage] = useState("");
   const submit = async (payload: Parameters<Sender>[0], done: () => void) => {
     if (!send) return;
@@ -426,7 +426,7 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
       <div className="card flush mp-pay-growth">
         <div className="mp-pay-head"><span>Year</span><span>Salary</span><span>Bonus</span><span>LTIP</span><span>Total · change</span></div>
         {m.pay_growth!.years.map((r) => <div className="mp-pay-row" key={r.year}>
-          <span>{r.year}<small>{r.year < Number(m.data_through.slice(0, 4)) ? "Paid" : r.year === Number(m.data_through.slice(0, 4)) ? "This year" : "Expected"}{r.change == null ? "" : ` · ${r.change >= 0 ? "+" : ""}${r.change.toFixed(1)}%`}</small></span>
+          <span>{r.year}<small>{r.year < Number(m.year.label) ? "Paid" : r.year === Number(m.year.label) ? "This year" : "Expected"}{r.change == null ? "" : ` · ${r.change >= 0 ? "+" : ""}${r.change.toFixed(1)}%`}</small></span>
           <span>{fmtK(r.salary)}</span><span>{fmtK(r.bonus)}</span><span>{fmtK(r.ltip)}</span><b>{fmtK(r.total)}</b>
         </div>)}
       </div>
