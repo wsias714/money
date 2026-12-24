@@ -41,7 +41,8 @@ export interface InvHolding { fund: string; sym: string; cls: string; value: num
 export interface InvAccount { kind: string; n: number; of: number; value: number; days_old: number; stale: boolean; statement: boolean; cash_pct: number;
   prior?: number | null; added?: number | null; market?: number | null; why?: string; earns?: number | null; series?: (number | null)[]; by_month?: number[]; holdings?: InvHolding[];
   /** 12-20: valued by the desk each day from the units held and public fund prices (an account with no bank feed); `price_date` is the newest close it used. */
-  tracked?: boolean; price_date?: string }
+  tracked?: boolean; price_date?: string;
+  title?: string }   // 12-24: a recognisable name, the same as its balance-sheet line (absent in an older file)
 /** What moved: a fund's price move or money added to an account, over the last 90 days (`d90`) or since the first holdings reading (`m12`). `inv` indexes `accounts`. */
 export interface InvMove { k: "market" | "added"; label: string; amt: number; pct?: number | null; sym?: string; inv?: number }
 export interface Investments {
@@ -244,12 +245,14 @@ export interface TaxDocRow { key: string; label: string; form: string; status: "
 export interface TaxDocsYear { year: number; folder: string; exists: boolean; files: number; read: number; other: string[]; docs: TaxDocRow[] }
 export interface TaxDocs { years: TaxDocsYear[]; choices: { key: string; label: string }[]; max_mb: number }
 
-/** One account on the balance sheet, named by kind (never an account name or number). */
+/** One account on the balance sheet. `line` is its name as the desk builds it for the private file (never an account number). */
 export interface BalanceLine { line: string; group: string; side: "asset" | "debt"; value: number; basis: string; as_of: string; stale: boolean;
   detail?: string[]; home?: string; links?: { name: string; url: string }[];   // detail: a loan's terms; home and links: a home's id and where to read its value
   // 12-20 (the Assets screen): the value a year ago (`prior_est`: estimated, the account had no reading that far back) and 13 month-end values, what the line paid
   // in 12 months (a loan's interest over the next 12), a loan's rate, the investment account behind it (index into investments.accounts), a home's mortgage line (`rent`: a rental)
-  prior?: number | null; prior_est?: boolean; series?: (number | null)[]; earns?: number | null; rate?: number | null; inv?: number; loan?: string; rent?: boolean }
+  prior?: number | null; prior_est?: boolean; series?: (number | null)[]; earns?: number | null; rate?: number | null; inv?: number; loan?: string; rent?: boolean;
+  // 12-24: where the figure comes from (`method`: feed, tracked, rule, typed, pay), the assumptions behind it and how to correct it
+  method?: string; source?: string; facts?: { k: string; v: string }[]; fix?: string }
 /** The 10-year net worth forecast: the last 25 actual months, then 120 forecast months in three cases; the base case split by group. */
 export interface NetWorthPath {
   hist_months: string[]; hist: number[]; months: string[]; start: number; owed_now?: number;

@@ -6,7 +6,7 @@ import type { Go } from "./Chrome.tsx";
 import type { Sender } from "./Answer.tsx";
 import type { BalanceLine, InvAccount, MoneyFile, NetWorthPath } from "./lib/moneyTypes.ts";
 import { acctName, bridge, debtLines, earnsVsCosts, gainOn, gainPct, holdingRows, idleCash, monthLabel, ownedLines, owedLines, perf, perfSeries, projCols, projDebt, projGroups, resetMonth,
-  rateLadder, sheetGroups, shortHistory, spareTen, totals, typeRows, yieldOf, OWED, closesLabel } from "./lib/moneyAssets.ts";
+  rateLadder, sheetGroups, shortHistory, spareTen, totals, typeRows, yieldOf, OWED, closesLabel, METHODS } from "./lib/moneyAssets.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { yearEnds } from "./lib/moneyNetWorth.ts";
 import type { Basis, IndexedLine } from "./lib/moneyAssets.ts";
@@ -137,11 +137,31 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
         {debt && secured >= 0 && <Row title="Secured on" value={lines[secured].line} onClick={() => ctx.open(`line:${secured}`)} />}
         {debt && l.group === "Credit cards" && <Row title="Interest" sub="paid in full each month" value="none" />}
       </Card>
+      {l.source && <Card title="Where this comes from">
+        <div className="as-pad">{l.source}</div>
+        {l.facts?.map((f, k) => <div className="as-fact" key={k}><span>{f.k}</span><span>{f.v}</span></div>)}
+        {l.fix && <div className="meta as-pad">To correct it: {l.fix}</div>}
+      </Card>}
       {debt && l.rate != null && l.rate > 0 && <Card title="Pay $10,000 extra"><Row title="Interest saved in a year" value={fmtFull(10000 * l.rate)} /><Row title="After tax" sub="estimate" value={fmtFull(10000 * l.rate * (1 - ctx.marginal))} /></Card>}
       {asset && <Card title="Account"><Row title={acctName(asset)} sub={`balance ${asset.days_old} days old${asset.stale ? ", stale" : ""}`} value={fmtFull(asset.value)} onClick={() => ctx.open(`acct:${l.inv}`)} /></Card>}
       {l.detail?.length ? <Card title="Terms" flush={false}><ul className="nw-detail">{l.detail.map((t, k) => <li key={k}>{t}</li>)}</ul></Card> : null}
       {l.home && <Card title="Update the value" flush={false}><HomeValue l={l} send={ctx.send} can={ctx.can} /></Card>}
       {l.stale && <Note>This value is old. Old values are carried forward until someone updates them.</Note>}
+    </> };
+  }
+
+  if (type === "sources") {
+    const all = lines.map((l, i) => ({ l, i }));
+    return { title: "Check every line", body: <>
+      {METHODS.map(([method, title, what]) => {
+        const xs = all.filter((x) => x.l.method === method);
+        return xs.length ? <div key={method}>
+          <Card title={title} small={`${xs.length}`}>{xs.map(({ l, i }) => <Row key={i} title={l.line} sub={l.basis} value={fmtFull(l.value)} valueSub={l.side === "debt" ? "owed" : undefined} onClick={() => ctx.open(`line:${i}`)} />)}</Card>
+          <Note>{what}</Note>
+        </div> : null;
+      })}
+      {all.some((x) => !x.l.method) && <Card title="No explanation yet">{all.filter((x) => !x.l.method).map(({ l, i }) => <Row key={i} title={l.line} sub={l.basis} value={fmtFull(l.value)} onClick={() => ctx.open(`line:${i}`)} />)}</Card>}
+      {(m.balance_sheet.notes?.length ?? 0) > 0 && <Card title="Forecast assumptions" flush={false}><ul className="nw-detail">{m.balance_sheet.notes!.map((t, k) => <li key={k}>{t}</li>)}</ul></Card>}
     </> };
   }
 

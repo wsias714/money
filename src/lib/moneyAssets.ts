@@ -174,7 +174,16 @@ export function perfSeries(accts: InvAccount[]): { value: number[]; put: number[
   return { value, put };
 }
 
-export const acctName = (a: { kind: string; n: number; of: number }) => `${a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}${a.of > 1 ? ` ${a.n}` : ""}`;
+export const acctName = (a: { kind: string; n: number; of: number; title?: string }) => a.title || `${a.kind === "UTMA" ? "UTMA (custodial)" : a.kind}${a.of > 1 ? ` ${a.n}` : ""}`;
+
+/** How each figure is arrived at, in the order to check them: the ones that rest on a person or an assumption first. */
+export const METHODS: [string, string, string][] = [
+  ["typed", "Read by hand, then grown", "A value someone looked up, moved forward at an assumed rate."],
+  ["rule", "Worked out by a rule", "A depreciation or loan schedule. No outside reading."],
+  ["pay", "Pay not yet received", "Estimates of what is earned or granted, after estimated tax."],
+  ["tracked", "Tracked by the desk", "No bank feed: units held times the daily public price."],
+  ["feed", "Read from the institution", "Pulled by Tiller each day."],
+];
 
 export interface HoldingRow { key: string; name: string; cls: string; value: number; gain: number | null; gainBase: number; since: string; cost: number | null; costValue: number; earns: number | null; earnsBase: number;
   fee: number | null; where: { inv: number; value: number }[] }
