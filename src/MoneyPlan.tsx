@@ -58,7 +58,7 @@ function HowSheet({ m, shown, plan, onClose, go }: { m: MoneyFile; shown: MoneyF
       <tbody>{rows.map(([name, f, kind]) => <tr key={name} className={kind}><td>{name}</td>{years.map((c) => <td key={c.label}>{fmtK(f(c))}</td>)}</tr>)}</tbody>
       <tfoot><tr><td>Over (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
     </table>
-    {whole && <p className="note">Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : "a placeholder forecast: NCPT has not published a plan for it"}.</p>}
+    {whole && <p className="note">Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : source === "carried" ? `the practice's ${shown.year.parts?.ncpt_plan_from ?? "last"} plan, repeated unchanged until it publishes one for ${shown.year.label}` : "a placeholder forecast: NCPT has not published a plan for it"}.</p>}
     {go && <div className="row"><button onClick={() => go({ tab: "spending" })}>Spending ›</button><button onClick={() => go({ tab: "assets", view: "bs" })}>NCPT and AWT ›</button></div>}
     <h2>Project payments in {shown.year.label}</h2>
     <div className="card">

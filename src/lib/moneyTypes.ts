@@ -157,7 +157,7 @@ export interface MoneyFile {
     comp_regular?: number; auto_saved?: number; principal_neutral?: number;
     // 12-20: the whole year, every dollar in the year it is paid (bonus and LTIP included). With it, the fields above are whole-year figures,
     // nothing of the month in progress is added, and no one-off pay is set aside.
-    parts?: { salary: number; bonus: number; ltip: number; ncpt: number; awt: number; invest: number; employer: number; taxes: number; health: number; ncpt_source: string };
+    parts?: { salary: number; bonus: number; ltip: number; ncpt: number; awt: number; invest: number; employer: number; taxes: number; health: number; ncpt_source: string; ncpt_plan_from?: string };
   };
   next_year?: MoneyFile["year"];          // the year after, on the same basis, for the Plan screen's year switch; absent in an older file
   tax: { marginal_rate: number; estimated_year: number; room: TaxRoomRow[];
