@@ -1,15 +1,26 @@
 /** A category opened: month by month, each month opening to its charges. Used by Home and Spending, so a figure always leads to the same place. */
 import { Sheet } from "./Chrome.tsx";
+import { useDesk } from "./useDesk.ts";
+import { usePendingRecat } from "./usePendingRecat.ts";
+import type { ListedCharge } from "./lib/chargeIndex.ts";
 import type { MoneyFile, SpendWindow } from "./lib/moneyTypes.ts";
 import { amountIn } from "./lib/spendView.ts";
 import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
 
 const monthName = (ym: string) => new Date(`${ym.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
-export function Charges({ rows }: { rows: { d: string; a: number; v: string }[] }) {
-  return <>{[...rows].sort((a, b) => b.d.localeCompare(a.d)).map((c, i) => <div className="mo-row" key={i}>
-    <span className="mo-split"><span className="mo-who"><span className="t">{c.v}</span><span className="meta">{shortDate(c.d)}</span></span><span className="mo-num">{fmtFull(c.a)}</span></span>
-  </div>)}</>;
+/** One charge in a list. It opens to its category editor when the desk's charge behind it is known; an adjustment or an unclear one stays plain. */
+export function ChargeLine({ c, moneyIn = false }: { c: ListedCharge; moneyIn?: boolean }) {
+  const desk = useDesk();
+  const hit = desk?.data && desk.find(moneyIn ? { ...c, a: -c.a } : c);
+  const shown = usePendingRecat(hit?.i ?? "", hit?.b ?? "", hit?.c ?? "");
+  const body = <span className="mo-split"><span className="mo-who"><span className="t">{c.v}</span><span className="meta">{shortDate(c.d)}{shown.pending ? ` · now ${shown.category}, sent` : ""}</span></span><span className="mo-num">{fmtFull(c.a)}{hit ? " ›" : ""}</span></span>;
+  return hit ? <button className="mo-row tap" onClick={() => desk!.openCharge(hit)}>{body}</button> : <div className="mo-row">{body}</div>;
+}
+
+/** `moneyIn` when the rows are deposits. */
+export function Charges({ rows, moneyIn }: { rows: ListedCharge[]; moneyIn?: boolean }) {
+  return <>{[...rows].sort((a, b) => b.d.localeCompare(a.d)).map((c, i) => <ChargeLine key={i} c={c} moneyIn={moneyIn} />)}</>;
 }
 
 /** Months of one or more categories, newest first; each opens to its charges. */

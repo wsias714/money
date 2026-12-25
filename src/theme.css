@@ -420,7 +420,31 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .mo-mixbar i[data-w="98"] { width: 98%; }
 .mo-mixbar i[data-w="99"] { width: 99%; }
 .mo-mixbar i[data-w="100"] { width: 100%; }
-.card.rv .chip + .chip { margin-left: 6px; }
 .mo-bill .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .mo-bill select, .money-app .mo-bill select { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; margin: 0; }
 .mo-bill button, .money-app .mo-bill button { min-height: 44px; flex: 0 0 auto; width: auto; margin: 0; padding: 0 16px; }
+
+/* a charge that needs a look: one short card, its answers on one row */
+.card.rv .rv-who { min-width: 0; overflow-wrap: anywhere; }
+.rv-why { margin-top: 2px; }
+.card.rv .btns { margin-top: 8px; }
+.card.rv .btn[aria-expanded="true"] { border-color: var(--accent); }
+.rv-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.rv-pick .field, .rv-pick select { min-width: 0; }
+.money-app .rv-all { width: 100%; margin: 10px 0 8px; }
+.mo-find { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
+.mo-find .search { flex: 1; min-width: 0; margin: 0; }
+.mo-find .btn { flex: 0 0 auto; min-height: 46px; padding: 0 12px; }
+.mo-seg + .mo-filters { margin-top: 8px; }
+.mo-found { margin-top: 8px; }
+.ac-groups[open] { margin-bottom: 14px; }
+.ac-groups details.more { margin-top: 8px; }
+.money-app button.money-row { display: block; border-width: 1px 0 0; border-radius: 0; background: none; padding: 7px 0; }
+.money-app button.money-row:first-child { border-top: 0; }
+
+/* the confirmation bar: above the tab bar, and over an open sheet */
+.toast-at { position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 30; display: flex; justify-content: center; padding: 0 12px; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 4px; width: 100%; max-width: 480px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.28); }
+.toast > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.money-app .toast button { flex: none; border: 0; background: none; color: inherit; font-weight: 700; padding: 0 12px; }
+.money-app .toast .x { font-size: 20px; font-weight: 400; padding: 0; }

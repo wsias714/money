@@ -2,7 +2,8 @@
    property and the businesses sit. Same figures as the desk's rental books; the businesses are totals only. */
 import { useState } from "react";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
-import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
+import { ChargeLine } from "./SpendDrill.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 import type { Go } from "./Chrome.tsx";
 import { Sheet } from "./Chrome.tsx";
@@ -79,7 +80,7 @@ export function Books({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
           </div>
           {rentalDetail && <Sheet title={rentalDetail.title} onClose={() => setRentalDetail(null)}>
             <div className="card flush">
-              {rentalDetail.rows.map((r, i) => <div className="mo-row" key={`${r.d}-${i}`}><span><span className="t">{r.v}</span><span className="meta"> · {shortDate(r.d)}</span></span><b className="mo-num">{fmtFull(r.a)}</b></div>)}
+              {rentalDetail.rows.map((r, i) => <ChargeLine key={`${r.d}-${i}`} c={{ ...r, bucket: "AWT" }} moneyIn={rentalDetail.title.endsWith("Net")} />)}
               <div className="mo-row"><b>Total</b><b className="mo-num">{fmtFull(rentalDetail.rows.reduce((s, r) => s + r.a, 0))}</b></div>
             </div>
           </Sheet>}

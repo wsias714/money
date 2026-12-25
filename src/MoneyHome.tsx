@@ -7,6 +7,7 @@ import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { usePendingRecat } from "./usePendingRecat.ts";
+import { useDesk } from "./useDesk.ts";
 import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
 import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
@@ -127,13 +128,18 @@ function RecentRow({ r, open }: { r: NonNullable<Money["recent"]>[number]; open:
 
 function RecentCard({ m, data, reviewCount, onGo }: { m: MoneyFile; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
   const rows = recentDays(data?.recent ?? [], m.data_through);
-  const open = () => onGo({ tab: "activity" });
+  const desk = useDesk();
+  const all = () => onGo({ tab: "activity", seg: "all" });
+  const open = (r: (typeof rows)[number]) => {
+    const c = desk?.find({ d: r.date, a: -(r.amount ?? 0), v: r.merchant, i: r.id });
+    if (c) desk!.openCharge(c); else all();
+  };
   return <>
-    <h2>Last 7 days<button className="lnk" onClick={open}>{reviewCount ? `${reviewCount} to review ›` : "Activity ›"}</button></h2>
+    <h2>Last 7 days<button className="lnk" onClick={reviewCount ? () => onGo({ tab: "activity", seg: "review" }) : all}>{reviewCount ? `${reviewCount} to review ›` : "Activity ›"}</button></h2>
     <div className="card flush">
-      {rows.slice(0, 6).map((r) => <RecentRow key={r.id} r={r} open={open} />)}
+      {rows.slice(0, 6).map((r) => <RecentRow key={r.id} r={r} open={() => open(r)} />)}
       {rows.length === 0 && <div className="meta p">No recent charges on this phone yet.</div>}
-      <button className="mo-row tap" onClick={open}><span className="mo-split"><span className="t">{rows.length > 6 ? `All ${rows.length} and search` : "All charges and search"}</span><span aria-hidden="true">›</span></span></button>
+      <button className="mo-row tap" onClick={all}><span className="mo-split"><span className="t">{rows.length > 6 ? `All ${rows.length} and search` : "All charges and search"}</span><span aria-hidden="true">›</span></span></button>
     </div>
   </>;
 }
@@ -159,7 +165,7 @@ function MoneyIn({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
         {x.monthly.map((r) => <button className="mo-row tap" key={r.name} onClick={() => onGo(r.name.startsWith("Rental") ? { tab: "assets", view: "bs" } : { tab: "spending", flow: "invest" })}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}</>}
     </div>
     {open != null && <Sheet title={open || "Pay deposits"} onClose={() => setOpen(null)}>
-      <div className="card flush"><Charges rows={x.deposits.filter((r) => !open || r.name === open).flatMap((r) => r.rows ?? [])} /></div>
+      <div className="card flush"><Charges moneyIn rows={x.deposits.filter((r) => !open || r.name === open).flatMap((r) => r.rows ?? [])} /></div>
     </Sheet>}
   </>;
 }

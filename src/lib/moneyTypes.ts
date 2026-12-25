@@ -61,7 +61,8 @@ export type TaxKind = 'taxable' | 'deferred' | 'free' | 'kids';
 export interface SrLine { k: string; label: string; amt: number; kind: string; note?: string }
 export interface SrRate { num: number; den: number; rate: number }
 export interface SrRates { total: SrRate; aftertax: SrRate; spendable: SrRate; spend_total: number; tax_total: number; spend_aftertax: number; spend_spendable: number }   // total (12-09): the headline, saved of total compensation before tax
-export interface SpendWindow { from: string; to: string; rows: { name: string; a: number; rows: { d: string; a: number; v: string }[] }[] }
+export interface SpendWindow { from: string; to: string; rows: { name: string; a: number; rows: WindowRow[] }[] }
+export interface WindowRow { d: string; a: number; v: string; i?: string }   // i: the same id as spend.charges[].i (12-25; absent in an older file)
 export interface SavingsReview {
   basis: string; months: string[]; statement: SrLine[]; total_pay?: SrLine[]; bridge: { label: string; amt: number; kind: string; note?: string }[];
   cash: { take_home: number; cash_out: number; cash_left: number; business: number; adjust: number; other: number; kept: number; note: string };
@@ -69,7 +70,7 @@ export interface SavingsReview {
   monthly: { month: string; gross: number; kept: number; pretax: number; invest: number; spendable: number; spend: number; employer: number; principal: number; taxes: number; saved: number; den: number; rate: number; lump: boolean; ltip_award?: number; collected?: number }[];
   match: number; employer: number; ltip_award?: number; principal: number; oneoffs: { month: string; label: string; amt: number; note: string }[];
   composition?: { needs: SrPart[]; disc: SrPart[]; rows?: SplitRow[]; d30?: SpendWindow; months?: { year: number; current: SpendWindow[]; prior: SpendWindow[] } };
-  money_in?: { from: string; to: string; month: string; deposits: { name: string; a: number; rows?: { d: string; a: number; v: string }[] }[]; monthly: { name: string; a: number }[] };
+  money_in?: { from: string; to: string; month: string; deposits: { name: string; a: number; rows?: WindowRow[] }[]; monthly: { name: string; a: number }[] };
   saved_parts?: { label: string; amt: number; kind: string; note?: string }[];
   // 12-09: saved walked to the real change in net worth, and net worth by account group (labels only)
   tie_out?: { from: string; to: string; change: number; gap: number; groups: { name: string; open: number; close: number; change: number }[]; walk: { label: string; amt: number; kind: string; note?: string }[] } | null;
@@ -127,7 +128,7 @@ export interface AllocClass { name: string; value: number; group?: string }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
 export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
-export interface AwtPhoneRow { d: string; v: string; a: number }
+export interface AwtPhoneRow { d: string; v: string; a: number; i?: string }   // i: the row's id, as spend.charges[].i; absent on rent in and adjustments
 export interface AwtPhoneCategory { amount: number; rows: AwtPhoneRow[] }
 export interface AwtPhoneMonth { month: string; income: number; expenses: number; net: number; net_rows: AwtPhoneRow[] }
 export interface AwtPhoneYear { year: number; income: number; expenses: number; net: number; categories: Record<string, AwtPhoneCategory>; months: AwtPhoneMonth[] }

@@ -1,5 +1,5 @@
 /** Spending against the year: what was spent, what was planned, what stands out and what is coming. No DOM, so node can test it. */
-import type { MoneyFile, SpendWindow } from "./moneyTypes.ts";
+import type { MoneyFile, SpendWindow, WindowRow } from "./moneyTypes.ts";
 
 export interface Category {
   name: string; spent: number; target: number; expected: number; diff: number; last30: number;
@@ -77,7 +77,7 @@ export function comingUp(m: MoneyFile, through: string, days = 90) {
   return { items: items.sort((a, b) => a.date.localeCompare(b.date)), monthly: [...monthly].sort((a, b) => b.per_month - a.per_month) };
 }
 
-export interface Merchant { name: string; total: number; charges: { d: string; a: number; v: string; category: string }[] }
+export interface Merchant { name: string; total: number; charges: (WindowRow & { category: string })[] }
 
 /** Merchants whose name holds the text, over this year and last, biggest first. */
 export function findMerchants(m: MoneyFile, text: string): Merchant[] {

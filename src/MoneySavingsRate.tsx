@@ -8,6 +8,7 @@ import "./MoneyFlow.css";
 import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes.ts";
 import type { Go } from "./Chrome.tsx";
 import { Sheet } from "./Chrome.tsx";
+import { ChargeLine } from "./SpendDrill.tsx";
 import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
 import { monthLabel } from "./lib/moneyEngine.ts";
 
@@ -193,8 +194,8 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
     {side("Needs", c.needs)}{side(phoneSplit ? "Choices" : "Discretionary", c.disc)}
     {open && d && <Sheet title={open} onClose={() => setOpen(null)}>
       <p className="meta">{fmtFull(d.total / (d.months.length || 1))} a month on average over {d.months.length} months{typical && d.months.length < (per === "3m" ? 3 : 12) ? " (one-off pay months left out)" : ""} · {fmtFull(d.total)} in all</p>
-      <div className="card flush cp-list">{d.rows.map((x, i) => <div className="mo-split" key={i}>
-        <span>{x.v}<small className="meta"> {x.c === "adjustment" ? `all of ${monthLabel(x.d.slice(0, 7)).slice(0, 3)}` : `${monthLabel(x.d.slice(0, 7)).slice(0, 3)} ${Number(x.d.slice(8, 10))}`}</small></span>
+      <div className="card flush cp-list">{d.rows.map((x, i) => x.c !== "adjustment" ? <ChargeLine key={i} c={{ d: x.d, a: x.a, v: x.v, i: x.i }} /> : <div className="mo-split" key={i}>
+        <span>{x.v}<small className="meta"> all of {monthLabel(x.d.slice(0, 7)).slice(0, 3)}</small></span>
         <span className="mo-num">{fmtFull(x.a)}</span></div>)}
         {!d.rows.length && <div className="mo-split"><span className="meta">No payments in these months.</span></div>}
       </div>

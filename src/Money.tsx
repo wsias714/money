@@ -2,7 +2,13 @@
    Activity is the snapshot's what-changed / recent rows with recategorize and undo. The data and the plan edits
    live in useMoneyData, so the Money app's Settings sheet can edit the same plan. */
 import { useMemo, useState } from "react";
-import { loadDismissed, reviewItems, saveDismissed } from "./lib/review.ts";
+import { useReview } from "./useReview.ts";
+import { DeskContext } from "./useDesk.ts";
+import type { Desk } from "./useDesk.ts";
+import { chargeIndex, findCharge } from "./lib/chargeIndex.ts";
+import type { Charge } from "./lib/moneyTypes.ts";
+import { ChargeSheet } from "./ChargeSheet.tsx";
+import { ToastBar } from "./Toast.tsx";
 import { withAwtCategories } from "./lib/awtCategory.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
@@ -32,13 +38,13 @@ const savedSub = (): Tab => {
 export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const data = useMemo(() => snapshot && withAwtCategories(snapshot, d.file), [snapshot, d.file]);
   const [sub, setSub] = useState<Tab>(savedSub);
-  const [normalMerchants, setNormalMerchants] = useState<string[]>(loadDismissed);
-  const setMerchantNormal = (key: string, normal: boolean) => setNormalMerchants((items) => saveDismissed(normal
-    ? [...items.filter((x) => x !== key), key]
-    : items.filter((x) => x !== key)));
-  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; n: number } | null>(null);   // where a tap on a tile or insight asked to land
+  const review = useReview(data, send);
+  const index = useMemo(() => chargeIndex(d.file, data), [d.file, data]);
+  const [charge, setCharge] = useState<Charge | null>(null);   // the charge open over the screen
+  const desk: Desk = { data, file: d.file ?? undefined, send, can, review, find: (row) => findCharge(index, row), openCharge: setCharge };
+  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: Go["seg"]; n: number } | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
-  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, n: Date.now() }); };
+  const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, n: Date.now() }); };
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
@@ -46,7 +52,7 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
   const warnings = moneyWarnings({ fileProblem: data?.file_problem, builtAt: file?.built_at, dataThrough: file?.data_through });
   const title = TABS.find(([k]) => k === sub)![1];
 
-  return <>
+  return <DeskContext.Provider value={desk}>
     {sub === "overview" && file && view
       ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onRefresh={onRefresh} onSettings={onSettings} go={go} />
       : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
@@ -54,7 +60,7 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
       {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} bills={view?.bills} normalMerchants={normalMerchants} setMerchantNormal={setMerchantNormal} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} data={data} send={send} can={can} bills={view?.bills} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} go={go} send={send} can={can} initial={focus?.view} />}
         {sub === "plan" && plan && <>
@@ -67,9 +73,11 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
             </div>}
           </div>
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={reviewItems(data, normalMerchants).length} onGo={go} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} />}
       </>}
     </div>
-    <TabBar tab={sub} onPick={pick} badge={{ activity: reviewItems(data, normalMerchants).length }} />
-  </>;
+    <TabBar tab={sub} onPick={pick} badge={{ activity: review.cards.length }} />
+    {charge && <ChargeSheet key={charge.i} c={charge} vendorPage={index.vendors.has(charge.v)} onClose={() => setCharge(null)} go={go} />}
+    <ToastBar />
+  </DeskContext.Provider>;
 }

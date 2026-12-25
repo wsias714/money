@@ -10,7 +10,7 @@ export interface PickerView extends RecatPick {   // "" is the placeholder: noth
   canSend: boolean;
 }
 
-const nowIs = (v: string) => (v ? `Now: ${v}, pick a new one` : "None yet, pick one");
+const nowIs = (v: string) => (v ? `Now: ${v}, pick a new one` : "Pick one");
 
 /** `now` is what the charge has; `picked` is what the person has chosen so far in this editor, null before the first touch. */
 export function pickerView(choices: Record<string, string[]> | null | undefined, now: RecatPick, picked: RecatPick | null): PickerView {
