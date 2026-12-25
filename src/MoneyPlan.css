@@ -110,3 +110,10 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-how tfoot td { font-weight: 700; border-bottom: 0; }
 .mp-line > b { white-space: nowrap; }
 .mp-how tr.sum td { font-weight: 700; }
+/* the year-end priority list (MoneyDeferrals) */
+.mp-due { display: flex; justify-content: space-between; align-items: center; margin: 14px 2px 6px; font-size: 14px; }
+.mp-due .chip { margin-right: 0; }
+.mp .mo-step .mo-split .chip { margin-right: 0; flex: none; }
+.mp-move { margin-top: 4px; font-size: 14px; text-align: left; }
+.mp-sub { margin-top: 8px; }
+.mp-total { border-top: 2px solid var(--line); font-weight: 700; }

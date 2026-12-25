@@ -170,7 +170,7 @@ export const defaultPlanYear = (m: MoneyFile): "this" | "next" =>
 /** Payments still to make on active project plans that fall in the plan year. A late one belongs to the month in progress. */
 export function projectsInYear(m: MoneyFile): { plan: string; label: string; date: string; amount: number }[] {
   const label = String(m.year?.label ?? ""), cur = restOfMonth(m).month;
-  return activePlans(m).flatMap((p) => p.lines.filter((x) => !x.in && x.remaining > 0 && !!label && (x.late ? cur : x.date).startsWith(label))
+  return activePlans(m).flatMap((p) => p.lines.filter((x) => !x.in && !x.keep && x.remaining > 0 && !!label && (x.late ? cur : x.date).startsWith(label))
     .map((x) => ({ plan: p.name, label: x.label, date: x.date, amount: x.remaining }))).sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -231,20 +231,26 @@ export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] 
   const extra = budgetDelta(m, plan) / 12;
   // before the first forecast month: this month's own plans come out (the desk's cash already has what is still due this month)
   let cum = sum((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => num(x.amt)));
-  const out = months.map(() => 0), into = months.map(() => 0);
-  let inSoFar = 0;
+  const out = months.map(() => 0), into = months.map(() => 0), kept = months.map(() => 0);   // kept: the part of `out` moved to own accounts
+  let inSoFar = 0, keptSoFar = 0;
   for (const p of projects) for (const x of p.lines) {
     const i = x.remaining > 0 ? lineIndex(m, x) : null;
     if (i == null) continue;
-    if (i >= 0) (x.in ? into : out)[i] += x.remaining;
-    else if (x.in) inSoFar += x.remaining;
-    else cum += x.remaining;
+    if (i >= 0) {
+      (x.in ? into : out)[i] += x.remaining;
+      if (!x.in && x.keep) kept[i] += x.remaining;
+    } else if (x.in) inSoFar += x.remaining;
+    else {
+      cum += x.remaining;
+      if (x.keep) keptSoFar += x.remaining;
+    }
   }
   const rows: SimRow[] = months.map((r, k) => {
     const plans = sum((plan.plans ?? []).filter((x) => x.on && itemMonth(m, x) === r.month).map((x) => num(x.amt)));
     cum += plans + extra + out[k];
     inSoFar += into[k];
-    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum, plans, extra_spend: extra, free: 0, projects: out[k], money_in: inSoFar };
+    keptSoFar += kept[k];
+    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum + keptSoFar, plans, extra_spend: extra, free: 0, projects: out[k], money_in: inSoFar };
   });
   // most that could leave cash in a month without any later month falling below the floor
   let low = Infinity;

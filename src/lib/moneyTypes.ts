@@ -96,6 +96,12 @@ export interface RecurringBill { name: string; amount: number; cadence: "weekly"
 export interface RecurringKind { kind: string; count: number; per_month: number }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
+/** The year-end priority list (12-24, desk src/deferral_list.py). `state`: do = act before `due`, optional = Wade's call, later = a later
+ *  deadline, done = nothing left. `already`/`remaining` against `limit`; `move` = what to put in now, `from` = where it comes from. */
+export interface DeferralRow { id: string; account: string; state: "do" | "optional" | "later" | "done"; due: string; due_note?: string;
+  limit?: number; already?: number; remaining?: number; move?: number; from?: string; action?: string; worth?: string; unsure?: string }
+type CashLine = { label: string; amount: number };
+export interface DeferralList { year: number; as_of: string; note?: string; rows: DeferralRow[]; cash?: { have: CashLine[]; hold: CashLine[]; put: CashLine[] } }
 /** `due` (12-20): the day the year's room closes (YYYY-MM-DD): Dec 31 for payroll deferrals, the next April 15 for an IRA or an HSA. Absent in an older file. */
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string; due?: string }
 export interface TaxThreshold { id: string; label: string; at: number; now: number; gap: number; note: string }
@@ -130,7 +136,8 @@ export interface PayGrowthYear { year: number; salary: number; bonus: number; lt
 
 // Project money plans (the desk's files, view only here). Bench works out `remaining` and `late`; the app only adds.
 export interface ProjectLine { n?: number; label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
-  low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean }
+  low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean;
+  keep?: boolean }   // 12-24: a transfer into an account of the household's own (IRA, a child's account): out of cash, not spent
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
   paid: number; received: number; unscheduled: number; updated_at: string; token?: string; sent?: boolean /* set here, never by the desk: a status sent from this phone and not in the file yet */; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
 
@@ -167,7 +174,8 @@ export interface MoneyFile {
     // Sales seen this year in taxable accounts (proceeds from the ledger; the gain needs the broker's report). The plan assumes no gain until one is entered.
     sales?: { year: number; count: number; proceeds: number; items: { date: string; what: string; proceeds: number }[] };
     year_end?: { year: number; income_tax: number; ninety_pct: number; covered: number; cushion: number; owe_by_april: number; estimate_due: number; basis: string };
-    tracker?: TaxTracker };
+    tracker?: TaxTracker;
+    priorities?: DeferralList };
   spend: { usual_year: number; needs_12m: number; lines: SpendLine[]; merchants?: VendorTotal[]; charges?: Charge[] };
   trends: TrendRow[];
   top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;

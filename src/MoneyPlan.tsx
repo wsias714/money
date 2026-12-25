@@ -10,6 +10,7 @@ import {
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
 import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
+import MoneyDeferrals from "./MoneyDeferrals.tsx";
 import { NetWorth } from "./MoneyNetWorth.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
@@ -283,6 +284,8 @@ function Tax({ m, plan, setPlan, go, send, can }: P) {
   const t = taxRoom(m), d = deferral(m, plan.deferral_pct);
   const [room, setRoom] = useState<(typeof t.rows)[number] | null>(null);
   return <>
+    {m.tax.priorities && <MoneyDeferrals list={m.tax.priorities} m={m} plan={plan} />}
+    {m.tax.priorities && <h2>The year in detail<small>{m.year.label}</small></h2>}
     <div className="card">
       <div className="mp-line"><span>Unused room, {m.year.label}</span><b>{fmtK(t.unused)}</b></div>
       <div className="mp-line"><span>401(k) match, invested in January</span><b>{fmtK(m.income.match_january)}</b></div>
