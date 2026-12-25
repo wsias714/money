@@ -1,7 +1,7 @@
 /* Money: a tabbed shell. Overview, Spending and Plan read money.json (its own file in the app folder);
    Activity is the snapshot's what-changed / recent rows with recategorize and undo. The data and the plan edits
    live in useMoneyData, so the Money app's Settings sheet can edit the same plan. */
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { useReview } from "./useReview.ts";
 import { DeskContext } from "./useDesk.ts";
 import type { Desk } from "./useDesk.ts";
@@ -15,7 +15,7 @@ import type { Sender } from "./Answer.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
 import type { DocSender } from "./MoneyTaxDocs.tsx";
 import type { MoneyData } from "./lib/useMoneyData.ts";
-import { TabBar, TABS, Title } from "./Chrome.tsx";
+import { sheets, TabBar, TABS, Title } from "./Chrome.tsx";
 import type { Go, Tab } from "./Chrome.tsx";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { moneyWarnings } from "./lib/moneyWarnings.ts";
@@ -43,8 +43,11 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
   const [charge, setCharge] = useState<Charge | null>(null);   // the charge open over the screen
   const desk: Desk = { data, file: d.file ?? undefined, send, can, review, find: (row) => findCharge(index, row), openCharge: setCharge };
   const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: Go["seg"]; n: number } | null>(null);   // where a tap on a tile or insight asked to land
-  const pick = (s: Tab) => { setSub(s); setFocus(null); window.scrollTo(0, 0); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
+  const pick = (s: Tab) => { setSub(s); setFocus(null); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   const go = (g: Go) => { pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, n: Date.now() }); };
+  /** A tab tapped in the bar opens at its first screen and at the top, the tab already open included. */
+  const tap = (s: Tab) => { pick(s); if (s === sub) setFocus({ n: Date.now() }); sheets.unwind(); window.scrollTo(0, 0); };
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [sub, focus?.n]);   // once the new screen is up: before that it is the old one that moves
   const { file, view, plan, draft, status, offline, error } = d;
   const through = file ? `Through ${shortDate(file.data_through)}` : "";
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
@@ -76,7 +79,7 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
         {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} />}
       </>}
     </div>
-    <TabBar tab={sub} onPick={pick} badge={{ activity: review.cards.length }} />
+    <TabBar tab={sub} onPick={tap} badge={{ activity: review.cards.length }} />
     {charge && <ChargeSheet key={charge.i} c={charge} vendorPage={index.vendors.has(charge.v)} onClose={() => setCharge(null)} go={go} />}
     <ToastBar />
   </DeskContext.Provider>;

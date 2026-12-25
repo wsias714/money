@@ -1,6 +1,9 @@
 /* The frame the mock draws: a screen title row ("Through Dec 3" on the right) and the bottom tab bar with icons and a badge. */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { createSheetHistory } from "./lib/sheetHistory.ts";
+
+export const sheets = createSheetHistory(window);
 
 export type Tab = "overview" | "spending" | "assets" | "plan" | "activity";
 
@@ -38,13 +41,16 @@ export function Title({ title, right, onRefresh, onSettings }: { title: string; 
 /** Where a tap goes: a tab, optionally a Plan view or a spending category. */
 export type Go = { tab: Tab; sub?: "spend" | "bal" | "tax" | "mix" | "out" | "nw"; view?: "bs" | "inv" | "proj"; cat?: string; vendor?: string; flow?: "flow" | "invest" | "rate"; month?: string; seg?: "review" | "all" };
 
-/** A bottom sheet for a drill-down. Tapping outside or pressing Escape closes it. */
+/** A bottom sheet for a drill-down. The phone's Back, a tap outside or Escape closes it. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const id = sheets.opened(() => close.current());
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && sheets.isTop(id)) close.current(); };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+    return () => { window.removeEventListener("keydown", k); sheets.closed(id); };
+  }, []);
   return <div className="scrim" onClick={onClose}>
     <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
       <div className="sheet-head"><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Close">×</button></div>

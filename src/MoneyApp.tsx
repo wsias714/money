@@ -17,7 +17,7 @@ import type { MoneyData } from "./lib/useMoneyData.ts";
 import { sendAnswer, sendNote, sendTaxDoc } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import { MoneyScreens } from "./Money.tsx";
-import { Title } from "./Chrome.tsx";
+import { Sheet, Title } from "./Chrome.tsx";
 import MoneyAssumptions from "./MoneyAssumptions.tsx";
 
 const readCached = (): Snapshot | null => {
@@ -62,9 +62,7 @@ function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: (
     await signOut();
     onForget();
   };
-  return <div className="scrim" onClick={onClose}>
-    <div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <h2>Settings</h2>
+  return <Sheet title="Settings" onClose={onClose}>
       {connected && <MoneyAssumptions d={d} />}
       <button className="primary" onClick={openFeedback}>Send feedback</button>
       <p className="note">This app reads two files the desk writes to your private Dropbox app folder: the Money figures and the recent activity. It can send plan edits and recategorizations as new files in that folder's inbox; the desk checks and applies them (within about 15 minutes). It can't change anything else.</p>
@@ -76,8 +74,7 @@ function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: (
       <p className="note">build {__BUILD__}</p>
       <button onClick={() => void resetApp()}>Reset app (keeps Dropbox login)</button>
       <button onClick={onClose}>Close</button>
-    </div>
-  </div>;
+  </Sheet>;
 }
 
 export default function MoneyApp() {
