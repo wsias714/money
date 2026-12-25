@@ -3,6 +3,7 @@ import type { MoneyFile, SpendWindow, WindowRow } from "./moneyTypes.ts";
 
 export interface Category {
   name: string; spent: number; target: number; expected: number; diff: number; last30: number;
+  month: { spent: number; target: number; expected: number };                   // the month in progress, by the same plan
   source: "budget" | "last year" | "usual payment"; oneOff: number;            // how much of last year was left out of the target as a one-off
 }
 
@@ -44,12 +45,22 @@ export function yearView(m: MoneyFile, budgets: Record<string, number> = {}) {
     // a loan is paid in one go: once this month's payment is in, the whole month is expected, not the days gone by
     const thisMonth = level != null ? Math.min(level, amountIn(data.current[n - 1], name)) : (typical[n - 1] ?? 0) * (day / monthDays);
     const expected = budget != null ? budget * elapsed : sum(typical.slice(0, n - 1)) + thisMonth;
-    return { name, spent, target, expected, diff: spent - expected, last30: amountIn(d30, name),
+    const monthTarget = budget != null ? budget / 12 : typical[n - 1] ?? 0;
+    const month = { spent: amountIn(data.current[n - 1], name), target: monthTarget, expected: budget != null ? monthTarget * (day / monthDays) : thisMonth };
+    return { name, spent, target, expected, month, diff: spent - expected, last30: amountIn(d30, name),
       source: budget != null ? "budget" as const : level != null ? "usual payment" as const : "last year" as const,
       oneOff: budget != null || level != null ? 0 : sum(prior) - sum(typical) };
   }).filter((c) => c.spent >= 1 || c.target >= 1).sort((a, b) => b.spent - a.spent);
   const total = (k: "spent" | "target" | "expected") => categories.reduce((t, c) => t + c[k], 0);
   return { year: data.year, through: last.to, categories, spent: total("spent"), target: total("target"), expected: total("expected") };
+}
+
+/** The month in progress against its share of the same plan: a twelfth of a budget, else the same month last year without its one-offs. */
+export function monthView(m: MoneyFile, budgets: Record<string, number> = {}) {
+  const view = yearView(m, budgets);
+  if (!view) return null;
+  const total = (k: "spent" | "target" | "expected") => view.categories.reduce((t, c) => t + c.month[k], 0);
+  return { month: view.through.slice(0, 7), through: view.through, spent: total("spent"), target: total("target"), expected: total("expected") };
 }
 
 /** Over the year's pace by 500 and a tenth, or the last 30 days at least 1.5 times a planned month and 500 over it. */

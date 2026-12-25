@@ -11,6 +11,8 @@ import { useDesk } from "./useDesk.ts";
 import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
 import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
+import { monthView } from "./lib/spendView.ts";
+import { Bar } from "./MoneyOverview.tsx";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 
 const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }> = {
@@ -194,14 +196,49 @@ function PlanChanges({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
   </>;
 }
 
-export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
+/** The month in progress against its plan, in one card. */
+function ThisMonth({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
+  const v = monthView(m, m.plan.budgets);
+  if (!v) return null;
+  const diff = v.spent - v.expected, on = Math.abs(diff) < v.target * 0.02, over = diff > 0 && !on;   // within 2% of the month is on pace
+  const name = new Date(`${v.month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" });
+  return <button className="card mo-card-tap mo-first" onClick={() => onGo({ tab: "spending" })} aria-label={`${name} so far: spent ${fmtFull(v.spent)}, plan ${fmtFull(v.target)}. Open Spending`}>
+    <span className="meta">Spent in {name} so far, against the plan</span>
+    <span className="mo-split"><b className="mo-rate">{fmtK(v.spent)}</b><span className={`chip ${over ? "warn" : "ok"}`}>{on ? "On pace" : `${fmtK(Math.abs(diff))} ${over ? "over" : "under"} pace`}</span></span>
+    <Bar value={v.spent} max={Math.max(v.target, v.spent)} ticks={[v.expected]} tone={over ? "warn" : ""} label={`${fmtK(v.spent)} of ${fmtK(v.target)}`} />
+    <span className="meta">Plan {fmtK(v.target)}; by {shortDate(v.through)} it expected {fmtK(v.expected)} ›</span>
+  </button>;
+}
+
+/** Anything odd: charges with a warning by name, the rest of the review list as a count, and what the desk is watching this week. */
+function NeedsLook({ data, watch, onGo }: { data?: Money; watch?: Insight; onGo: (g: Go) => void }) {
+  const cards = useDesk()?.review.cards ?? [];
+  if (!data?.available && !watch) return null;
+  if (!cards.length && !watch) return <p className="meta mo-quiet">Nothing odd right now.</p>;
+  const warned = cards.filter((c) => c.warning).slice(0, 3), rest = cards.length - warned.length;
+  const review = () => onGo({ tab: "activity", seg: "review" }), g = watch && insightGo(watch), [title, text] = watch ? split(watch) : ["", ""];
+  const body = <span className="mo-split"><span className={`mo-who${g ? " mo-brief" : ""}`}><span className="t mo-wrap">{title}</span>{text && <span className="meta">{text}</span>}</span><span className="chip warn">Watch</span></span>;
   return <>
+    <h2>Needs a look</h2>
+    <div className="card flush">
+      {warned.map((c) => <button className="mo-row tap" key={c.key} onClick={review}><span className="mo-split"><span className="mo-who"><span className="t">{c.items[0].merchant}</span><span className="meta">{shortDate(c.items[0].date)}{c.items[0].amount == null ? "" : ` · ${fmtFull(Math.abs(c.items[0].amount))}`}</span></span><span className="chip bad">{c.items[0].label}</span></span></button>)}
+      {rest > 0 && <button className="mo-row tap" onClick={review}><span className="mo-split"><span className="t">{rest} {warned.length ? "more " : ""}{rest === 1 ? "charge" : "charges"} to review</span><span aria-hidden="true">›</span></span></button>}
+      {watch && (g ? <button className="mo-row tap" onClick={() => onGo(g)}>{body}</button> : <div className="mo-row">{body}</div>)}
+    </div>
+  </>;
+}
+
+export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
+  const insights = weekly(m.insights, new Date(), 1);   // the week's one; a Watch goes up with what needs a look, the others stay below
+  return <>
+    <ThisMonth m={m} onGo={onGo} />
+    <NeedsLook data={data} watch={insights.find((x) => x.tone === "watch")} onGo={onGo} />
     <Where m={m} />
     <SavingsCard m={m} target={plan?.target ?? m.plan.target} onGo={onGo} />
     <RecentCard m={m} data={data} reviewCount={reviewCount} onGo={onGo} />
     <MoneyIn m={m} onGo={onGo} />
     <PlanChanges m={m} onGo={onGo} />
-    {weekly(m.insights, new Date(), 1).map((x) => {
+    {insights.filter((x) => x.tone !== "watch").map((x) => {
       const t = TONE[x.tone] ?? TONE.info;
       const [title, text] = split(x);
       const g = insightGo(x);

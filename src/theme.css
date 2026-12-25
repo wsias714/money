@@ -424,6 +424,12 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .mo-bill select, .money-app .mo-bill select { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; margin: 0; }
 .mo-bill button, .money-app .mo-bill button { min-height: 44px; flex: 0 0 auto; width: auto; margin: 0; padding: 0 16px; }
 
+.money-app .mo-first { margin-top: 12px; }
+.mo-card-tap .mo-split > .chip { align-self: center; flex: none; margin-right: 0; }
+.mo-who > .mo-wrap { white-space: normal; }
+.mo-brief > .meta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }   /* the desk can write a paragraph; the screen it opens has the rest */
+.mo-quiet { margin: 4px 2px 0; }
+
 /* a charge that needs a look: one short card, its answers on one row */
 .card.rv .rv-who { min-width: 0; overflow-wrap: anywhere; }
 .rv-why { margin-top: 2px; }
