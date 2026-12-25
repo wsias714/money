@@ -6,6 +6,7 @@ import { Charges, MonthList } from "./SpendDrill.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { Insight, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
+import { usePendingRecat } from "./usePendingRecat.ts";
 import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
 import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
@@ -116,16 +117,21 @@ function SavingsCard({ m, target, onGo }: { m: MoneyFile; target: number; onGo: 
   </>;
 }
 
+function RecentRow({ r, open }: { r: NonNullable<Money["recent"]>[number]; open: () => void }) {
+  const shown = usePendingRecat(r.id, r.bucket, r.category);   // a change sent from this phone shows until the desk has applied it
+  return <button className="mo-row tap" onClick={open}>
+    <span className="mo-split"><span className="mo-who"><span className="t">{r.merchant}</span><span className="meta">{shortDate(r.date)}{shown.category ? ` · ${shown.category}` : ""}{shown.pending ? " · sent" : ""}</span></span>
+      <span className={`mo-num${(r.amount ?? 0) > 0 ? " mo-in" : ""}`}>{r.amount == null ? "–" : `${r.amount > 0 ? "+" : ""}${fmtFull(r.amount)}`}</span></span>
+  </button>;
+}
+
 function RecentCard({ m, data, reviewCount, onGo }: { m: MoneyFile; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
   const rows = recentDays(data?.recent ?? [], m.data_through);
   const open = () => onGo({ tab: "activity" });
   return <>
     <h2>Last 7 days<button className="lnk" onClick={open}>{reviewCount ? `${reviewCount} to review ›` : "Activity ›"}</button></h2>
     <div className="card flush">
-      {rows.slice(0, 6).map((r) => <button className="mo-row tap" key={r.id} onClick={open}>
-        <span className="mo-split"><span className="mo-who"><span className="t">{r.merchant}</span><span className="meta">{shortDate(r.date)}{r.category ? ` · ${r.category}` : ""}</span></span>
-          <span className={`mo-num${(r.amount ?? 0) > 0 ? " mo-in" : ""}`}>{r.amount == null ? "–" : `${r.amount > 0 ? "+" : ""}${fmtFull(r.amount)}`}</span></span>
-      </button>)}
+      {rows.slice(0, 6).map((r) => <RecentRow key={r.id} r={r} open={open} />)}
       {rows.length === 0 && <div className="meta p">No recent charges on this phone yet.</div>}
       <button className="mo-row tap" onClick={open}><span className="mo-split"><span className="t">{rows.length > 6 ? `All ${rows.length} and search` : "All charges and search"}</span><span aria-hidden="true">›</span></span></button>
     </div>

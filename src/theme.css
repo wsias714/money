@@ -258,9 +258,9 @@ tr.tot th, tr.tot td { font-weight: 700; border-top: 1px solid var(--line); }
 .mo-ins .go { display: block; margin-top: 4px; color: var(--s1); font-weight: 600; font-size: 13px; }
 button.mo-line.tap { display: block; padding: 10px 14px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
 table.mo-table button.tap { background: none; border: 0; min-height: 0; padding: 0; text-align: left; font: inherit; color: inherit; width: auto; display: inline-flex; gap: 6px; align-items: center; }
-.meta button.lnk { float: none; display: inline; min-height: 0; margin: 0; padding: 0; }
+.meta button.lnk, .note button.lnk { float: none; display: inline; min-height: 0; margin: 0; padding: 0; }
 table.mo-table button.tap { min-height: 36px; }
-.meta button.lnk { min-height: 34px; display: inline-flex; align-items: center; }
+.meta button.lnk, .note button.lnk { min-height: 34px; display: inline-flex; align-items: center; }
 table.mo-table th button.tap, table.mo-table td button.tap { min-height: 36px; }
 table.mo-table td { white-space: nowrap; }
 table.mo-table th[scope="row"] button.tap { flex-direction: column; align-items: flex-start; gap: 2px; }

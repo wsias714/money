@@ -422,7 +422,7 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
         </>}
         {m.income.match_january > 0 && <div className="mo-row"><span className="t">January employer match goes straight into the 401(k)</span></div>}
       </div>
-      <p className="note">These are in the cash runway above, and left out of the Spend planner, which runs on regular pay.</p>
+      <p className="note">{m.year.parts ? "These are in the cash runway above, and the Spend planner counts them in the year they land." : "These are in the cash runway above, and left out of the Spend planner, which runs on regular pay."}</p>
     </>}
     {(m.pay_growth?.years.length ?? 0) > 0 && <>
       <h2>Pay by year<small>salary, bonus and LTIP before tax</small></h2>

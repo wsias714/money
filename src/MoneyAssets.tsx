@@ -96,7 +96,7 @@ export function MoneyAssets({ m, plan, go, send, can, initial }: { m: MoneyFile;
         <button className="as-grid three total" onClick={() => open("owed")}><span>Total owed</span><span>{fmtK(tot.owed)}</span><Chg d={tot.owedChange} pct={null} debt /><span>{ev.interest > 0 && tot.owed > 0 ? pc(ev.interest / tot.owed, 2) : "–"}</span></button>
       </div>
       {cardsDebt.length > 0 && <p className="note">Credit cards are paid in full each month, so they carry no interest.</p>}
-      {lines.some((l) => l.method) && <div className="card flush"><Row title="Check every line" sub="where each figure comes from and what it assumes" value="›" onClick={() => open("sources")} /></div>}
+      {lines.some((l) => l.method) && <div className="card flush"><Row title="Check every line" sub="where each figure comes from and what it assumes" value="" onClick={() => open("sources")} /></div>}
 
       <h2>What moved net worth<small>12 months</small></h2>
       <div className="card flush">

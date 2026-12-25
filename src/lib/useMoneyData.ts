@@ -36,7 +36,7 @@ export interface MoneyData {
 
 export function useMoneyData(can: boolean): MoneyData {
   const [desk, setFile] = useState<MoneyFile | null>(() => cachedMoney().file);
-  const [offline, setOffline] = useState(true);
+  const [offline, setOffline] = useState(() => navigator.onLine === false);   // not a claim until a load fails, unless there is plainly no connection
   const [error, setError] = useState("");
   const [draft, setDraftState] = useState<Draft | null>(loadDraft);
   const [status, setStatus] = useState("");

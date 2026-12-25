@@ -45,7 +45,7 @@ export default function MoneyAssumptions({ d }: { d: MoneyData }) {
     <NumField label="Spending that is out of the ordinary" hint="How far 30 days can sit from usual before it is flagged" value={a.usual} min={5} max={100} unit="%" onCommit={(v) => set({ usual_pct: v })} />
     <NumField label="Investments off target" hint="Points an asset class may drift from its target" value={a.drift} min={1} max={50} unit="points" onCommit={(v) => set({ drift_pts: v })} />
     <NumField label="Idle cash in an account" hint="Flag an account holding this share in cash" value={a.cash} min={1} max={100} unit="%" onCommit={(v) => set({ cash_pct: v })} />
-    <div className="mn-asm"><span className="mn-asm-t"><b>Deferred pay on the bonus</b><small className="meta">The what-if shown in Plan, Outlook</small></span>
+    <div className="mn-asm"><span className="mn-asm-t"><b>Deferred pay on the bonus</b><small className="meta">The what-if shown in Plan, Tax</small></span>
       <div className="mo-seg" role="group" aria-label="Deferral share">
         {([0, 10, 25, 50] as const).map((v) => <button key={v} aria-pressed={plan.deferral_pct === v} onClick={() => set({ deferral_pct: v })}>{v === 0 ? "None" : `${v}%`}</button>)}
       </div></div>

@@ -13,3 +13,10 @@ export function splitDetail(m: MoneyFile, name: string, per: "3m" | "12m", typic
   const rows = [...charges, ...(detail ?? []).filter((x) => x.s === name)].filter((x) => want.has(x.d.slice(0, 7))).sort((a, b) => b.d.localeCompare(a.d) || b.a - a.a);
   return { months, rows, total: rows.reduce((t, x) => t + x.a, 0) };
 }
+
+/** Whether the file splits spending the current way: the choices are exactly the spending lines and everything else is needs. How the needs are
+ *  broken down does not matter: the desk may send them as one row or many. */
+export function choicesAreSpendingLines(m: MoneyFile): boolean {
+  const choices = new Set(m.savings_review?.composition?.disc.map((r) => r.name)), lines = new Set(m.spend.lines.map((l) => l.name));
+  return choices.size > 0 && choices.size === lines.size && [...choices].every((n) => lines.has(n));
+}

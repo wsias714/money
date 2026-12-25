@@ -6,7 +6,8 @@ import { merchantKey, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink,
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
-import { reviewCategory, reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
+import { reviewCardKeys, reviewCategory, reviewItems, reviewKey, reviewWhy } from "./lib/review.ts";
+import { pickerView, type RecatPick } from "./lib/recatPicker.ts";
 import { BillMark } from "./MoneyBill.tsx";
 import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
@@ -24,16 +25,11 @@ export function ChargeEditor({ row: fileRow, data, send, can, normalMerchants = 
   const shown = usePendingRecat(fileRow.id, fileRow.bucket, fileRow.category);
   const row: ChargeRow = { ...fileRow, bucket: shown.bucket, category: shown.category };
   const choices = data.choices;
-  const startBucket = choices && row.bucket in choices ? row.bucket : Object.keys(choices ?? {})[0] ?? row.bucket;
-  const inList = (b: string, c: string) => (choices?.[b] ?? []).includes(c);
-  const [bucket, setBucket] = useState(startBucket);
-  // start on the row's own category only when the picker offers it, so what is shown is what gets sent
-  const [category, setCategory] = useState(inList(startBucket, row.category) ? row.category : choices?.[startBucket]?.[0] ?? "");
+  const [picked, setPicked] = useState<RecatPick | null>(null);   // null until the person touches the picker
+  const pick = pickerView(choices, row, picked);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
   const canEdit = choices != null;
-  const categories = choices?.[bucket] ?? [];
-  const unchanged = bucket === row.bucket && category === row.category;
   const edited = shown.pending || (data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false);
   const flaggedMerchant = (data.today ?? []).some((t) => merchantKey(t.merchant) === merchantKey(row.merchant))
     && !normalMerchants.includes(merchantKey(row.merchant)) && !(data.normal_merchants ?? []).includes(merchantKey(row.merchant));
@@ -46,6 +42,7 @@ export function ChargeEditor({ row: fileRow, data, send, can, normalMerchants = 
       : p.kind === "money_link" && !("undo" in p && p.undo) && ("target" in p || "label" in p || "note" in p);
     if (!message && flaggedMerchant && marksNormal) await (onMarkNormal ? onMarkNormal(merchantKey(row.merchant)) : send(moneyOk(merchantKey(row.merchant))));
     if (!message && p.kind === "money_recat") {
+      setPicked(null);   // back to what the charge has now
       if ("undo" in p && p.undo) forgetRecat(fileRow.id);
       else { rememberRecat(fileRow.id, [fileRow.bucket, fileRow.category], [p.bucket, p.category]); onSaved?.(); }
     }
@@ -57,7 +54,7 @@ export function ChargeEditor({ row: fileRow, data, send, can, normalMerchants = 
   const [rule, setRule] = useState(false);
   const key = merchantKey(row.merchant);
   const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
-  const submit = () => go(moneyRecat(row.id, bucket, category, rule && key.length >= 5));
+  const submit = () => go(moneyRecat(row.id, pick.bucket, pick.category, rule && key.length >= 5));
   const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
   const savedNote = lk?.notes?.[row.id] ?? "";
   const [note, setNote] = useState(savedNote);
@@ -69,15 +66,17 @@ export function ChargeEditor({ row: fileRow, data, send, can, normalMerchants = 
   const undo = () => go(moneyUndo(row.id));
   return <div className="hs-rec-body">
       {canEdit ? <>
-        <label className="field">Bucket<select className="ans" value={bucket} onChange={(e) => { setBucket(e.target.value); setCategory(choices?.[e.target.value]?.[0] ?? ""); }}>
-          {Object.keys(choices ?? {}).map((key) => <option key={key} value={key}>{key}</option>)}
+        <label className="field">Bucket<select className="ans" value={pick.bucket} onChange={(e) => setPicked({ bucket: e.target.value, category: "" })}>
+          {pick.bucketHint && <option value="" disabled>{pick.bucketHint}</option>}
+          {pick.buckets.map((key) => <option key={key} value={key}>{key}</option>)}
         </select></label>
-        <label className="field">Category<select className="ans" value={category} onChange={(e) => setCategory(e.target.value)}>
-          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+        <label className="field">Category<select className="ans" value={pick.category} onChange={(e) => setPicked({ bucket: pick.bucket, category: e.target.value })}>
+          {pick.categoryHint && <option value="" disabled>{pick.categoryHint}</option>}
+          {pick.categories.map((item) => <option key={item} value={item}>{item}</option>)}
         </select></label>
         {key.length >= 5 && <label className="check"><input type="checkbox" checked={rule} onChange={(e) => setRule(e.target.checked)} />
           <span>Also use this for this merchant's other and future charges<span className="meta block">{sameMerchant} other in the last 30 days; the desk also fixes older ones</span></span></label>}
-        <div className="row"><button className="primary" disabled={!can || !category || unchanged || !inList(bucket, category)} onClick={() => void submit()}>Send</button>
+        <div className="row"><button className="primary" disabled={!can || !pick.canSend} onClick={() => void submit()}>Send</button>
           {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
       </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
       <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
@@ -148,7 +147,7 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
   const [seg, setSeg] = useState<Seg>("review");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<string | null>(null);   // the Bills tab's kind filter (null: all)
-  const review = reviewItems(data, normalMerchants);
+  const review = reviewItems(data, normalMerchants), cardKeys = reviewCardKeys(review);
   const [reviewNotice, setReviewNotice] = useState("");
   const [reviewNoticeKey, setReviewNoticeKey] = useState("");
   const [billFor, setBillFor] = useState("");   // the review card whose "It's a bill" choices are open
@@ -188,7 +187,7 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
       {tabs.map(([k, label]) => <button key={k} aria-pressed={seg === k} onClick={() => setSeg(k)}>{label}</button>)}
     </div>
 
-    {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : review.length ? review.map((x) => <div className="card rv" key={reviewKey(x)}>
+    {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : review.length ? review.map((x, i) => <div className="card rv" key={cardKeys[i]}>
       <div className="split"><span><span className="chip warn">{x.label}</span>{reviewCategory(x) && <span className="chip info">{reviewCategory(x)}</span>}</span><span className="meta">{shortDate(x.date)}</span></div>
       <div className="split rv-t"><b>{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
       <div className="meta">{reviewWhy(x)}</div>
@@ -269,15 +268,15 @@ export default function MoneyActivity({ data, send, can, bills, normalMerchants,
         return <>
           {kinds.length > 1 && <>
             <h2>By kind<small>tap one to filter</small></h2>
-            <div className="card flush">{kinds.map((k) => <button className="mo-row tap" key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}>
+            <div className="card flush">{kinds.map((k) => <button className="mo-row tap" key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}><span className="mo-split">
               <span><span className="t">{kind === k.kind ? "✓ " : ""}{k.kind}</span><span className="meta"> · {k.count} {k.count === 1 ? "bill" : "bills"}</span></span>
-              <span className="mo-num">{fmtK(k.per_month)}<small> /mo</small></span></button>)}</div>
+              <span className="mo-num">{fmtK(k.per_month)}<small> /mo</small></span></span></button>)}</div>
           </>}
           <h2>{kind ?? "Recurring"}<small>{shown.length} {shown.length === 1 ? "bill" : "bills"} · about {fmtK(month)} a month, {fmtK(month * 12)} a year</small></h2>
           <div className="card flush">{shown.map((b) => {
-            const body = <><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence}{b.varies ? `, averages ${fmtK(b.avg ?? b.amount)}` : ""} · next {shortDate(b.next)}</span>
+            const body = <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence}{b.varies ? `, averages ${fmtK(b.avg ?? b.amount)}` : ""} · next {shortDate(b.next)}</span>
               {b.kind && kind == null && <span className="chip info">{b.kind}</span>}</span>
-              <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></>;
+              <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></span>;
             const vendor = b.vendor ?? b.name;
             const hasPage = go && (file!.spend.charges ?? []).some((c) => c.v === vendor);   // the vendor page exists when the charges list has this name
             return hasPage ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor })} aria-label={`${b.name}: every charge`}>{body}</button>

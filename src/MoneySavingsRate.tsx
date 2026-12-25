@@ -2,7 +2,7 @@
    year, purchases are depreciated, mortgage principal and escrow are taken out of spending, 401(k) and HSA saving is taken from pay before it is
    deposited. This page states the rate three ways with each numerator and denominator, lists the statement behind it, and walks the statement back
    to cash flow line by line. The desk builds it (tiller-cashflow src/savings_review.py); nothing is computed here but percentages. */
-import { splitDetail } from "./lib/moneySplit.ts";
+import { choicesAreSpendingLines, splitDetail } from "./lib/moneySplit.ts";
 import { useState } from "react";
 import "./MoneyFlow.css";
 import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes.ts";
@@ -171,7 +171,7 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
   const [open, setOpen] = useState<string | null>(null);
   const c = m.savings_review?.composition;
   if (!c) return null;
-  const phoneSplit = c.needs.length === 1 && c.needs[0].name === "Needs" && c.disc.length === m.spend.lines.length && c.disc.every((r) => m.spend.lines.some((l) => l.name === r.name));
+  const phoneSplit = choicesAreSpendingLines(m);
   const d = open ? splitDetail(m, open, per, typical) : null;
   const val = (r: SrPart) => (per === "3m" ? (typical ? r.t3 : r.m3) : typical ? r.t12 : r.m12) * k;
   const side = (title: string, all: SrPart[]) => {
