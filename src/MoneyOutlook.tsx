@@ -125,7 +125,7 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
       <div className="meta mp-key">{trying && <><span><i />What-if</span><span><i className="saved" />Your plan</span></>}<span><i className="floor" />{fmtK(m.floor)} floor</span>{band && <span><i className="band" />1-in-10 bad stretch</span>}</div>
       <p className="mp-answer" role="status">{under > 0
         ? <><b className="bad">Cash falls to {fmtK(min.cash)} in {monthYear(min.month)}, {fmtK(under)} under your floor.</b> Nothing is safe to spend or invest.</>
-        : <><b>Cash is lowest in {monthYear(min.month)}: {fmtK(min.cash)}.</b> You could spend {fmtK(spare)} more{safe >= 1 ? <>, or safely invest {fmtK(safe)} of it.</> : <>; nothing to invest yet.</>}</>}</p>
+        : <><b>Cash is lowest in {monthYear(min.month)}: {fmtK(min.cash)}.</b> You could spend {fmtK(spare)} more and stay above your floor.{safe >= 1 ? <> Or leave your {fmtK(m.ceiling)} ceiling in checking and invest {fmtK(safe)}.</> : <> Nothing to invest yet.</>}</>}</p>
     </div>
 
     <h2>Try a change<small>redraws the chart</small></h2>
