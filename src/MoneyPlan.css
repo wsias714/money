@@ -117,3 +117,4 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-move { margin-top: 4px; font-size: 14px; text-align: left; }
 .mp-sub { margin-top: 8px; }
 .mp-total { border-top: 2px solid var(--line); font-weight: 700; }
+.mp-total small { font-weight: 400; }
