@@ -99,7 +99,9 @@ export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gros
 /** The year-end priority list (12-24, desk src/deferral_list.py). `state`: do = act before `due`, optional = Wade's call, later = a later
  *  deadline, done = nothing left. `already`/`remaining` against `limit`; `move` = what to put in now, `from` = where it comes from. */
 export interface DeferralRow { id: string; account: string; state: "do" | "optional" | "later" | "done"; due: string; due_note?: string;
-  limit?: number; already?: number; remaining?: number; move?: number; from?: string; action?: string; worth?: string; unsure?: string }
+  limit?: number; already?: number; remaining?: number; move?: number; from?: string; action?: string; worth?: string; unsure?: string;
+  sent?: string; refused?: boolean }   // 12-25: YYYY-MM-DD, the day the owner ticked it as sent on the phone
+  // refused is set here, never by the desk: the desk did not take a tick sent from this phone
 type CashLine = { label: string; amount: number };
 export interface DeferralList { year: number; as_of: string; note?: string; rows: DeferralRow[]; cash?: { have: CashLine[]; hold: CashLine[]; put: CashLine[] } }
 /** `due` (12-20): the day the year's room closes (YYYY-MM-DD): Dec 31 for payroll deferrals, the next April 15 for an IRA or an HSA. Absent in an older file. */

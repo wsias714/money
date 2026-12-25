@@ -16,6 +16,11 @@ const trim = (s: string) => s.replace(/\.0$/, "");
 /** Signed version for changes: "+$1.2k" / "-$300". */
 /** Whole dollars with thousands separators. */
 export const fmtFull = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+/** "Feb 2027" from "2027-02": the short "Feb 27" reads as a day. */
+export function monthYear(ym: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(ym ?? "");
+  return m ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] ?? m[2]} ${m[1]}` : ym ?? "";
+}
 export const fmtSigned = (n: number) => (n > 0 ? `+${fmtK(n)}` : fmtK(n));
 
 /** "through Mon, built 07:42" from data_through (YYYY-MM-DD) and built_at (ISO). */

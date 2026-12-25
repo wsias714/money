@@ -127,18 +127,6 @@ function inPlanYear(m: MoneyFile): (x: PlanItem) => boolean {
 
 /** What is still due in the month in progress (after-tax income and spending), and which month that is. */
 export const restOfMonth = (m: MoneyFile) => ({ month: String(m.current?.month ?? ""), income: num(m.current?.income_net), spend: num(m.current?.spend), lump: num(m.current?.lump_net) });
-/** Split cash at the ceiling; the rest is the running brokerage surplus. */
-export function surplus(m: MoneyFile, cash: number): { checking: number; brokerage: number } {
-  return { checking: Math.min(cash, m.ceiling), brokerage: Math.max(0, cash - m.ceiling) };
-}
-/** Split this month's one-off pay after regular pay and spending have landed. */
-export function lumpSplit(m: MoneyFile): { toChecking: number; toBrokerage: number } | null {
-  const cur = restOfMonth(m);
-  if (cur.lump === 0) return null;
-  const before = m.cash_now + cur.income - cur.lump - cur.spend;
-  const toChecking = Math.max(0, Math.min(m.ceiling - before, cur.lump));
-  return { toChecking, toBrokerage: cur.lump - toChecking };
-}
 /** A plan item dated in the month in progress: before the first forecast month, but not yet in the past. */
 export const isThisMonth = (m: MoneyFile, x: PlanItem): boolean => !!m.current?.month && itemMonth(m, x) === m.current.month;
 

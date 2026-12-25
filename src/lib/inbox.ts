@@ -23,6 +23,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; status: string; lines: PlanLineEdit[] }
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
   | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt }
+  | { v: 1; id: string; kind: "money_step"; created: string; year: number; step: string; done: boolean }   // a year-end tax to-do ticked as sent, or unticked
   | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "stub"; stub: { who: "wade" | "julie"; as_of: string; fed_ytd: number; ca_ytd: number; fed_period?: number; ca_period?: number } }
   | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "payment"; payment: { date: string; jurisdiction: "fed" | "ca"; tax_year: number; amount: number } }
   | { v: 1; id: string; kind: "money_taxpaid"; created: string; op: "remove"; entry_id: string };
@@ -97,6 +98,10 @@ export const moneyTaxPayment = (payment: { date: string; jurisdiction: "fed" | "
   ({ ...head(now, id), kind: "money_taxpaid", op: "payment", payment });
 export const moneyTaxRemove = (entry_id: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_taxpaid", op: "remove", entry_id });
+
+/** Tick a row of the year-end tax list (`step` is the row's id) as sent, or take the tick off. */
+export const moneyStep = (year: number, step: string, done: boolean, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_step", year, step, done });
 
 export const taxDocPath = (id: string, ext: TaxDocExt) => `${INBOX_DIR}/files/${id}.${ext}`;
 

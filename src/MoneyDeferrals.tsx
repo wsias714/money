@@ -3,22 +3,22 @@
 import { useState } from "react";
 import "./MoneyPlan.css";
 import type { DeferralList, DeferralRow, MoneyFile, PlanState } from "./lib/moneyTypes.ts";
-import { cashLeft, daysLeft, dueWords, groups, lowPoint } from "./lib/deferrals.ts";
-import { simulate } from "./lib/moneyEngine.ts";
+import { daysLeft, dueWords, groups } from "./lib/deferrals.ts";
+import { StepTick, WhereItGoesCard } from "./WhereItGoes.tsx";
+import type { Sender } from "./Answer.tsx";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { Sheet } from "./Chrome.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 
-/** "Feb 2027": the short "Feb 27" reads as a day of the month here. */
-const monthName = (ym: string) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 const STATE: Record<DeferralRow["state"], [string, string]> = { do: ["warn", "Do this"], optional: ["info", "Your call"], later: ["info", "Can wait"], done: ["ok", "Done"] };
 
-export default function MoneyDeferrals({ list, m, plan }: { list: DeferralList; m: MoneyFile; plan: PlanState }) {
+export default function MoneyDeferrals({ list, m, plan, send, can }: { list: DeferralList; m: MoneyFile; plan: PlanState; send?: Sender; can?: boolean }) {
   const [open, setOpen] = useState<DeferralRow | null>(null);
-  const today = localDay(), g = groups(list), c = list.cash, low = lowPoint(simulate(m, plan));
+  const today = localDay(), g = groups(list);
   const rank = new Map(g.open.flatMap(([, r]) => r).map((r, i) => [r.id, i + 1]));
-  const row = (r: DeferralRow) => <button className="mo-step tap" key={r.id} onClick={() => setOpen(r)} aria-label={`${r.account}, ${STATE[r.state][1]}. Open`}>
-    <div className="mo-split"><b>{rank.has(r.id) ? `${rank.get(r.id)}. ` : ""}{r.account}</b><span className={`chip ${STATE[r.state][0]}`}>{STATE[r.state][1]}</span></div>
+  const mark = (r: DeferralRow): [string, string] => (r.sent ? ["ok", `${r.move ? "Sent" : "Done"} ${shortDate(r.sent)}`] : STATE[r.state]);
+  const row = (r: DeferralRow) => <button className="mo-step tap" key={r.id} onClick={() => setOpen(r)} aria-label={`${r.account}, ${mark(r)[1]}. Open`}>
+    <div className="mo-split"><b>{rank.has(r.id) ? `${rank.get(r.id)}. ` : ""}{r.account}</b><span className={`chip ${mark(r)[0]}`}>{mark(r)[1]}</span></div>
     {r.limit != null && r.already != null && <>
       <Bar value={r.already} max={r.limit} tone={r.state === "done" ? "ok" : ""} label={`${fmtFull(r.already)} of ${fmtFull(r.limit)}`} />
       <div className="mo-split meta"><span>{fmtFull(r.already)} of {fmtFull(r.limit)} in</span><span>{r.remaining ? `${fmtFull(r.remaining)} ${r.state === "done" ? "to come" : "room"}` : "full"}</span></div>
@@ -26,28 +26,15 @@ export default function MoneyDeferrals({ list, m, plan }: { list: DeferralList; 
     {r.state === "done" && r.due_note && <div className="meta mp-move">{r.due_note}</div>}
     {r.state !== "done" && r.from && <div className="mp-move">{r.move != null && r.move > 0 && <b className="mo-num">{fmtFull(r.move)} </b>}{r.from}</div>}
   </button>;
-  const lines = (title: string, items: { label: string; amount: number }[], sign: string) => items.length > 0 && <>
-    <div className="meta mp-sub">{title}</div>
-    {items.map((x) => <div className="mp-line" key={x.label}><span>{x.label}</span><b>{sign}{fmtFull(x.amount)}</b></div>)}
-  </>;
   return <>
     <h2>Year-end priorities<small>as of {shortDate(list.as_of)}</small></h2>
     {list.note && <p className="note">{list.note}</p>}
     {g.open.map(([due, rows]) => { const n = daysLeft(due, today); return <div key={due}>
       <div className="mp-due"><b>By {shortDate(due)}{due.slice(0, 4) === String(list.year) ? "" : `, ${due.slice(0, 4)}`}</b>
         <span className={`chip ${n <= 7 ? "bad" : n <= 30 ? "warn" : "info"}`}>{dueWords(due, today)}</span></div>
-      <div className="card flush">{rows.map(row)}</div>
+      <div className="card flush">{rows.map((r) => <div className="mp-todo" key={r.id}>{row(r)}<StepTick year={list.year} rows={[r]} send={send} can={can} /></div>)}</div>
     </div>; })}
-    {c && <>
-      <h2>Where the cash goes</h2>
-      <div className="card">
-        {lines("Cash in hand", c.have, "")}
-        {lines("Held back", c.hold, "−")}
-        {lines("Goes out, in order", c.put, "−")}
-        <div className="mp-line mp-total"><span>Left over<small className="meta block">before card bills and the mortgage, which paychecks cover</small></span><b className={cashLeft(c) < 0 ? "bad" : "ok"}>{fmtFull(cashLeft(c))}</b></div>
-        {low && <div className="mp-line"><span>Lowest your cash gets<small className="meta block">{monthName(low.month)}, with pay, spending and every plan · floor {fmtFull(m.floor)}</small></span><b className={low.cash < m.floor ? "bad" : "ok"}>{fmtFull(low.cash)}</b></div>}
-      </div>
-    </>}
+    <WhereItGoesCard m={m} plan={plan} send={send} can={can} />
     {g.done.length > 0 && <>
       <h2>Done</h2>
       <div className="card flush">{g.done.map(row)}</div>

@@ -17,6 +17,7 @@
 .mp-add .ans { margin-top: 0; }
 .mp-cal { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
 .mp-cal:first-child { border-top: 0; }
+.mp-cal b { text-align: right; }
 .mp-cal .chip { margin-bottom: 2px; }
 .mp-rt { display: grid; grid-template-columns: 1fr 52px 52px; gap: 6px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); font-size: 14px; }
 .mp-rt button { padding: 0; font-weight: 700; }
@@ -114,8 +115,27 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 /* the year-end priority list (MoneyDeferrals) */
 .mp-due { display: flex; justify-content: space-between; align-items: center; margin: 14px 2px 6px; font-size: 14px; }
 .mp-due .chip { margin-right: 0; }
-.mp .mo-step .mo-split .chip { margin-right: 0; flex: none; }
+.mp .mo-step .mo-split .chip { margin-right: 0; flex: none; align-self: flex-start; }
 .mp-move { margin-top: 4px; font-size: 14px; text-align: left; }
 .mp-sub { margin-top: 8px; }
 .mp-total { border-top: 2px solid var(--line); font-weight: 700; }
 .mp-total small { font-weight: 400; }
+/* where a bonus goes (WhereItGoes), and the Sent tick */
+.mp-pick { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.money-app .mp-pick button { min-height: 44px; font-size: 20px; padding: 0; }
+.mp-pick + .mp-line { border-top: 0; }
+.mp-where .mp-line, .mp-go { padding: 4px 0; }
+.mp-go { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; border-top: 1px solid var(--line); font-size: 14px; min-height: 48px; }
+.mp-tickbox { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.mp-tickbox small { max-width: 160px; text-align: right; }
+.money-app .mp-tick { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; font-size: 13px; color: var(--muted); }
+.mp-tick i { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1.5px solid var(--muted); border-radius: 7px; font-style: normal; font-weight: 700; }
+.mp-tick.on { color: var(--ok); } .mp-tick.on i { background: var(--ok); border-color: var(--ok); color: var(--card); }
+.mp-parts { border-top: 1px solid var(--line); }
+.mp-parts > summary { list-style: none; cursor: pointer; border-top: 0; }
+.mp-parts > summary::-webkit-details-marker { display: none; }
+.mp-part { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0 8px 12px; }
+.mp-part .mo-num { flex: none; }
+.mp-sub + .mp-line, .mp-sub + .mp-go, .mp-sub + .mp-parts { border-top: 0; }
+.mp-todo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; }
+.mp-todo:first-child, .mp-todo .mo-step { border-top: 0; }

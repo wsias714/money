@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocGroups, cashBand, lumpSplit, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, surplus, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly, planFor, defaultPlanYear } from "./moneyEngine.ts";
+import { allocGroups, cashBand, oneOffPay, allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary, weekly, planFor, defaultPlanYear } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -30,21 +30,6 @@ function plan(over: Partial<PlanState> = {}): PlanState {
   };
 }
 const total = (a: number[]) => a.reduce((s, v) => s + v, 0);
-
-test("cash above the ceiling is the running brokerage surplus", () => {
-  const m = file();
-  assert.deepEqual(surplus(m, 50000), { checking: 50000, brokerage: 0 });
-  assert.deepEqual(surplus(m, 80000), { checking: 80000, brokerage: 0 });
-  assert.deepEqual(surplus(m, 95000), { checking: 80000, brokerage: 15000 });
-});
-
-test("this month's one-off pay fills checking to the ceiling before brokerage", () => {
-  const m = file({ cash_now: 70000, ceiling: 80000, current: { month: "2030-12", income_net: 20000, spend: 5000, lump_net: 30000 } });
-  assert.deepEqual(lumpSplit(m), { toChecking: 25000, toBrokerage: 5000 });
-  assert.deepEqual(lumpSplit(file({ cash_now: 50000, ceiling: 80000, current: { month: "2030-12", income_net: 5000, spend: 5000, lump_net: 10000 } })), { toChecking: 10000, toBrokerage: 0 });
-  assert.deepEqual(lumpSplit(file({ cash_now: 90000, ceiling: 80000, current: { month: "2030-12", income_net: 0, spend: 0, lump_net: 10000 } })), { toChecking: 0, toBrokerage: 10000 });
-  assert.equal(lumpSplit(file()), null);
-});
 
 test("equal ratings with the lens off return the spent-now amounts", () => {
   const m = file();

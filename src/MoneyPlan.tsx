@@ -5,12 +5,14 @@ import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
 import {
-  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, lumpSplit, oneOffPay, deferral, planFor, defaultPlanYear, projectsInYear, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, surplus, taxRoom, yearSummary, DEFAULT_RATING,
+  activePlans, atCase, type Case, lineIndex, allocationFlags, assume, allocGroups, balanceSolve, cashBand, budgetsInForce, oneOffPay, deferral, planFor, defaultPlanYear, projectsInYear, fmtK, fmtPct, isThisMonth, itemIndex, keepPick, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Sheet } from "./Chrome.tsx";
 import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import MoneyDeferrals from "./MoneyDeferrals.tsx";
+import { WhereItGoesCard } from "./WhereItGoes.tsx";
+import { cashPath } from "./lib/whereItGoes.ts";
 import { NetWorth } from "./MoneyNetWorth.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
@@ -20,7 +22,7 @@ import { moneyTaxPayment, moneyTaxRemove, moneyTaxStub } from "./lib/inbox.ts";
 type View = "spend" | "bal" | "tax" | "mix" | "out" | "nw";
 const VIEWS: [View, string][] = [["spend", "Spend"], ["bal", "Balance"], ["tax", "Tax"], ["mix", "Mix"], ["out", "Outlook"], ["nw", "Net worth"]];
 import type { Go } from "./Chrome.tsx";
-type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void; send?: Sender; can?: boolean };
+type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void; send?: Sender; can?: boolean; canTick?: boolean };   // canTick: this desk takes the Sent tick on a tax to-do
 
 const numIn = (s: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
 const sumOf = (a: number[]) => a.reduce((s, v) => s + v, 0);
@@ -280,11 +282,11 @@ function TaxTrackerView({ m, send, can }: { m: MoneyFile; send?: Sender; can?: b
   </>;
 }
 
-function Tax({ m, plan, setPlan, go, send, can }: P) {
+function Tax({ m, plan, setPlan, go, send, can, canTick }: P) {
   const t = taxRoom(m), d = deferral(m, plan.deferral_pct);
   const [room, setRoom] = useState<(typeof t.rows)[number] | null>(null);
   return <>
-    {m.tax.priorities && <MoneyDeferrals list={m.tax.priorities} m={m} plan={plan} />}
+    {m.tax.priorities && <MoneyDeferrals list={m.tax.priorities} m={m} plan={plan} send={canTick ? send : undefined} can={can} />}
     {m.tax.priorities && <h2>The year in detail<small>{m.year.label}</small></h2>}
     <div className="card">
       <div className="mp-line"><span>Unused room, {m.year.label}</span><b>{fmtK(t.unused)}</b></div>
@@ -387,12 +389,12 @@ export function CashChart({ rows, floor, ceiling, low: band, without, maybe }: {
   </svg>;
 }
 
-function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: () => void }) {
+function Outlook({ m, plan, go, send, can, canTick, openNetWorth }: P & { openNetWorth: () => void }) {
   const [hz, setHz] = useState<12 | 24>(12);
   const [walk, setWalk] = useState<number | null>(null);
   const [cas, setCas] = useState<Case>("likely");
-  const rows = simulate(m, plan, activePlans(m).map((p) => atCase(p, cas))), shown = rows.slice(0, hz), cur = restOfMonth(m);
-  const split = lumpSplit(m);
+  const costed: MoneyFile = cas === "likely" ? m : { ...m, project_plans: m.project_plans?.map((p) => atCase(p, cas)) };
+  const rows = simulate(costed, plan), path = cashPath(costed, plan), shown = rows.slice(0, hz), cur = restOfMonth(m);
   const bare = activePlans(m).length ? simulate(m, plan, []).slice(0, hz).map((r) => r.cash) : undefined;
   const maybe = shown.some((r) => r.money_in > 0) ? shown.map((r) => r.cash + r.money_in) : undefined;
   const below = shown.filter((r) => r.cash < m.floor).length;
@@ -409,17 +411,12 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
         {" "}Free to spend without dipping under the floor now: {fmtK(rows[0]?.free ?? 0)}</div>
     </div>
     <MoneyProjects m={m} plan={plan} months={hz} cas={cas} send={send} can={can} />
+    <WhereItGoesCard m={costed} plan={plan} send={canTick ? send : undefined} can={can} />
     {(cur.lump > 0 || m.income.arrivals.length > 0) && <>
       <h2>Bonus and LTIP<small>after tax</small></h2>
       <div className="card flush">
         {cur.lump > 0 && <div className="mo-row"><span><span className="t">{monthLabel(cur.month)} month-end pay</span><span className="meta"> · still to land</span></span><span className="mo-num">{fmtK(cur.lump)}</span></div>}
         {m.income.arrivals.map((a) => <div className="mo-row" key={`${a.kind}-${a.month}`}><span><span className="t">{a.kind}</span><span className="meta"> · {monthLabel(a.month)} · {fmtK(a.gross)} before tax</span></span><span className="mo-num">{fmtK(a.net)}</span></div>)}
-        {split && <>
-          <div className="mo-row"><span className="t">Where this month's bonus goes</span></div>
-          <div className="mo-row"><span className="t">401(k)<span className="meta"> taken from the pay first, up to the year's limit; the amounts below are after it</span></span></div>
-          <div className="mo-row"><span className="t">Checking, up to your {fmtK(m.ceiling)} ceiling</span><span className="mo-num">{fmtK(split.toChecking)}</span></div>
-          <div className="mo-row"><span className="t">Brokerage, the rest</span><span className="mo-num">{fmtK(split.toBrokerage)}</span></div>
-        </>}
         {m.income.match_january > 0 && <div className="mo-row"><span className="t">January employer match goes straight into the 401(k)</span></div>}
       </div>
       <p className="note">{m.year.parts ? "These are in the cash runway above, and the Spend planner counts them in the year they land." : "These are in the cash runway above, and left out of the Spend planner, which runs on regular pay."}</p>
@@ -435,35 +432,33 @@ function Outlook({ m, plan, go, send, can, openNetWorth }: P & { openNetWorth: (
       </div>
       <p className="note">From the official pay grid on the desk. Change is against the prior year.</p>
     </>}
-    <h2>Month by month<small>cash at month end, with your plans</small></h2>
+    <h2>Month by month<small>checking at month end, with your plans</small></h2>
     <div className="card">
       {rows.slice(0, 12).map((r, i) => {
-        const cash = surplus(m, r.cash), invested = cash.brokerage;
+        const at = path[i + 1];
         const chips: [string, string][] = [];
         for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
         if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
         for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
         for (const p of activePlans(m)) if (p.lines.some((l) => !l.in && l.remaining > 0 && lineIndex(m, l) === rows.indexOf(r))) chips.push(["warn", p.name]);
-        return <button className="mp-cal tap" key={r.month} onClick={() => setWalk(i)} aria-label={`${monthLabel(r.month)}: checking ${fmtK(cash.checking)} at month end. Open`}>
+        return <button className="mp-cal tap" key={r.month} onClick={() => setWalk(i)} aria-label={`${monthLabel(r.month)}: checking ${fmtK(at.checking)} at month end${at.moved >= 50 ? `, ${fmtK(at.moved)} to the brokerage` : ""}. Open`}>
           <span className="mp-mon">{monthLabel(r.month)}</span>
           <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>
-          <b className={cash.checking < m.floor ? "bad" : ""}>{fmtK(cash.checking)}{invested > 0 && <small className="meta"> +{fmtK(invested)} invested</small>}</b>
+          <b className={at.checking < m.floor ? "bad" : ""}>{fmtK(at.checking)}{at.moved >= 50 && <small className="meta block">{fmtK(at.moved)} to brokerage</small>}</b>
         </button>;
       })}
     </div>
-    {rows.findIndex((r) => r.cash > m.ceiling) >= 0 && <p className="note">Cash passes your {fmtK(m.ceiling)} ceiling in {monthLabel(rows[rows.findIndex((r) => r.cash > m.ceiling)].month)}. Money above the ceiling goes to the brokerage; the chart above the ceiling line is that invested money plus your cash.</p>}
+    <p className="note">A month sends to the brokerage only what no later month needs; money over your {fmtK(m.ceiling)} ceiling that a coming bill will use stays in checking.{path[0].moved >= 50 ? ` ${monthLabel(path[0].month)} can send ${fmtK(path[0].moved)}.` : ""}</p>
     <button className="btn" onClick={openNetWorth}>Open Net worth view ›</button>
     {walk != null && rows[walk] && (() => {
-      const r = rows[walk], base = m.forecast.months[walk], rawPrev = walk > 0 ? rows[walk - 1].cash : m.cash_now, invested = surplus(m, r.cash).brokerage - surplus(m, rawPrev).brokerage, plansTo = (base?.cash ?? r.cash) - r.cash;
-      const start = walk > 0 ? surplus(m, rawPrev).checking : m.cash_now, end = surplus(m, r.cash).checking, moved = walk > 0 ? invested : surplus(m, r.cash).brokerage;
+      const r = rows[walk], base = m.forecast.months[walk], at = path[walk + 1], from = path[walk], plansTo = (base?.cash ?? r.cash) - r.cash;
       const arr = m.income.arrivals.filter((a) => a.month === r.month), mine = plan.plans.filter((x) => x.on && itemMonth(m, x) === r.month);
       return <Sheet title={monthLabel(r.month)} onClose={() => setWalk(null)}>
         <div className="card flush">
-          <div className="mo-row"><span className="t">{walk > 0 ? `Cash at the end of ${monthLabel(rows[walk - 1].month)}` : "Cash today"}</span><span className="mo-num">{fmtFull(start)}</span></div>
-          {walk === 0 && m.current && <div className="mo-row"><span className="t">Rest of {monthLabel(m.current.month)}<span className="meta"> pay still due{m.current.lump_net ? ", the year-end bonus included," : ""} less spending</span></span><span className="mo-num">{fmtFull(m.current.income_net - m.current.spend)}</span></div>}
-          <div className="mo-row"><span className="t">{walk === 0 ? `${monthLabel(r.month)} itself` : "Change in the month"}<span className="meta"> pay and spending as forecast, less plans and projects</span></span><span className="mo-num">{fmtFull(r.cash - rawPrev - (walk === 0 && m.current ? m.current.income_net - m.current.spend : 0))}</span></div>
-          {Math.abs(moved) > 0.5 && <div className="mo-row"><span className="t">{moved < 0 ? "Drawn back from the brokerage" : "Moved to the brokerage"}</span><span className="mo-num">{fmtFull(-moved)}</span></div>}
-          <div className="mo-row"><span className="t">Cash at the end of {monthLabel(r.month)}</span><b className={`mo-num ${r.cash < m.floor ? "down" : ""}`}>{fmtFull(end)}</b></div>
+          <div className="mo-row"><span className="t">Checking at the end of {monthLabel(from.month)}</span><span className="mo-num">{fmtFull(from.checking)}</span></div>
+          <div className="mo-row"><span className="t">Change in the month<span className="meta"> pay and spending as forecast, less plans and projects</span></span><span className="mo-num">{fmtFull(at.cash - from.cash)}</span></div>
+          {at.moved > 0.5 && <div className="mo-row"><span className="t">Moved to the brokerage</span><span className="mo-num">{fmtFull(-at.moved)}</span></div>}
+          <div className="mo-row"><span className="t">Checking at the end of {monthLabel(r.month)}</span><b className={`mo-num ${at.checking < m.floor ? "down" : ""}`}>{fmtFull(at.checking)}</b></div>
           {plansTo > 1 && <div className="mo-row"><span className="t">Plans, projects and budgets, taken off so far<span className="meta"> without them, cash and investing together would be {fmtFull(base?.cash ?? r.cash)}</span></span><span className="mo-num">{fmtFull(plansTo)}</span></div>}
           <div className="mo-row"><span className="t">Free to spend without dipping under the floor</span><span className="mo-num">{fmtFull(r.free)}</span></div>
           {band && <div className="mo-row"><span className="t">Low end of a bad stretch<span className="meta"> 1 in 10</span></span><span className="mo-num">{fmtFull(Math.min(band.low[walk] ?? r.cash, m.ceiling))}</span></div>}

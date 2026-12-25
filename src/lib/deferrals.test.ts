@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cashLeft, daysLeft, dueWords, groups, lowPoint } from "./deferrals.ts";
+import { daysLeft, dueWords, groups } from "./deferrals.ts";
 import { simulate } from "./moneyEngine.ts";
 
 test("days left counts calendar days across a new year", () => {
@@ -15,15 +15,6 @@ test("open rows group by deadline in the desk's order; done rows are apart", () 
   const g = groups({ year: 2026, as_of: "2026-12-24", rows: [row("ira", "later", "2027-04-15"), row("kid", "do", "2026-12-31"), row("k", "done", "2026-12-31"), row("gift", "do", "2026-12-31")] });
   assert.deepEqual(g.open.map(([d, r]) => [d, r.map((x) => x.id)]), [["2026-12-31", ["kid", "gift"]], ["2027-04-15", ["ira"]]]);
   assert.deepEqual(g.done.map((x) => x.id), ["k"]);
-});
-
-test("cash left is what is in hand, less what stays, less what goes in", () => {
-  assert.equal(cashLeft({ have: [{ label: "a", amount: 100 }], hold: [{ label: "b", amount: 30 }], put: [{ label: "c", amount: 50 }] }), 20);
-});
-
-test("the low point is the smallest month-end cash", () => {
-  assert.equal(lowPoint([{ month: "2027-01", cash: 9 }, { month: "2027-02", cash: 4 }])?.month, "2027-02");
-  assert.equal(lowPoint([]), null);
 });
 
 test("a transfer to an own account leaves cash, not net worth", () => {

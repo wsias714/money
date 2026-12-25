@@ -29,7 +29,7 @@ const savedSub = (): Tab => {
 };
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
-export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; canTick: boolean; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const data = useMemo(() => snapshot && withAwtCategories(snapshot, d.file), [snapshot, d.file]);
   const [sub, setSub] = useState<Tab>(savedSub);
   const [normalMerchants, setNormalMerchants] = useState<string[]>(loadDismissed);
@@ -58,7 +58,7 @@ export function MoneyScreens({ d, data: snapshot, send, sendNote, sendDoc, can, 
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} go={go} send={send} can={can} initial={focus?.view} />}
         {sub === "plan" && plan && <>
-          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} />
+          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} />
           <div className="card mp-send">
             <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
             {draft && <div className="row">

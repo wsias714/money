@@ -115,7 +115,7 @@ export default function MoneyApp() {
 
   return <div className="app money-app">
     {connected
-      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} sendNote={sendNote} sendDoc={sendTaxDoc} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
+      ? <MoneyScreens d={d} data={snap?.money} canTick={!!snap?.inbox?.accepts?.includes("money_step")} send={sendAnswer} sendNote={sendNote} sendDoc={sendTaxDoc} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
       : <><Title title="Money" /><div className="screen"><div className="card p mn-welcome">
         <div className="t">Connect to see your money</div>
         <p className="meta">One step, once on this device. The figures live in your private Dropbox app folder; nothing is stored anywhere else.</p>

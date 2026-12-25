@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyOk, moneyTaxDoc, moneyTaxPayment, moneyTaxRemove, moneyTaxStub, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, isWaiting, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, sendToInbox, selectedLinkTarget } from "./inbox.ts";
+import { moneyHome, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyTxnNote, moneyNote, moneyOk, moneyTaxDoc, moneyTaxPayment, moneyTaxRemove, moneyStep, moneyTaxStub, moneyUnrule, sendNoteToInbox, sendTaxDocToInbox, isWaiting, merchantKey, moneyLink, moneyRecat, moneyUndo, pruneSent, sendToInbox, selectedLinkTarget } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -99,6 +99,11 @@ test("tax stubs, estimated payments and removal use the money_taxpaid inbox kind
   assert.deepEqual(moneyTaxPayment({ date: "2026-09-15", jurisdiction: "ca", tax_year: 2026, amount: 250 }, now, ID),
     { v: 1, id: ID, created: now.toISOString(), kind: "money_taxpaid", op: "payment", payment: { date: "2026-09-15", jurisdiction: "ca", tax_year: 2026, amount: 250 } });
   assert.equal(moneyTaxRemove("entry-id", now, ID).kind, "money_taxpaid");
+});
+
+test("moneyStep names the tax list's year, the row and whether it is done", () => {
+  assert.deepEqual(moneyStep(2030, "kid", true, now, ID), { v: 1, id: ID, created: now.toISOString(), kind: "money_step", year: 2030, step: "kid", done: true });
+  assert.equal((moneyStep(2030, "kid", false, now, ID) as { done: boolean }).done, false);
 });
 
 test("moneyHome carries the home id, the value in whole dollars and where it was read", () => {

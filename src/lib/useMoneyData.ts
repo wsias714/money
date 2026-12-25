@@ -10,6 +10,8 @@ import type { Draft } from "./money.ts";
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
 import { plansWaiting, withPendingPlans } from "./planPending.ts";
 import { usePendingPlans } from "../usePendingPlans.ts";
+import { stepsWaiting, withPendingSteps } from "./stepPending.ts";
+import { usePendingSteps } from "../usePendingSteps.ts";
 import { createPlanSender, REFUSED } from "./planSender.ts";
 
 export const AUTO_SEND_MS = 4000;
@@ -42,9 +44,9 @@ export function useMoneyData(can: boolean): MoneyData {
   const [status, setStatus] = useState("");
   const [waiting, setWaiting] = useState(() => lastSent() != null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sentPlans = usePendingPlans();
-  const file = useMemo(() => desk && withPendingPlans(desk, sentPlans), [desk, sentPlans]);      // a plan status sent from here counts at once
-  const planSent = plansWaiting(desk, sentPlans);
+  const sentPlans = usePendingPlans(), sentSteps = usePendingSteps();
+  const file = useMemo(() => desk && withPendingSteps(withPendingPlans(desk, sentPlans), sentSteps), [desk, sentPlans, sentSteps]);      // a plan status or a tick sent from here counts at once
+  const planSent = plansWaiting(desk, sentPlans) || stepsWaiting(desk, sentSteps);
   const fileRef = useRef<MoneyFile | null>(file);
   const canRef = useRef(can);
   canRef.current = can;
