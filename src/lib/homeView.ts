@@ -1,8 +1,8 @@
 /** What the Home screen's cards show, worked out from the desk's file. No DOM here, so node can test it. */
-import type { MoneyFile, SpendWindow } from "./moneyTypes.ts";
+import type { MoneyFile, SpendWindow, WindowRow } from "./moneyTypes.ts";
 
 export type Window = "30" | "90" | "365";
-export interface Slice { name: string; value: number; charges: { d: string; a: number; v: string }[]; parts: { name: string; value: number; charges: { d: string; a: number; v: string }[] }[] }
+export interface Slice { name: string; value: number; charges: WindowRow[]; parts: { name: string; value: number; charges: WindowRow[] }[] }
 
 /** The fixed payments the "without mortgage and childcare" view leaves out (the desk's sub-category names). */
 export const FIXED = ["Mortgage", "Nanny Payment"];

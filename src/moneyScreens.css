@@ -92,5 +92,5 @@
 .hero .hero-link { float: none; display: block; margin: 6px 0 0; padding: 0; text-align: left; }
 .mo-legend button b { flex: none; white-space: nowrap; }
 .mo-row .chip { flex: none; white-space: nowrap; }
-.mo-who > .meta { margin-left: 0; white-space: normal; }
+.mo-split .mo-who > .meta { margin-left: 0; white-space: normal; }
 .mo-val { min-width: 0; text-align: right; }

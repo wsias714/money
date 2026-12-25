@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Sender } from "./Answer.tsx";
 import { ChargeEditor } from "./MoneyActivity.tsx";
+import { ChargeLine } from "./SpendDrill.tsx";
 import { usePendingRecat } from "./usePendingRecat.ts";
 import type { ChargeRow } from "./MoneyActivity.tsx";
 import type { Charge, MoneyFile, VendorTotal } from "./lib/moneyTypes.ts";
@@ -103,17 +104,17 @@ function MonthCharges({ charges, month, title, meta, open, clear }: { charges: C
 }
 
 /** A charge opened from a list, as a normal scrolling page: the same editor as Activity (category, group, note), for a charge of any age, plus a way on to its vendor or category. */
-export function ChargePage({ c, data, send, can, vendor, line }: { c: Charge; data: Money; send: Sender; can: boolean; vendor: () => void; line: { label: string; go: () => void } }) {
-  const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -(c.a + (c.r ?? 0)), bucket: c.b || "Personal", category: c.c ?? "" };
+export function ChargePage({ c, data, send, can, vendor, line, onSaved }: { c: Charge; data: Money; send: Sender; can: boolean; vendor?: () => void; line?: { label: string; go: () => void }; onSaved?: () => void }) {
+  const row: ChargeRow = { id: c.i ?? "", date: c.d, merchant: c.v, amount: -(c.a + (c.r ?? 0)), bucket: c.b ?? "Personal", category: c.c ?? "" };
   const shown = usePendingRecat(row.id, row.bucket, row.category);   // a change sent from this phone shows until the desk has applied it
   return <>
     <div className="card flush">
       <div className="mo-row"><span className="t">{shortDate(c.d)}{refundNote(c)}</span><span className="mo-num">{amountText(c)}</span></div>
-      <div className="mo-row"><span className="t">{shown.bucket} / {shown.category || "–"}{shown.pending && <span className="meta block">Sent. The desk applies it within 15 minutes; totals update after that.</span>}</span></div>
+      <div className="mo-row"><span className="t">{shown.bucket || shown.category ? `${shown.bucket} / ${shown.category || "–"}` : "Category not on this phone. Pick one below to set it."}{shown.pending && <span className="meta block">Sent. The desk applies it within 15 minutes; totals update after that.</span>}</span></div>
     </div>
-    <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} /></div>
-    <button className="btn mo-more" onClick={vendor}>All charges at {c.v}</button>
-    <button className="btn mo-more" onClick={line.go}>{line.label}</button>
+    <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} onSaved={onSaved} /></div>
+    {vendor && <button className="btn mo-more" onClick={vendor}>All charges at {c.v}</button>}
+    {line && <button className="btn mo-more" onClick={line.go}>{line.label}</button>}
   </>;
 }
 
@@ -159,7 +160,7 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
     {charges.length > 0 && <><h2>All charges<span className="meta"> {chargeCount(charges)}, newest first</span></h2>
       <ChargeHistory charges={charges} filterable open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
-      <div className="card flush">{oldCharges.map((r) => <div className="mo-row" key={r.id}><span><span className="t">{r.merchant}</span><span className="meta"> · {shortDate(r.date)}</span></span><span className="mo-num">{fmtFull(Math.abs(r.amount ?? 0))}</span></div>)}</div></>}
+      <div className="card flush">{oldCharges.map((r) => <ChargeLine key={r.id} c={{ d: r.date, a: -(r.amount ?? 0), v: r.merchant, i: r.id }} />)}</div></>}
     {!l && <p className="note">Needs is everything outside the ten spending lines. The premium-food share of groceries is counted in its own line.</p>}
     {key === "premium_food" && <p className="note">This is an assumed share of groceries, so it has no charges of its own.</p>}
     <p className="note">NCPT and the nanny are left out. A refund comes off the charge it paid back; money back that matches no charge is listed with a plus sign. Tap a charge to recategorize it, put it in a group or leave a note.</p>

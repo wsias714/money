@@ -10,7 +10,7 @@ test("a category the picker does not offer is shown as what it is now, and canno
   assert.equal(v.category, "");
   assert.equal(v.categoryHint, "Now: Old name, pick a new one");
   assert.equal(v.canSend, false);
-  assert.equal(pickerView(choices, { bucket: "Personal", category: "" }, null).categoryHint, "None yet, pick one");
+  assert.equal(pickerView(choices, { bucket: "Personal", category: "" }, null).categoryHint, "Pick one");
 });
 
 test("an offered category starts selected, and sends only once it changes", () => {

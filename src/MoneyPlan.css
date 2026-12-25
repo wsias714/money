@@ -156,6 +156,7 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-foldin { padding: 8px 0 4px; }
 .mp-foldin > .mo-seg:first-child { margin: 0 0 8px; }
 .mp-foldin > .note { margin-top: 0; }
+#mix { scroll-margin-top: 62px; }
 .mp-status { margin-top: 10px; border-left-width: 4px; }
 .mp-status.good { border-left-color: var(--ok); } .mp-status.short { border-left-color: var(--bad); }
 .mp-field .ans { display: block; width: 100%; font-size: 16px; }

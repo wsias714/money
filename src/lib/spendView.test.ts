@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yearView, offPlan, comingUp, findMerchants, typicalMonths } from "./spendView.ts";
+import { monthView, yearView, offPlan, comingUp, findMerchants, typicalMonths } from "./spendView.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 // Every figure here is invented.
@@ -25,6 +25,12 @@ test("a budget beats last year, and off plan names what runs over", () => {
   assert.equal(travel.expected, 150);        // a month and a half of a 100 month
   assert.deepEqual(offPlan(view.categories).map((c) => c.name), ["Travel"]);
   assert.equal(yearView({ spend: { lines: [] } } as unknown as MoneyFile), null);
+});
+
+test("the month in progress is held to its own share of the plan", () => {
+  assert.deepEqual(monthView(m), { month: "2030-02", through: "2030-02-14", spent: 500, target: 1100, expected: 550 });
+  assert.equal(monthView(m, { travel: 2400 })!.target, 1200);
+  assert.equal(monthView({ spend: { lines: [] } } as unknown as MoneyFile), null);
 });
 
 test("coming up: plan payments, tax and rarer bills in the window; monthly bills apart", () => {
