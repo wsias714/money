@@ -24,7 +24,7 @@ button.as-grid { cursor: pointer; } button.as-grid:active { opacity: .7; }
 .as-grid small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
 .as-grid > span { min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .as-grid.three { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
-.as-grid.proj { grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)); font-size: 13px; padding-left: 10px; padding-right: 10px; }
+.as-grid.proj { grid-template-columns: minmax(0, 1.7fr) repeat(5, minmax(0, 1fr)); gap: 4px 6px; font-size: 13px; padding-left: 10px; padding-right: 10px; }
 .as-grid.proj.head button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; min-height: 36px; text-align: right; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .as-bridge { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 14px; min-height: 46px; border-radius: 0; cursor: pointer; }
 .as-bridge:first-child { border-top: 0; }
@@ -84,3 +84,9 @@ button.as-row { cursor: pointer; } button.as-row:active { opacity: .7; }
 .as-key span { display: block; margin: 3px 0; }
 .as-hero-main { display: block; }
 .as-hero-main .as-chg { opacity: .92; }
+.as-chart polyline.h { stroke: var(--ink); }
+.as-chart line.mark { stroke: var(--muted); stroke-dasharray: 3 3; }
+.as-legend i.h { border-top-color: var(--ink); }
+.as-spark { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.as-scale { display: flex; flex-direction: column; justify-content: space-between; margin-top: 4px; }
+.as-hero .as-scale small { font-size: 11.5px; }

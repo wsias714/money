@@ -2,7 +2,7 @@
    holding three ways, and the 10-year projection. All figures come from the desk's file (balance_sheet.lines, investments, balance_sheet.path); the pure maths is in
    lib/moneyAssets.ts. Every row and figure opens a page (MoneyAssetsDrill.tsx) and a page's rows open the next. */
 import "./MoneyAssets.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Go } from "./Chrome.tsx";
 import type { Sender } from "./Answer.tsx";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
@@ -15,14 +15,16 @@ import { InvestView } from "./MoneyAssetsInvest.tsx";
 import type { Lens } from "./MoneyAssetsInvest.tsx";
 import { Books } from "./MoneyAssetsBooks.tsx";
 import { ProjectView } from "./MoneyAssetsProject.tsx";
+import { axisMoney } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { Chg, Row, Seg, ShareBar, Spark, fmtFull, fmtK, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 
 type View = "bs" | "inv" | "proj";
 const VIEWS: [View, string][] = [["bs", "Balance sheet"], ["inv", "Investments"], ["proj", "Projection"]];
 
-export function MoneyAssets({ m, plan, go, send, can, initial }: { m: MoneyFile; plan: PlanState | null; go: (g: Go) => void; send: Sender; can: boolean; initial?: View }) {
-  const [view, setView] = useState<View>(initial ?? "bs");
+export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: MoneyFile; plan: PlanState | null; setPlan: (p: PlanState) => void; go: (g: Go) => void; send: Sender; can: boolean; initial?: View | "mix" }) {
+  const [view, setView] = useState<View>(initial === "mix" ? "inv" : initial ?? "bs");
+  useEffect(() => { if (initial === "mix") document.getElementById("mix")?.scrollIntoView(); }, [initial]);   // a link to the mix lands on it
   const [basis, setBasis] = useState<Basis>("value");
   const [afterTax, setAfterTax] = useState(false);
   const [lens, setLens] = useState<Lens>("acct");
@@ -59,7 +61,7 @@ export function MoneyAssets({ m, plan, go, send, can, initial }: { m: MoneyFile;
         <small>Net worth</small><span className="as-big">{fmtFull(tot.nw)}</span>
         {tot.change != null ? <span className="as-chg">{sf(tot.change)} in 12 months{tot.pct != null ? ` (${spc(tot.pct)})` : ""}</span> : <span className="as-chg">no reading from a year ago</span>}
         {tot.owedToYou > 0 && <span className="as-chg">plus {fmtFull(tot.owedToYou)} pay owed to you</span>}
-        {hist.length > 1 && <Spark vals={hist} aria="Net worth, 12 months" />}
+        {hist.length > 1 && <span className="as-spark"><span className="as-scale"><small>{axisMoney(Math.max(...hist), 10000)}</small><small>{axisMoney(Math.min(...hist), 10000)}</small></span><Spark vals={hist} aria={`Net worth, 12 months, between ${fmtFull(Math.min(...hist))} and ${fmtFull(Math.max(...hist))}`} /></span>}
       </button>
       <div className="as-two">
         <button onClick={() => open("owns")} aria-label={`Owns ${fmtFull(tot.owns)}. Open`}><small>Owns ›</small><b>{fmtK(tot.owns)}</b><small className={tone(tot.ownsChange)}>{tot.ownsChange == null ? "" : `${sk(tot.ownsChange)} in 12 months`}</small></button>
@@ -135,7 +137,7 @@ export function MoneyAssets({ m, plan, go, send, can, initial }: { m: MoneyFile;
       <p className="note">Same balances as the desk's balance sheet. A year-ago figure is the balance on the same date last year; a mark means the desk had to estimate it. Property values are as last updated. Tap any value to see what is behind it.</p>
     </>}
 
-    {view === "inv" && <InvestView A={A} lens={lens} setLens={setLens} span={span} setSpan={setSpan} go={go} />}
+    {view === "inv" && <InvestView A={A} lens={lens} setLens={setLens} span={span} setSpan={setSpan} go={go} plan={plan} setPlan={setPlan} />}
     {view === "proj" && <ProjectView A={A} scen={scen} setScen={setScen} withPlans={withPlans} setWithPlans={setWithPlans} delta={delta} />}
 
     <DrillSheet stack={stack} ctx={A} back={() => setStack((s) => s.slice(0, -1))} close={() => setStack([])} />

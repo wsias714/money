@@ -8,6 +8,7 @@ import { StepTick, WhereItGoesCard } from "./WhereItGoes.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { Sheet } from "./Chrome.tsx";
+import { Fold } from "./Fold.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 
 const STATE: Record<DeferralRow["state"], [string, string]> = { do: ["warn", "Do this"], optional: ["info", "Your call"], later: ["info", "Can wait"], done: ["ok", "Done"] };
@@ -27,7 +28,7 @@ export default function MoneyDeferrals({ list, m, plan, send, can }: { list: Def
     {r.state !== "done" && r.from && <div className="mp-move">{r.move != null && r.move > 0 && <b className="mo-num">{fmtFull(r.move)} </b>}{r.from}</div>}
   </button>;
   return <>
-    <h2>Year-end priorities<small>as of {shortDate(list.as_of)}</small></h2>
+    <h2>To do<small>as of {shortDate(list.as_of)}</small></h2>
     {list.note && <p className="note">{list.note}</p>}
     {g.open.map(([due, rows]) => { const n = daysLeft(due, today); return <div key={due}>
       <div className="mp-due"><b>By {shortDate(due)}{due.slice(0, 4) === String(list.year) ? "" : `, ${due.slice(0, 4)}`}</b>
@@ -35,10 +36,7 @@ export default function MoneyDeferrals({ list, m, plan, send, can }: { list: Def
       <div className="card flush">{rows.map((r) => <div className="mp-todo" key={r.id}>{row(r)}<StepTick year={list.year} rows={[r]} send={send} can={can} /></div>)}</div>
     </div>; })}
     <WhereItGoesCard m={m} plan={plan} send={send} can={can} />
-    {g.done.length > 0 && <>
-      <h2>Done</h2>
-      <div className="card flush">{g.done.map(row)}</div>
-    </>}
+    {g.done.length > 0 && <Fold title="Nothing left to do" sub={g.done.map((r) => r.account).join(", ")}><div className="card flush">{g.done.map(row)}</div></Fold>}
     {open && <Sheet title={open.account} onClose={() => setOpen(null)}>
       <div className="card flush">
         <div className="mo-row"><span className="t">Last day</span><span className="mo-num">{shortDate(open.due)}, {open.due.slice(0, 4)}</span></div>

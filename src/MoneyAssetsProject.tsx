@@ -14,6 +14,7 @@ export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }
   const sc = path.scenarios.find((s) => s.key === scen) ?? path.scenarios[0];
   const plansOn = delta.some((d) => d !== 0), use = plansOn && withPlans;
   const nwOf = (s: typeof sc) => s.nw.map((v, i) => v - (use ? delta[i] ?? 0 : 0));
+  const past = path.hist.length > 1 ? path.hist : [], ahead = (v: number[]): (number | null)[] => [...past.map((h, i) => (i === past.length - 1 ? h : null)), ...v];   // each case starts from the last actual month
   const main = nwOf(sc), cols = projCols(path), base = scen === "base";
   const nowNw = tot.nw + tot.owedToYou;
   const endIdx = path.months.length - 1, last = main[endIdx];
@@ -36,8 +37,8 @@ export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }
     <div className="card flush">
       <div className="as-pad"><Seg value={scen} options={CASES.filter(([k]) => path.scenarios.some((s) => s.key === k))} onPick={setScen} label="Case" />
         <small className="meta">{sc.label} case, {monthLabel(path.months[endIdx])}</small><span className="as-big">{fmtFull(last)}</span>
-        <LineChart series={[...others.map((s) => ({ vals: nwOf(s), cls: "b" as const })), { vals: main }]} first={monthLabel(path.months[0])} last={monthLabel(path.months[endIdx])} aria="Net worth projection, three cases" />
-        <div className="as-legend"><span><i />{sc.label}</span><span><i className="b" />Other cases</span></div>
+        <LineChart series={[...others.map((s) => ({ vals: ahead(nwOf(s)), cls: "b" as const })), ...(past.length ? [{ vals: past, cls: "h" as const }] : []), { vals: ahead(main) }]} mark={past.length ? past.length - 1 : undefined} first={monthLabel(past.length ? path.hist_months[0] : path.months[0])} last={monthLabel(path.months[endIdx])} aria="Net worth, actual and then projected in three cases" />
+        <div className="as-legend">{past.length > 0 && <span><i className="h" />Actual to {monthLabel(path.hist_months[past.length - 1])}</span>}<span><i />{sc.label}</span><span><i className="b" />Other cases</span></div>
         <small className="meta">{path.scenarios.map((s) => `${s.label} ${fmtK(nwOf(s)[endIdx])}`).join(" · ")}</small>
         {plansOn && <label className="nw-plans"><input type="checkbox" checked={withPlans} onChange={(e) => setWithPlans(e.target.checked)} /> Take my plans off it <span className="meta">({fmtK(Math.abs(delta[endIdx] ?? 0))} by the end)</span></label>}
       </div>

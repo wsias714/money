@@ -9,13 +9,9 @@
 .mp-line b { font-variant-numeric: tabular-nums; }
 .mp-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .mp-ctl b, .mp-mon { min-width: 48px; text-align: center; font-size: 13px; }
-.mp-plan { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-.mp-plan:first-child { border-top: 0; }
 .mp-mid { min-width: 0; }
 .mp-chk { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
-.mp-add { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
-.mp-add .ans { margin-top: 0; }
-.mp-cal { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
+.mp-cal { display: grid; grid-template-columns: 66px 1fr auto; gap: 8px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
 .mp-cal:first-child { border-top: 0; }
 .mp-cal b { text-align: right; }
 .mp-cal .chip { margin-bottom: 2px; }
@@ -30,33 +26,13 @@
 .mp-switch .mp-chk { border: 1px solid var(--line); border-radius: 10px; }
 .mp-tgt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .mp-tgt .ans { width: 90px; margin-top: 0; }
-.mp-chart { display: block; width: 100%; height: 130px; margin-bottom: 6px; }
-.mp-chart .cash { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.mp-chart .floor { stroke: var(--bad); stroke-dasharray: 4 4; }
-.mp-chart .ceil { stroke: var(--ok); stroke-dasharray: 4 4; }
-.mp-chart .low { fill: var(--bad); }
 .mp-send { margin-top: 12px; }
-.mp-chart .band { fill: var(--accent); opacity: .14; stroke: none; }
 
-/* Net worth view */
-.nw-chart { display: block; width: 100%; height: 160px; margin-bottom: 6px; }
-.nw-chart polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.nw-chart .hist { stroke: var(--ink); stroke-width: 2.5; }
-.nw-chart .fc { stroke-width: 2; }
-.nw-chart .fc.base { stroke: var(--accent); stroke-width: 3; }
-.nw-chart .fc.cautious, .nw-chart .fc.strong { stroke: var(--muted); stroke-dasharray: 5 4; }
-.nw-chart .nowline { stroke: var(--grid); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
-.nw-chart .selline { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .6; }
-.nw-chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
-.nw-chart .dot.cautious, .nw-chart .dot.strong { fill: var(--muted); }
-.nw-key { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--accent); margin-right: 8px; vertical-align: middle; }
-.nw-key.cautious, .nw-key.strong { border-top: 2px dashed var(--muted); }
 .nw-plans { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 10px; }
 .nw-basis { display: block; }
 .nw-note { margin: 0 0 8px; }
 .nw-plans input { width: 20px; height: 20px; flex: none; margin: 0; }
 .mp .mo-seg button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: 13px; }
-.mp > .mo-seg:first-child button { flex: 1 1 auto; }   /* six views: each as wide as its word, so "Net worth" fits on a phone */
 .card.flush > .mo-mh { padding: 12px 14px 4px; }
 .nw-detail { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .nw-detail li { margin: 3px 0; }
@@ -71,12 +47,11 @@ button.mp-cal.tap { width: 100%; background: none; border: 0; border-top: 1px so
 button.mp-cal.tap:first-child { border-top: 0; }
 
 /* project plans on Outlook */
-.mp-chart polyline.without { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
-.mp-chart polyline.maybe { fill: none; stroke: var(--s3); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .mp-key { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .mp-key i { display: inline-block; width: 16px; border-top: 2px solid var(--s1); vertical-align: middle; margin-right: 5px; }
-.mp-key i.without { border-top: 2px dotted var(--muted); }
-.mp-key i.maybe { border-top: 2px dashed var(--s3); }
+.mp-key i.saved { border-top: 2px dashed var(--muted); }
+.mp-key i.floor { border-top: 2px dashed var(--bad); }
+.mp-key i.band { height: 10px; border: 0; background: var(--accent); opacity: .25; border-radius: 3px; }
 .money-app .mp-lane { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 8px 0 4px; color: inherit; }
 .money-app .mp-lane:first-child { border-top: 0; padding-top: 0; }
 .mp-lane svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -139,3 +114,52 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-sub + .mp-line, .mp-sub + .mp-go, .mp-sub + .mp-parts { border-top: 0; }
 .mp-todo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; }
 .mp-todo:first-child, .mp-todo .mo-step { border-top: 0; }
+/* Outlook: the cash chart and the dials */
+.mp-cash { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; }
+.mp-cash text { font: 10.5px system-ui, sans-serif; fill: var(--muted); }
+.mp-cash .lowt { font-weight: 700; font-size: 11.5px; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+.mp-cash .grid { stroke: var(--grid); }
+.mp-cash .floor { stroke: var(--bad); stroke-dasharray: 4 4; }
+.mp-cash polyline { fill: none; stroke-linejoin: round; }
+.mp-cash .cash { stroke: var(--accent); stroke-width: 2.5; }
+.mp-cash .saved { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.mp-cash .band { fill: var(--accent); opacity: .14; }
+.mp-cash circle { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; } .mp-cash circle.bad { fill: var(--bad); }
+.mp-answer { margin: 8px 0 0; }
+.money-app h2.mp-cashhead { align-items: center; min-height: 36px; margin-top: 12px; }
+.money-app h2.mp-cashhead .lnk { float: none; margin: 0; font-family: system-ui, sans-serif; }
+.mp-try { display: inline-flex; align-items: center; gap: 4px; font-family: system-ui, sans-serif; }
+.mp-try .chip { font-family: inherit; }
+/* the chart stays in sight while the dials under it are turned */
+@media (min-height: 700px) { .mp-stay { position: sticky; top: calc(6px + env(safe-area-inset-top)); z-index: 2; box-shadow: 0 6px 14px -10px rgba(0,0,0,.45); } }
+.money-app .mp-try .btn { flex: none; font-family: inherit; min-height: 36px; padding: 0 14px; font-size: 14px; }
+.mp-dial { padding: 10px 0; border-top: 1px solid var(--line); }
+.mp-dial:first-child { border-top: 0; padding-top: 0; }
+.mp-dial .mo-seg { margin-top: 6px; }
+.money-app .mp-dial .mo-seg button { min-height: 44px; font-size: 14px; }
+.mp-dialrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.mp-dialsub { padding: 0 0 10px; }
+.money-app .mp-dialsub .lnk { float: none; margin: 0; min-height: 44px; padding: 0; }
+.money-app .mp-step button { width: 46px; min-height: 44px; padding: 0; font-size: 20px; }
+.mp-step b { min-width: 74px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mp-things > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; }
+.mp-things > summary::-webkit-details-marker { display: none; }
+.mp-things > summary::after { content: "\203A"; font-size: 20px; color: var(--muted); transform: rotate(90deg); }
+.mp-things[open] > summary::after { transform: rotate(-90deg); }
+.mp-swname { flex: 1; min-width: 0; font-size: 14px; }
+.mp-fold { margin-top: 8px; }
+.money-app .mp-fold > summary { color: var(--ink); }
+.mp-fold > summary small { font-weight: 400; }
+.mp .block { margin-left: 0; }
+.mp button.wide + .mp-fold { margin-top: 20px; }
+.mp-fold > summary > span { min-width: 0; }
+.mp-foldin { padding: 8px 0 4px; }
+.mp-foldin > .mo-seg:first-child { margin: 0 0 8px; }
+.mp-foldin > .note { margin-top: 0; }
+.mp-status { margin-top: 10px; border-left-width: 4px; }
+.mp-status.good { border-left-color: var(--ok); } .mp-status.short { border-left-color: var(--bad); }
+.mp-field .ans { display: block; width: 100%; font-size: 16px; }
+.mp-pay-row b small { font-weight: 400; }
+/* typing belongs to a wide screen; the phone says who does it instead */
+.mp-wide { display: none; }
+@media (min-width: 900px) { .mp-wide { display: block; } .mp-phone { display: none; } }

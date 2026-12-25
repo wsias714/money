@@ -72,6 +72,13 @@ test("vsUsual follows the band it is given", () => {
   assert.deepEqual(vsUsual(70, 100, 25), { state: "below", pct: 30 });
 });
 
+test("a money axis covers the range in round steps, labelled just finely enough", async () => {
+  const { axisMoney, niceTicks } = await import("./moneyFormat.ts");
+  assert.deepEqual(niceTicks(0, 140000), [0, 50000, 100000, 150000]);
+  assert.deepEqual(niceTicks(-4000, 9000), [-5000, 0, 5000, 10000]);
+  assert.deepEqual([axisMoney(0, 5), axisMoney(50000, 50000), axisMoney(7050000, 50000), axisMoney(7100000, 50000), axisMoney(-2500, 2500)], ["$0", "$50k", "$7.05M", "$7.10M", "-$2.5k"]);
+});
+
 test("today is this device's day, also when it is already tomorrow in UTC", async () => {
   const { localDay } = await import("./moneyFormat.ts");
   assert.equal(localDay(new Date(2026, 11, 31, 23, 30)), "2026-12-31");

@@ -34,17 +34,17 @@ function Item({ x, year, send, can, paid }: { x: GoItem; year: number; send?: Se
     <summary className="mp-line"><span>{x.label}<small className="meta block">{span(x)} ›</small></span>{amount}</summary>
     {x.parts.map((p, i) => <div className="mp-part meta" key={i}><span>{p.label} · {monthYear(p.month)}</span><span className="mo-num">{minus(p.amount)}</span></div>)}
   </details>;
-  return <div className="mp-line"><span>{x.label}<small className="meta block">{span(x)}{x.kind === "mine" ? " · your plan" : ""}</small></span>{amount}</div>;
+  return <div className="mp-line"><span>{x.label}<small className="meta block">{span(x)}{x.kind === "mine" && x.key !== "mine--1" ? " · your plan" : ""}</small></span>{amount}</div>;
 }
 
-export function WhereItGoesCard({ m, plan, send, can }: { m: MoneyFile; plan: PlanState; send?: Sender; can?: boolean }) {
+export function WhereItGoesCard({ m, plan, send, can, trying }: { m: MoneyFile; plan: PlanState; send?: Sender; can?: boolean; trying?: boolean }) {
   const [key, setKey] = useState("now");
   const picks = arrivalPicks(m), n = Math.max(0, picks.findIndex((p) => p.key === key)), w = whereItGoes(m, plan, picks[n].key);
   const year = m.tax?.priorities?.year ?? 0, plans = w.items.filter((x) => x.kind !== "account"), accounts = w.items.filter((x) => x.kind === "account");
   const row = (x: GoItem) => <Item key={x.key} x={x} year={year} send={send} can={can} />;
   const low = monthYear(w.low.month);
   return <>
-    <h2>Where it goes</h2>
+    <h2>Where it goes{trying && <small>with your what-if</small>}</h2>
     <div className="card mp-where">
       <div className="mp-pick">
         <button aria-label="The payment before" disabled={n === 0} onClick={() => setKey(picks[n - 1].key)}>‹</button>

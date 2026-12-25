@@ -74,3 +74,19 @@ export function shortDate(d: string): string {
 
 /** This device's calendar day as YYYY-MM-DD (toISOString is UTC: from late afternoon in California it is already tomorrow). */
 export const localDay = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Round values for a money axis that cover lo to hi in about `n` steps: 0, 50k, 100k. */
+export function niceTicks(lo: number, hi: number, n = 3): number[] {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo, lo + 1];
+  const raw = span / n, pow = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * pow).find((v) => v >= raw - 1e-9) ?? 10 * pow;
+  const from = Math.floor(lo / step + 1e-9), to = Math.ceil(hi / step - 1e-9);
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step);
+}
+/** An axis label with just enough decimals to tell one step from the next: $7.05M beside $7.10M. */
+export function axisMoney(v: number, step: number): string {
+  const a = Math.abs(v), unit = Math.max(a, step) >= 1e6 ? 1e6 : Math.max(a, step) >= 1000 ? 1000 : 1;
+  if (a === 0) return "$0";
+  const s = step / unit, fine = (k: number) => Math.abs(s * 10 ** k - Math.round(s * 10 ** k)) < 1e-6;
+  return `${v < 0 ? "-" : ""}$${(a / unit).toFixed(fine(0) ? 0 : fine(1) ? 1 : 2)}${unit === 1e6 ? "M" : unit === 1000 ? "k" : ""}`;
+}

@@ -252,7 +252,7 @@ export interface ProjCol { label: string; idx: number | null; years: number }
 /** Today, then the Decembers one, five and ten years out (as many as the forecast reaches). */
 export function projCols(path: NetWorthPath): ProjCol[] {
   const cols: ProjCol[] = [{ label: "Now", idx: null, years: 0 }];
-  for (const y of [1, 5, 10]) {
+  for (const y of [1, 2, 5, 10]) {
     const idx = yearEndNear(path.months, y);
     if (idx != null) cols.push({ label: yearEndLabel(path.months[idx]), idx, years: y });
   }

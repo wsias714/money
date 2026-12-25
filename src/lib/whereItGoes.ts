@@ -69,15 +69,15 @@ export function cashPath(m: MoneyFile, plan: PlanState): PathRow[] {
 export const lowest = (rows: PathRow[]): PathRow => rows.reduce((a, b) => (b.cash < a.cash - 0.005 ? b : a));
 
 // ---- the arrivals ----
-export interface ArrivalPick { key: string; at: number; label: string; net: number }   // at: index into the cash path (0 = the month in progress)
+export interface ArrivalPick { key: string; at: number; kind: string; label: string; net: number }   // at: index into the cash path (0 = the month in progress)
 /** This month's money first (always there, so a bonus that has just landed can still be planned), then each bonus and LTIP in the forecast. */
 export function arrivalPicks(m: MoneyFile): ArrivalPick[] {
   const cur = restOfMonth(m), all = m.income?.arrivals ?? [];
-  const kind = all.find((a) => a.month.slice(5, 7) === cur.month.slice(5, 7))?.kind;
-  const out: ArrivalPick[] = [{ key: "now", at: 0, label: cur.lump > 0 ? `${monthYear(cur.month)} ${kind && kind !== "Other" ? kind : "extra pay"}` : "Money you have now", net: Math.max(0, cur.lump) }];
+  const same = all.find((a) => a.month.slice(5, 7) === cur.month.slice(5, 7))?.kind, kind = cur.lump <= 0 ? "" : same && same !== "Other" ? same : "extra pay";   // the same month a year on says what it is
+  const out: ArrivalPick[] = [{ key: "now", at: 0, kind, label: kind ? `${monthYear(cur.month)} ${kind}` : "Money you have now", net: Math.max(0, cur.lump) }];
   (m.forecast?.months ?? []).slice(0, 24).forEach((r, i) => {
     const here = all.filter((a) => a.month === r.month);
-    if (here.length) out.push({ key: r.month, at: i + 1, label: `${monthYear(r.month)} ${here.map((a) => a.kind).join(" and ")}`, net: here.reduce((s, a) => s + a.net, 0) });
+    if (here.length) out.push({ key: r.month, at: i + 1, kind: here.map((a) => a.kind).join(" and "), label: `${monthYear(r.month)} ${here.map((a) => a.kind).join(" and ")}`, net: here.reduce((s, a) => s + a.net, 0) });
   });
   return out;
 }

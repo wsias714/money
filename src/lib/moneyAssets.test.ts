@@ -161,11 +161,11 @@ test("milestones are the next round numbers the forecast reaches, with the month
   assert.deepEqual(milestones([900e3], months, 950e3), []);
 });
 
-test("projection columns are now, then the Decembers one, five and ten years out while the forecast reaches", () => {
+test("projection columns are now, then the Decembers one, two, five and ten years out while the forecast reaches", () => {
   const path = (n: number): NetWorthPath => ({ hist_months: [], hist: [], months: Array.from({ length: n }, (_, i) => `${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`), start: 0, base_groups: { "Real estate": Array(n).fill(10), "401(k)s": Array(n).fill(5), HSA: Array(n).fill(1) }, scenarios: [] });
-  assert.deepEqual(projCols(path(120)).map((c) => c.label), ["Now", "Dec 2027", "Dec 2031", "Dec 2036"]);
-  assert.deepEqual(projCols(path(30)).map((c) => c.label), ["Now", "Dec 2027"]);
-  assert.deepEqual(projCols({ ...path(120), months: path(121).months.slice(1) }).map((c) => [c.label, c.idx]), [["Now", null], ["Dec 2027", 10], ["Dec 2031", 58], ["Dec 2036", 118]]);   // a file built in January
+  assert.deepEqual(projCols(path(120)).map((c) => c.label), ["Now", "Dec 2027", "Dec 2028", "Dec 2031", "Dec 2036"]);
+  assert.deepEqual(projCols(path(30)).map((c) => c.label), ["Now", "Dec 2027", "Dec 2028"]);
+  assert.deepEqual(projCols({ ...path(120), months: path(121).months.slice(1) }).map((c) => [c.label, c.idx]), [["Now", null], ["Dec 2027", 10], ["Dec 2028", 22], ["Dec 2031", 58], ["Dec 2036", 118]]);   // a file built in January
   const g = projGroups(path(120), 11);
   assert.deepEqual(g.find((x) => x.name === "Retirement and HSA"), { name: "Retirement and HSA", value: 6 });
   assert.equal(g.find((x) => x.name === "Property")!.value, 10);

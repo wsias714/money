@@ -1,6 +1,6 @@
 /* Small pieces the Assets screen shares: signed figures, a change cell, a row that opens a page, a switch, a line chart and a share bar. No inline styles (CSP). */
 import type { ReactNode } from "react";
-import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
+import { axisMoney, fmtFull, fmtK, niceTicks } from "./lib/moneyFormat.ts";
 
 export { fmtFull, fmtK };
 /** Percent with one decimal ("4.7%"), a dash when the desk could not work it out. */
@@ -31,25 +31,25 @@ export function Seg<T extends string>({ value, options, onPick, label }: { value
   return <div className="mo-seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>;
 }
 
-export interface Series { vals: (number | null)[]; cls?: "" | "b" | "c" }
-/** A line chart of one or more series that share an x axis (the index). Nulls leave a gap. The last series is the one that carries the end dot and the min and max labels. */
-export function LineChart({ series, first, last, aria }: { series: Series[]; first: string; last: string; aria: string }) {
+export interface Series { vals: (number | null)[]; cls?: "" | "b" | "c" | "h" }
+/** A line chart of one or more series that share an x axis (the index), with a money scale. Nulls leave a gap. The last series carries the end dot; `mark` draws a line at an index (today). */
+export function LineChart({ series, first, last, aria, mark }: { series: Series[]; first: string; last: string; aria: string; mark?: number }) {
   const n = Math.max(...series.map((s) => s.vals.length));
   const all = series.flatMap((s) => s.vals.filter((v): v is number => v != null));
   if (n < 2 || !all.length) return <div className="meta as-pad">No history to draw yet.</div>;
-  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const x = (i: number) => 6 + (i * 308) / (n - 1), y = (v: number) => 108 - ((v - lo) / span) * 90;
+  const ticks = niceTicks(Math.min(...all), Math.max(...all)), lo = ticks[0], span = ticks[ticks.length - 1] - lo || 1;
+  const x = (i: number) => 44 + (i * 270) / (n - 1), y = (v: number) => 108 - ((v - lo) / span) * 98;
   const main = series[series.length - 1].vals;
   let end = main.length - 1;
   while (end > 0 && main[end] == null) end--;
-  const mv = main[end] as number, up = mv >= (main.find((v) => v != null) ?? mv);
+  const mv = main[end] as number;
   const pts = (s: Series) => s.vals.map((v, i) => (v == null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(" ");
   return <svg className="as-chart" viewBox="0 0 320 132" role="img" aria-label={aria}>
+    {ticks.map((t) => <g key={t}><line x1="44" x2="314" y1={y(t)} y2={y(t)} /><text x="39" y={y(t) + 3.5} textAnchor="end">{axisMoney(t, ticks[1] - ticks[0])}</text></g>)}
+    {mark != null && <line className="mark" x1={x(mark)} x2={x(mark)} y1="6" y2="108" />}
     {series.map((s, i) => <polyline key={i} className={s.cls ?? ""} points={pts(s)} />)}
     <circle cx={x(end)} cy={y(mv)} r="3.5" />
-    <text x="6" y="128">{first}</text><text x="314" y="128" textAnchor="end">{last}</text>
-    <text x={up ? 6 : 314} y="12" textAnchor={up ? "start" : "end"}>{fmtK(hi)}</text>
-    <text x={up ? 314 : 6} y="112" textAnchor={up ? "end" : "start"}>{fmtK(lo)}</text>
+    <text x="44" y="128">{first}</text><text x="314" y="128" textAnchor="end">{last}</text>
   </svg>;
 }
 

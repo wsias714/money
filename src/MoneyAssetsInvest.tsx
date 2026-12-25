@@ -1,8 +1,9 @@
 /* Assets > Investments: how the investments did (market gains against money added), what moved them, every holding three ways, idle cash and tax-deferred room.
    Figures come from the desk's investments block; where the desk could not split an account's change it says so instead of guessing. */
 import type { Go } from "./Chrome.tsx";
+import type { PlanState } from "./lib/moneyTypes.ts";
+import MoneyMix from "./MoneyMix.tsx";
 import { acctName, gainOn, gainPct, holdingRows, idleCash, moveList, perf, perfSeries, shortHistory, typeRows } from "./lib/moneyAssets.ts";
-import { allocGroups } from "./lib/moneyEngine.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import type { AssetsCtx } from "./MoneyAssetsDrill.tsx";
@@ -20,7 +21,7 @@ function Plain({ rows, total }: { rows: { name: string; value: number }[]; total
     <Bar value={r.value} max={Math.max(...rows.map((x) => x.value), 1)} label={`${r.name} ${fmtK(r.value)}`} /></div>)}</div>;
 }
 
-export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsCtx; lens: Lens; setLens: (l: Lens) => void; span: "90" | "365"; setSpan: (s: "90" | "365") => void; go: (g: Go) => void }) {
+export function InvestView({ A, lens, setLens, span, setSpan, go, plan, setPlan }: { plan: PlanState | null; setPlan: (p: PlanState) => void; A: AssetsCtx; lens: Lens; setLens: (l: Lens) => void; span: "90" | "365"; setSpan: (s: "90" | "365") => void; go: (g: Go) => void }) {
   const { m, accts } = A;
   const inv = m.investments;
   if (!inv || !accts.length) return <div className="empty">Investment figures arrive with the next update from the desk.</div>;
@@ -30,7 +31,6 @@ export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsC
   const short = shortHistory(hist, A.priorMonth);
   const checks = inv.checks ?? [], warns = checks.filter((c) => c.level === "warn"), infos = checks.filter((c) => c.level !== "warn");
   const old = accts.filter((a) => a.days_old > OLD_DAYS);
-  const mix = allocGroups(m), mixTotal = m.allocation.classes.reduce((s, c) => s + c.value, 0);
   const idleTotal = idle.reduce((s, x) => s + x.amt, 0);
   const allGain = hold.reduce((s, h) => s + (h.gain ?? 0), 0), allEarn = accts.reduce((s, a) => s + (a.earns ?? 0), 0);
   const gainTotal = lens === "acct" ? p.market : allGain;
@@ -83,6 +83,8 @@ export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsC
     </div>
     {short && lens !== "acct" && <p className="note">Holding-level history starts in {monthLabel(hist.slice(0, 7))}, so these gains cover the time since then until a full year is on file.</p>}
 
+    {plan && <MoneyMix m={m} plan={plan} setPlan={setPlan} />}
+
     <h2>Cash sitting idle<small>inside investment accounts</small></h2>
     <div className="card flush"><Row title={<b>{fmtFull(inv.idle_cash ?? idleTotal)}</b>} sub={`in ${idle.length} account${idle.length === 1 ? "" : "s"}`} value="" onClick={idle.length ? () => open("idle") : undefined} label="Cash sitting idle. Open" /></div>
 
@@ -108,7 +110,6 @@ export function InvestView({ A, lens, setLens, span, setSpan, go }: { A: AssetsC
     </>}
 
     {(inv.groups?.length ?? 0) > 0 && <><h2>How it is taxed</h2><Plain rows={inv.groups!} total={inv.groups!.reduce((s, g) => s + g.value, 0)} /></>}
-    {mix.length > 0 && <><h2>Against your targets<small>tap to set them</small></h2><button className="mo-tap-card" onClick={() => go({ tab: "plan", sub: "mix" })} aria-label="Open Mix, where you set targets"><Plain rows={mix} total={mixTotal} /></button></>}
     {(inv.managers?.length ?? 0) > 0 && <><h2>By fund company</h2><Plain rows={inv.managers!.map((x) => ({ name: x.name, value: x.value }))} total={(inv.groups ?? []).reduce((s, g) => s + g.value, 0) || inv.total} /></>}
     {infos.length > 0 && <details className="more"><summary>Notes from the desk ({infos.length})</summary>
       <div className="card flush">{infos.map((c, i) => <div className="mo-ins" key={`${c.kind}-${i}`}><span className="tx">{c.text}</span></div>)}</div></details>}

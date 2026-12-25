@@ -1,18 +1,18 @@
-/* Projects on the Outlook timeline, and one project's detail. View only: the plans are files the desk keeps; all maths is in
-   lib/moneyEngine.ts. */
+/* Every plan in one list on Outlook: the projects on a timeline with their detail (files the desk keeps), then the one-off plans
+   added on the phone. All maths is in lib/moneyEngine.ts. */
 import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
 import type { Sender } from "./Answer.tsx";
-import { activePlans, atCase, lineIndex, monthLabel, simulate, type Case } from "./lib/moneyEngine.ts";
-import type { MoneyFile, PlanState, ProjectLine, ProjectPlan } from "./lib/moneyTypes.ts";
-import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { activePlans, atCase, itemMonth, lineIndex, simulate, type Case } from "./lib/moneyEngine.ts";
+import type { MoneyFile, PlanItem, PlanState, ProjectLine, ProjectPlan } from "./lib/moneyTypes.ts";
+import { fmtFull, fmtK, monthYear, shortDate } from "./lib/moneyFormat.ts";
 
 const CLASS = { home: "Home", travel: "Travel", awt: "AWT", other: "Other" } as const;
 const sum = (lines: ProjectLine[]) => lines.reduce((s, x) => s + x.remaining, 0);
 const toPay = (p: ProjectPlan) => sum(p.lines.filter((x) => !x.in));
 const toCome = (p: ProjectPlan) => sum(p.lines.filter((x) => x.in));
-const when = (x: ProjectLine) => (x.in && x.earliest && x.latest ? `${monthLabel(x.earliest)} to ${monthLabel(x.latest)}` : monthLabel(x.date));
+const when = (x: ProjectLine) => (x.in && x.earliest && x.latest ? `${monthYear(x.earliest)} to ${monthYear(x.latest)}` : monthYear(x.date));
 const W = 300, PAD = 8;
 
 function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: number; open: () => void }) {
@@ -82,23 +82,24 @@ function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanStat
   </Sheet>;
 }
 
-export default function MoneyProjects({ m, plan, months, cas, send, can }: { m: MoneyFile; plan: PlanState; months: number; cas: Case; send?: Sender; can?: boolean }) {
+export default function MoneyProjects({ m, plan, months, cas, send, can, mine, openMine, add }: { m: MoneyFile; plan: PlanState; months: number; cas: Case; send?: Sender; can?: boolean; mine: PlanItem[]; openMine: (x: PlanItem) => void; add: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const plans = (m.project_plans ?? []).filter((p) => p.status === "active" || p.status === "idea");
   const shown = plans.map((p) => atCase(p, cas));
   const warnings = m.project_plan_warnings ?? [];
-  if (!plans.length && !warnings.length) return null;
   const n = Math.min(months, m.forecast.months.length);
   const classes = (Object.keys(CLASS) as (keyof typeof CLASS)[])
     .map((c) => [CLASS[c], shown.filter((p) => p.class === c && p.status === "active").reduce((s, p) => s + toPay(p), 0)] as const).filter(([, v]) => v > 0);
   const p = plans.find((x) => x.id === open);
   return <>
-    <h2>Projects<small>{classes.map(([l, v]) => `${l} ${fmtK(v)}`).join(" · ")}</small></h2>
+    <h2>Projects and plans<small>{classes.map(([l, v]) => `${l} ${fmtK(v)}`).join(" · ")}</small></h2>
     {warnings.map((w) => <p className="note bad" key={w}>{w}</p>)}
     {plans.length > 0 && n > 1 && <div className="card">
       {shown.map((x) => <Lane key={x.id} m={m} p={x} months={n} open={() => setOpen(x.id)} />)}
-      <div className="meta">● to pay · ◇ expected in. {monthLabel(m.forecast.months[0].month)} to {monthLabel(m.forecast.months[n - 1].month)}{m.current?.month ? `; the first dot includes what is still due in ${monthLabel(m.current.month)}` : ""}.</div>
+      <div className="meta">● to pay · ◇ expected in. {monthYear(m.forecast.months[0].month)} to {monthYear(m.forecast.months[n - 1].month)}{m.current?.month ? `; the first dot includes what is still due in ${monthYear(m.current.month)}` : ""}.</div>
     </div>}
+    {mine.length > 0 && <div className="card flush">{mine.map((x) => <button key={x.id} className="mo-row tap" onClick={() => openMine(x)}><span className="mo-split"><span className="mo-who"><span className="t">{x.name}</span><span className="meta">{monthYear(itemMonth(m, x))}{x.on ? "" : " · not counted"}</span></span><span className="mo-num">{fmtK(x.amt)} ›</span></span></button>)}</div>}
+    <button className="wide" onClick={add}>Add a plan</button>
     {p && <Detail m={m} plan={plan} p={p} close={() => setOpen(null)} send={send} can={can} />}
   </>;
 }
