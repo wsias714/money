@@ -438,6 +438,11 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .rv-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .rv-pick .field, .rv-pick select { min-width: 0; }
 .money-app .rv-all { width: 100%; margin: 10px 0 8px; }
+.money-app .card.rv .btns { gap: 6px; }
+.money-app .card.rv .btns .btn { padding-left: 2px; padding-right: 2px; min-width: 0; font-size: 14px; white-space: nowrap; }
+.pj-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.money-app .pj-chips button { min-height: 44px; padding: 8px 14px; flex: 0 0 auto; }
+.money-app .pj-chips button[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
 .mo-find { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
 .mo-find .search { flex: 1; min-width: 0; margin: 0; }
 .mo-find .btn { flex: 0 0 auto; min-height: 46px; padding: 0 12px; }

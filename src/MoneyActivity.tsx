@@ -28,7 +28,7 @@ export type ChargeRow = { id: string; date: string; merchant: string; amount: nu
 function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
   const desk = useDesk();
   const [sent, setSent] = useState(false), [err, setErr] = useState("");
-  const go = async (p: Parameters<Sender>[0]) => {
+  const go = async (p: Parameters<Sender>[0], project?: string) => {   // `project`: the name of the project being linked, for the bar
     const message = await send(p);
     setErr(message);
     setSent(!message);
@@ -51,6 +51,11 @@ function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
         onSaved?.();
       }
     }
+    if (p.kind === "money_link" && !undone && "target" in p && project) {
+      const { target } = p;
+      toast(`Saved: ${row.merchant} is in ${project}.`, async () => await send(moneyLink(row.id, target, true)) || (settled ? settled.undo() : ""));
+    }
+    if (p.kind === "money_link" && "label" in p) toast(`Saved: ${row.merchant} is in ${p.label}.`);   // a new group has no key until the desk makes it, so no Undo here
     if (p.kind === "money_bill" && p.cadence) toast(`Saved: ${row.merchant} is a bill.`, async () => await send(moneyBill(row.id, "")) || (settled ? settled.undo() : ""));
     return "";
   };
@@ -88,34 +93,40 @@ function CategoryPicker({ row: fileRow, data, can, go }: { row: ChargeRow; data:
   </>;
 }
 
+/** Put a charge in a project or group: one tap on its name, or a new group. The same on a review card and in the full editor. */
+function ProjectPicker({ row, data, can, go }: { row: ChargeRow; data: Money; can: boolean; go: (p: Parameters<Sender>[0], project?: string) => Promise<string> }) {
+  const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
+  const [pending, setPending] = useState<string | null>(null), [busy, setBusy] = useState(false), [group, setGroup] = useState("");
+  useEffect(() => { if (pending === linkedTo) setPending(null); }, [linkedTo, pending]);
+  const shown = selectedLinkTarget(linkedTo, pending);
+  const link = async (key: string, name: string) => { setBusy(true); setPending(key); if (await go(moneyLink(row.id, key, false), name)) setPending(null); setBusy(false); };
+  const unlink = async (key: string) => { setBusy(true); if (!(await go(moneyLink(row.id, key, true)))) setPending(null); setBusy(false); };
+  return <>
+    <div className="pj-chips" role="group" aria-label="Project or group">
+      {targets.map((x) => <button key={x.key} aria-pressed={shown === x.key} disabled={!can || busy || shown === x.key} onClick={() => void link(x.key, x.label)}>{x.label}{!shown && suggestedFor === x.key ? " (suggested)" : ""}</button>)}
+    </div>
+    {(linkedTo || suggestedFor) && <div className="row">
+      {linkedTo && <button disabled={!can || busy} onClick={() => void unlink(linkedTo)}>Unlink</button>}
+      {!linkedTo && suggestedFor && <button disabled={!can || busy} onClick={() => void unlink(suggestedFor)}>Not this one</button>}
+    </div>}
+    <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
+      <button disabled={!can || busy || !group.trim()} onClick={() => void go(moneyGroup(row.id, group))}>Create and link</button></div>
+  </>;
+}
+
 /** Everything you can do to one charge: recategorize (and make a merchant rule), put it in a group, leave a note. Works on any charge with an id, whatever its age. */
 export function ChargeEditor({ row, data, send, can, onSaved }: { row: ChargeRow; data: Money; send: Sender; can: boolean; onSaved?: () => void }) {
   const { go, sent, err } = useChargeSend(row, send, onSaved);
-  const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
-  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
-  useEffect(() => { if (pendingTarget === linkedTo) setPendingTarget(null); }, [linkedTo, pendingTarget]);
-  const link = (target: string, undo = false) => go(moneyLink(row.id, target, undo));
+  const lk = data.links;
   const savedNote = lk?.notes?.[row.id] ?? "";
   const [note, setNote] = useState(savedNote);
   const [touched, setTouched] = useState(false);
   useEffect(() => { if (!touched) setNote(savedNote); }, [savedNote, touched]);   // a note that arrives after the row opened fills the box unless Wade is already typing
-  const [group, setGroup] = useState("");
   const saveNote = () => go(moneyTxnNote(row.id, note));
-  const makeGroup = () => go(moneyGroup(row.id, group));
   return <div className="hs-rec-body">
       <CategoryPicker row={row} data={data} can={can} go={go} />
       <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
-        <div className="row">{targets.length > 3
-          ? <select className="ans" aria-label="Link this charge to a group or project" value={selectedLinkTarget(linkedTo, pendingTarget)} disabled={!can} onChange={(e) => {
-            if (e.target.value) { setPendingTarget(e.target.value); void link(e.target.value).then((message) => { if (message) setPendingTarget(null); }); }
-          }}>
-            <option value="">Pick a group</option>
-            {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
-          : targets.map((x) => <button key={x.key} aria-pressed={linkedTo === x.key} disabled={!can || linkedTo === x.key} onClick={() => void link(x.key)}>{x.label}</button>)}
-          {linkedTo && <button disabled={!can} onClick={() => void link(linkedTo, true)}>Unlink</button>}
-          {!linkedTo && suggestedFor && <button disabled={!can} onClick={() => void link(suggestedFor, true)}>Not this one</button>}</div>
-        <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
-          <button disabled={!can || !group.trim()} onClick={() => void makeGroup()}>Create and link</button></div></div>
+        <ProjectPicker row={row} data={data} can={can} go={go} /></div>
       {(row.amount ?? 0) < 0 && <div className="hs-link"><div className="meta">Bill</div>
         <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} /></div>}
       <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => { setTouched(true); setNote(e.target.value); }} maxLength={200} placeholder="What was this for?" aria-label="Note on this charge" /></label>
@@ -161,23 +172,25 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   </div>;
 }
 
-/** One charge that needs a look: what it is, why, and three answers on one row. The category is changed right here. */
+/** One charge that needs a look: what it is, why, and the answers on one row. The category and the project are set right here. */
 function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: Money; send: Sender; can: boolean; onFine: () => void }) {
   const x = card.items[0], why = reviewWhy(card.items), cat = reviewCategory(x);
   const row: ChargeRow = { id: x.id ?? "", date: x.date, merchant: x.merchant, amount: x.amount, bucket: x.bucket, category: x.category || x.sub_category || "" };
   const { go, err } = useChargeSend(row, send);
-  const [open, setOpen] = useState<"cat" | "bill" | null>(null);
-  const flip = (k: "cat" | "bill") => setOpen(open === k ? null : k);
+  const [open, setOpen] = useState<"cat" | "project" | "bill" | null>(null);
+  const flip = (k: "cat" | "project" | "bill") => setOpen(open === k ? null : k);
   return <div className="card rv">
     <div className="split"><b className="rv-who">{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
     <div className="rv-why">{card.items.map((t) => <span key={t.kind} className={`chip ${isWarning(t) ? "bad" : "warn"}`}>{t.label}</span>)}
       <span className="meta">{shortDate(x.date)}{cat ? ` · ${cat}` : ""}{x.bucket === "AWT" ? " · AWT" : ""}{why ? ` · ${why}` : ""}</span></div>
     <div className="btns">
       {x.id && <button className="btn" aria-expanded={open === "cat"} onClick={() => flip("cat")}>Category</button>}
-      {x.id && (x.amount ?? 0) < 0 && <button className="btn" aria-expanded={open === "bill"} onClick={() => flip("bill")}>It's a bill</button>}
+      {x.id && data.links && <button className="btn" aria-expanded={open === "project"} onClick={() => flip("project")}>Project</button>}
+      {x.id && (x.amount ?? 0) < 0 && <button className="btn" aria-expanded={open === "bill"} onClick={() => flip("bill")}>Bill</button>}
       <button className="btn p" onClick={onFine}>Looks fine</button>
     </div>
     {open === "cat" && <CategoryPicker row={row} data={data} can={can} go={go} />}
+    {open === "project" && <ProjectPicker row={row} data={data} can={can} go={go} />}
     {open === "bill" && <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} />}
     {err && <div className="meta err">{err}</div>}
   </div>;
