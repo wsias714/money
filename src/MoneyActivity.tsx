@@ -2,7 +2,7 @@ import type { Go } from "./Chrome.tsx";
 import { useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyBill, moneyGroup, moneyGroupDelete, moneyGroupRename, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
+import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
@@ -12,10 +12,11 @@ import { toast } from "./Toast.tsx";
 import { useDesk } from "./useDesk.ts";
 import { pickerView, type RecatPick } from "./lib/recatPicker.ts";
 import { BillMark } from "./MoneyBill.tsx";
-import { ChargeLine } from "./SpendDrill.tsx";
 import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
+import MoneyProjectsTab from "./MoneyProjectsTab.tsx";
+import MoneySheetRules from "./MoneySheetRules.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
 import type { DocSender } from "./MoneyTaxDocs.tsx";
 
@@ -136,23 +137,6 @@ export function ChargeEditor({ row, data, send, can, onSaved }: { row: ChargeRow
     </div>;
 }
 
-/** Rename or delete a group made on the phone. Delete asks twice; the charges stay, only the grouping goes. */
-function GroupTools({ gkey, label, send, can }: { gkey: string; label: string; send: Sender; can: boolean }) {
-  const [name, setName] = useState(label);
-  const [sure, setSure] = useState(false);
-  const [msg, setMsg] = useState("");
-  const run = async (p: Parameters<Sender>[0], ok: string) => { const m = await send(p); setMsg(m || ok); setSure(false); };
-  return <div className="hs-link">
-    <div className="row mo-newgroup"><input className="ans" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={`New name for ${label}`} />
-      <button disabled={!can || !name.trim() || name.trim() === label} onClick={() => void run(moneyGroupRename(gkey, name), "Rename sent. The desk applies it within 15 minutes.")}>Rename</button></div>
-    <div className="row">{sure
-      ? <><button className="danger" disabled={!can} onClick={() => void run(moneyGroupDelete(gkey), "Delete sent. The desk applies it within 15 minutes.")}>Yes, delete {label}</button><button onClick={() => setSure(false)}>Keep it</button></>
-      : <button disabled={!can} onClick={() => setSure(true)}>Delete this group</button>}</div>
-    {sure && <div className="meta">The charges stay; they just stop being in this group.</div>}
-    {msg && <div className="meta ok">{msg}</div>}
-  </div>;
-}
-
 function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean }) {
   const [open, setOpen] = useState(false);
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
@@ -196,7 +180,7 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
   </div>;
 }
 
-type Seg = "review" | "all" | "bills" | "notes" | "rules";
+type Seg = "review" | "all" | "bills" | "projects" | "notes" | "rules";
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
 export default function MoneyActivity({ data, send, can, bills, file, sendNote, sendDoc, go, initial }: {
@@ -213,6 +197,7 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
     void did.sent.then((failed) => { if (failed) toast(`Kept on this phone; the desk was not told. ${failed}`, did.undo); });
   };
   const rules = file?.rules ?? [];
+  const ruleCount = rules.length + (file?.sheet_rules?.length ?? 0);
   const [removed, setRemoved] = useState<string[]>([]);
   const [ruleErr, setRuleErr] = useState("");
   const removeRule = async (key: string) => {
@@ -231,9 +216,9 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
   const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"]];
   const more = [filter.min.trim(), filter.max.trim(), filter.bucket, filter.category].filter(Boolean).length;   // what the folded Filters hold
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
-  const tabs: [Seg, string][] = [["review", `Review${cards.length ? ` (${cards.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["notes", "Notes"], ["rules", `Rules${rules.length ? ` (${rules.length})` : ""}`]];
+  const tabs: [Seg, string][] = [["review", `Review${cards.length ? ` (${cards.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["projects", "Projects"], ["notes", "Notes"], ["rules", `Rules${ruleCount ? ` (${ruleCount})` : ""}`]];
   return <>
-    <div className="mo-seg" role="group" aria-label="Activity view">
+    <div className="mo-seg ac-tabs" role="group" aria-label="Activity view">
       {tabs.map(([k, label]) => <button key={k} aria-pressed={seg === k} onClick={() => setSeg(k)}>{label}</button>)}
     </div>
 
@@ -267,13 +252,6 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
         <span>{filtered ? `${recent.length} found · ${money(found.out)} charges · ${money(found.in)} deposits` : "Last 30 days"}</span>
         {filtered && <button className="lnk" onClick={clear}>Clear</button>}
       </div>}
-      {(data?.links?.spent?.length ?? 0) > 0 && !filtered && <details className="more ac-groups"><summary><span>Groups and projects<span className="meta"> · {data!.links!.spent.length}</span></span></summary>
-        {data!.links!.spent.map((s) => <details className="more" key={s.key}><summary><span>{s.label}<span className="meta"> · {s.n} charge{s.n === 1 ? "" : "s"}</span></span><span className="mo-num">{s.amount == null ? "–" : fmtK(s.amount)}</span></summary>
-          {(s.rows?.length ?? 0) > 0 ? <div className="card flush">{s.rows!.map((r, i) => <ChargeLine key={`${r.date}-${i}`} c={{ d: r.date, a: r.amount ?? 0, v: r.merchant }} />)}</div>
-            : s.rows ? <div className="empty">No charges linked yet.</div> : null}
-          {data!.links!.targets.find((t) => t.key === s.key)?.own && <GroupTools gkey={s.key} label={s.label} send={send} can={can} />}
-        </details>)}
-        <p className="note">Open a charge below to add it to a group, make a new group, or leave a note. Suggestions come from the merchant name.</p></details>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
         : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div>
         : <div className="empty">{filtered ? "No charges match in the last 30 days." : "No recent transactions."}</div>}
@@ -291,7 +269,11 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
       </>}
     </>}
 
+    {seg === "projects" && (!data?.links ? <div className="empty">Projects are not available yet.</div>
+      : <MoneyProjectsTab links={data.links} plans={file?.project_plans ?? []} send={send} can={can} />)}
+
     {seg === "rules" && <>
+      <h2>Made on this phone</h2>
       <p className="note">Rules you made with "Also use this for this merchant". Removing one stops it sorting future charges and puts back the charges it changed. Charges you changed by hand stay as you set them.</p>
       {rules.length === 0 ? <div className="meta">No rules yet. Change a category and tick "Also use this for this merchant" to make one.</div>
         : <div className="card">{rules.map((r) => <div className="mo-step" key={r.key}>
@@ -300,6 +282,7 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
         </div>)}</div>}
       {removed.length > 0 && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
       {ruleErr && <div className="meta err">{ruleErr}</div>}
+      <MoneySheetRules rules={file?.sheet_rules} held={file?.sheet_rules_held ?? 0} />
     </>}
 
     {seg === "notes" && <MoneyNotes file={file} send={sendNote} sendDoc={sendDoc} can={can} />}

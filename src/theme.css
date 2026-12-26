@@ -448,8 +448,6 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .mo-find .btn { flex: 0 0 auto; min-height: 46px; padding: 0 12px; }
 .mo-seg + .mo-filters { margin-top: 8px; }
 .mo-found { margin-top: 8px; }
-.ac-groups[open] { margin-bottom: 14px; }
-.ac-groups details.more { margin-top: 8px; }
 .money-app button.money-row { display: block; border-width: 1px 0 0; border-radius: 0; background: none; padding: 7px 0; }
 .money-app button.money-row:first-child { border-top: 0; }
 

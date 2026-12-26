@@ -148,7 +148,10 @@ export interface ProjectLine { n?: number; label: string; date: string; amount: 
   low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean;
   keep?: boolean }   // 12-24: a transfer into an account of the household's own (IRA, a child's account): out of cash, not spent
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
+  spend_key?: string;   // the group or project whose tagged charges count against this plan
   paid: number; received: number; unscheduled: number; updated_at: string; token?: string; sent?: boolean /* set here, never by the desk: a status sent from this phone and not in the file yet */; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
+
+export interface SheetRule { category: string; match?: string; from?: string; bank?: string; min?: string; max?: string; sign?: string }
 
 export interface MoneyFile {
   project_plans?: ProjectPlan[];         // added 12-12; absent in an older file
@@ -195,6 +198,8 @@ export interface MoneyFile {
   // Net worth for the Overview hero: the 12-month change and up to 13 month-end values (oldest first). Absent in an older file.
   // The tax documents checklist: for each tax year the folder name and which expected documents have arrived (file names only). Absent when the desk cannot see the folder.
   rules?: { key: string; bucket: string; category: string; made: string; changed: number }[];   // merchant rules made from the phone
+  sheet_rules?: SheetRule[];   // the Tiller sheet's AutoCat rules, read only, in the sheet's order (the first match wins)
+  sheet_rules_held?: number;   // NCPT rules the desk does not send
   tax_docs?: TaxDocs;
   // The Invest tab: totals and the last 13 month-end balances (labels are YYYY-MM). Absent in an older file.
   investments?: Investments;

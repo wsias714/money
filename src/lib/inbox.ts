@@ -20,7 +20,8 @@ export type Payload =
   | { v: 1; id: string; kind: "money_home"; created: string; home: string; value: number; source: "" | "Zillow" | "Redfin" }
   | { v: 1; id: string; kind: "money_unrule"; created: string; key: string; revert: boolean }
   | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState }
-  | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; status: string; lines: PlanLineEdit[] }
+  | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; status: string; lines: PlanLineEdit[]; name?: string }
+  | { v: 1; id: string; kind: "money_project_plan"; created: string; plan: string; token: string; name: string }   // a rename on its own
   | { v: 1; id: string; kind: "money_note"; created: string; nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number }
   | { v: 1; id: string; kind: "money_taxdoc"; created: string; year: number; doc: string; name: string; ext: TaxDocExt }
   | { v: 1; id: string; kind: "money_step"; created: string; year: number; step: string; done: boolean }   // a year-end tax to-do ticked as sent, or unticked
@@ -82,6 +83,10 @@ export const moneyPlan = (state: PlanState, base_version: number, now = new Date
 /** One project's status and payments; the desk refuses it when `token` is not the plan file it holds now. */
 export const moneyProjectPlan = (plan: string, token: string, status: string, lines: PlanLineEdit[], now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_project_plan", plan, token, status, lines });
+
+/** Rename one project plan, leaving its payments alone. The desk renames the plan's group of tagged charges with it. */
+export const moneyProjectName = (plan: string, token: string, name: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_project_plan", plan, token, name: name.trim().replace(/\s+/g, " ").slice(0, 40) });
 
 /** A note with up to four photos. Bench files the photos and the note; `photos` is how many were uploaded as inbox/files/<id>-<n>.jpg. */
 export const moneyNote = (n: { nkind: NoteKind; bucket: "Personal" | "AWT"; date: string; text: string; amount: number | null; miles: number | null; photos: number },
