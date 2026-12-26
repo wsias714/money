@@ -90,3 +90,21 @@ button.as-row { cursor: pointer; } button.as-row:active { opacity: .7; }
 .as-spark { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
 .as-scale { display: flex; flex-direction: column; justify-content: space-between; margin-top: 4px; }
 .as-hero .as-scale small { font-size: 11.5px; }
+
+/* One account over time: value line, deposit bars under it, shaded months with no record. */
+.as-flow { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.as-flow polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.as-flow circle { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.as-flow text { font-size: 10px; fill: var(--muted); }
+.as-flow .grid { stroke: var(--grid); }
+.as-flow .base { stroke: var(--line); }
+.as-flow .pick { stroke: var(--muted); stroke-dasharray: 3 3; }
+.as-flow rect.in { fill: var(--s3); }
+.as-flow rect.out { fill: var(--s2); }
+.as-flow rect.none { fill: var(--grid); }
+.as-flow rect.hit { fill: transparent; }
+.as-legend i.in, .as-legend i.out, .as-legend i.none { width: 10px; height: 10px; border: 0; border-radius: 2px; background: var(--s3); }
+.as-legend i.out { background: var(--s2); }
+.as-legend i.none { background: var(--grid); border: 1px solid var(--line); }
+.as-readout { font-size: 12.5px; color: var(--muted); margin: 4px 0; min-height: 34px; }
+.as-readout b { color: var(--ink); }

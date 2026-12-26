@@ -42,7 +42,13 @@ export interface InvAccount { kind: string; n: number; of: number; value: number
   prior?: number | null; added?: number | null; market?: number | null; why?: string; earns?: number | null; series?: (number | null)[]; by_month?: number[]; holdings?: InvHolding[];
   /** 12-20: valued by the desk each day from the units held and public fund prices (an account with no bank feed); `price_date` is the newest close it used. */
   tracked?: boolean; price_date?: string;
-  title?: string }   // 12-24: a recognisable name, the same as its balance-sheet line (absent in an older file)
+  title?: string;   // 12-24: a recognisable name, the same as its balance-sheet line (absent in an older file)
+  history?: AccountHistory }   // 12-26 (absent in an older file)
+/** An account month by month, oldest first, on one set of months (YYYY-MM, through this month): its month-end value, and the money put in and taken out (both
+ *  positive). null = no record of that month, which is never the same as zero. `from`: the first month of the deposit record, absent when there is none;
+ *  `opened`: the record starts when the account did. `employer`: of `in`, what the employer paid. `note` and `fill`: what is missing and what would fill it. */
+export interface AccountHistory { months: string[]; value: (number | null)[]; in: (number | null)[]; out: (number | null)[]; employer?: (number | null)[];
+  from?: string; opened?: boolean; note?: string; fill?: string }
 /** What moved: a fund's price move or money added to an account, over the last 90 days (`d90`) or since the first holdings reading (`m12`). `inv` indexes `accounts`. */
 export interface InvMove { k: "market" | "added"; label: string; amt: number; pct?: number | null; sym?: string; inv?: number }
 export interface Investments {

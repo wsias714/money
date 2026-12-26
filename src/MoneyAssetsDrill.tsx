@@ -12,6 +12,7 @@ import { yearEnds } from "./lib/moneyNetWorth.ts";
 import type { Basis, IndexedLine } from "./lib/moneyAssets.ts";
 import { LineChart, MonthBars, Row, fmtFull, fmtK, monthsAfter, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 import { HomeValue } from "./MoneyNetWorth.tsx";
+import { AccountFlows, FlowTables } from "./MoneyAssetsFlows.tsx";
 
 export type ScenKey = "cautious" | "base" | "strong";
 export interface AssetsCtx {
@@ -119,11 +120,14 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
     const asset = l.inv != null ? accts[l.inv] : undefined;
     const secured = debt ? lines.findIndex((x) => x.loan === l.line) : -1;
     return { title: l.line, body: <>
-      <Card title={debt ? "Balance, 12 months" : "Value, 12 months"}><YearChart vals={l.series} ctx={ctx} aria={`${l.line}, 12 months`} /></Card>
+      {asset?.history ? <AccountFlows key={key} h={asset.history} name={l.line} onAll={() => ctx.open(`flows:${l.inv}`)} />
+        : <Card title={debt ? "Balance, 12 months" : "Value, 12 months"}><YearChart vals={l.series} ctx={ctx} aria={`${l.line}, 12 months`} /></Card>}
       <Card title="Figures">
         <Row title={debt ? "Owed" : "Value"} sub={l.basis} value={fmtFull(l.value)} />
         <ThenNow value={l.value} prior={l.prior} debt={debt} est={l.prior_est} />
-        {!debt && <Row title="Cash paid, 12 months" sub={l.rent ? "rent less costs, before the loan's interest" : l.loan ? "no rent counted" : undefined} value={l.earns == null ? "not known" : fmtFull(l.earns)} />}
+        {asset?.added != null && <Row title="Of that, money added" sub="deposits less withdrawals" value={sf(asset.added)} onClick={() => ctx.open(`flows:${l.inv}`)} />}
+        {asset?.market != null && <Row title="Of that, market change" sub="dividends included" value={sf(asset.market)} valueTone={tone(asset.market)} />}
+        {!debt && <Row title={asset ? "Dividends and interest, 12 months" : "Cash paid, 12 months"} sub={l.rent ? "rent less costs, before the loan's interest" : l.loan ? "no rent counted" : undefined} value={l.earns == null ? "not known" : fmtFull(l.earns)} />}
         {!debt && l.earns != null && <Row title="Yield on value" value={pc(yv.pct)} />}
         {!debt && d >= 0 && <>
           <Row title="Its loan" sub={pc(lines[d].rate)} value={fmtFull(lines[d].value)} onClick={() => ctx.open(`line:${d}`)} />
@@ -256,7 +260,8 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
     const paid = m.investment_income?.accounts.find((x) => x.kind === a.kind && x.n === a.n);
     const hist = a.series?.some((v) => v != null) ? a.series : li >= 0 ? lines[li].series : null;
     return { title: acctName(a), body: <>
-      <Card title="Value, 12 months"><YearChart vals={hist} ctx={ctx} aria={`${acctName(a)}, 12 months`} /></Card>
+      {a.history ? <AccountFlows key={key} h={a.history} name={acctName(a)} onAll={() => ctx.open(`flows:${i}`)} />
+        : <Card title="Value, 12 months"><YearChart vals={hist} ctx={ctx} aria={`${acctName(a)}, 12 months`} /></Card>}
       <Card title="What changed it">
         {a.prior != null ? <Row title="A year ago" value={fmtFull(a.prior)} /> : <Row title="A year ago" value="no reading" />}
         {a.added != null ? <Row title="Added" sub="net of withdrawals" value={fmtFull(a.added)} onClick={() => ctx.open(`flows:${i}`)} /> : <Row title="Added" sub={a.why} value="not split" />}
@@ -278,6 +283,7 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
   if (type === "flows") {
     const i = Number(arg), a = accts[i];
     if (!a) return null;
+    if (a.history) return { title: `${acctName(a)}: money added`, body: <><AccountFlows key={key} h={a.history} name={acctName(a)} /><FlowTables h={a.history} /></> };
     return { title: `${acctName(a)}: money added`, body: <Card title="12 months" flush={false}>
       {a.by_month?.length ? <><MonthBars vals={a.by_month} labels={monthsAfter(ctx.priorMonth)} kind="add" /><Row title={<b>Total</b>} value={<b>{fmtFull(a.added ?? a.by_month.reduce((s, v) => s + v, 0))}</b>} /></> : <div className="meta">{a.why ?? "Nothing added."}</div>}</Card> };
   }
