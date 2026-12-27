@@ -17,7 +17,7 @@ export interface Snapshot {
   schema: number;
   today: unknown; deck: unknown; week: unknown; twm: unknown; threads: unknown;
   money?: Money;
-  inbox?: { accepts?: string[] };   // the message kinds this desk can apply
+  inbox?: { accepts?: string[]; applied?: string[]; dropped?: string[] };   // the kinds this desk can apply; the edits it took and refused, by id
 }
 
 export const SUPPORTED_SCHEMA = 1;

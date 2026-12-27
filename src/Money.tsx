@@ -6,6 +6,10 @@ import { useReview } from "./useReview.ts";
 import { DeskContext } from "./useDesk.ts";
 import type { Desk } from "./useDesk.ts";
 import { chargeIndex, findCharge } from "./lib/chargeIndex.ts";
+import { overlay } from "./lib/outbox.ts";
+import { useOutbox } from "./outboxStore.ts";
+import { OutboxNote } from "./Outbox.tsx";
+import { shopName } from "./lib/shopName.ts";
 import type { Charge } from "./lib/moneyTypes.ts";
 import { ChargeSheet } from "./ChargeSheet.tsx";
 import { ToastBar } from "./Toast.tsx";
@@ -39,7 +43,13 @@ const savedSub = (): Tab => {
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
 export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; canTick: boolean; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
-  const data = useMemo(() => snapshot && withAwtCategories(snapshot, d.file), [snapshot, d.file]);
+  const outbox = useOutbox();
+  const data = useMemo(() => {
+    if (!snapshot) return snapshot;
+    const known = chargeIndex(d.file, snapshot);
+    const row = (id: string) => { const c = known.byId.get(id); return c ? { date: c.d, merchant: c.v, amount: -c.a } : undefined; };
+    return withAwtCategories(overlay(snapshot, outbox, row), d.file);   // edits still on their way show now
+  }, [snapshot, d.file, outbox]);
   const [sub, setSub] = useState<Tab>(savedSub);
   const review = useReview(data, send);
   const index = useMemo(() => chargeIndex(d.file, data), [d.file, data]);
@@ -100,6 +110,8 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
       {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
+      <OutboxNote name={(id) => shopName(index.byId.get(id)?.v ?? "").name || "a charge"} project={(key) => data?.links?.targets.find((t) => t.key === key)?.label ?? "a project"}
+        open={(id) => { const c = index.byId.get(id); if (c) setCharge(c); }} />
       {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
         {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} from={from} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <>

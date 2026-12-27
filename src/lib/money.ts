@@ -12,7 +12,8 @@ const CACHE = "bm-money";
 const DRAFT = "bm-money-draft";
 const SENT = "bm-money-sent";
 /** Every local key this module writes, so sign-out can erase them. */
-export const MONEY_KEYS = [CACHE, DRAFT, SENT];
+export const OUTBOX_KEY = "bm-outbox";
+export const MONEY_KEYS = [CACHE, DRAFT, SENT, OUTBOX_KEY];
 
 const lsGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const lsPut = (k: string, v: string | null) => {

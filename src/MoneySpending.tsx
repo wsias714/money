@@ -181,7 +181,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       <button aria-pressed={view === "year" || (!hasMonths && view === "month")} onClick={() => setView("year")}>Year</button>
       <button aria-pressed={view === "bills"} onClick={() => setView("bills")}>Bills</button>
     </div>
-    {view === "bills" ? <MoneyBills file={m} bills={m.bills} go={go} /> : hasMonths && view === "month" ? <SpendMonth m={m} at={at} setAt={setAt} /> : <>
+    {view === "bills" ? <MoneyBills file={m} go={go} /> : hasMonths && view === "month" ? <SpendMonth m={m} at={at} setAt={setAt} /> : <>
     <SpendPlan m={m} go={go} />
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />

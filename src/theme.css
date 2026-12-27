@@ -475,3 +475,8 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .mo-donut .sl { stroke: var(--k); }
 .mo-key, .cp-sw, .as-key i { background: var(--k); }
 svg .cp-seg, .as-share rect, .mo-stack rect { fill: var(--k); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.chips button.chip { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.chips button.chip[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: transparent; }
+.mo-num small.soon { display: block; color: var(--warn); font-weight: 700; }
+button.status.outbox { display: block; width: 100%; text-align: left; cursor: pointer; }

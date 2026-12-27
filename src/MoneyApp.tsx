@@ -14,7 +14,8 @@ import type { Snapshot } from "./lib/snapshot.ts";
 import { MONEY_KEYS } from "./lib/money.ts";
 import { useMoneyData } from "./lib/useMoneyData.ts";
 import type { MoneyData } from "./lib/useMoneyData.ts";
-import { sendAnswer, sendNote, sendTaxDoc } from "./lib/sendAnswer.ts";
+import { sendNote, sendTaxDoc } from "./lib/sendAnswer.ts";
+import { flush, sendHeld, settleOutbox } from "./outboxStore.ts";
 import { openFeedback } from "./feedback.ts";
 import { MoneyScreens } from "./Money.tsx";
 import { Sheet, Title } from "./Chrome.tsx";
@@ -108,11 +109,21 @@ export default function MoneyApp() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [loadSnap, d.reload]);
 
-  const refresh = () => { void d.reload(); void loadSnap(); };
+  useEffect(() => { settleOutbox(snap?.inbox); }, [snap]);
+  useEffect(() => {   // whatever is still only here goes as soon as it can
+    const go = () => { if (document.visibilityState !== "hidden") void flush(); };
+    go();
+    window.addEventListener("online", go);
+    document.addEventListener("visibilitychange", go);
+    const every = window.setInterval(go, 30_000);
+    return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", go); window.clearInterval(every); };
+  }, [connected]);
+
+  const refresh = () => { void flush(); void d.reload(); void loadSnap(); };
 
   return <div className="app money-app">
     {connected
-      ? <MoneyScreens d={d} data={snap?.money} canTick={!!snap?.inbox?.accepts?.includes("money_step")} send={sendAnswer} sendNote={sendNote} sendDoc={sendTaxDoc} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
+      ? <MoneyScreens d={d} data={snap?.money} canTick={!!snap?.inbox?.accepts?.includes("money_step")} send={sendHeld} sendNote={sendNote} sendDoc={sendTaxDoc} can={connected} onRefresh={refresh} onSettings={() => setSheet(true)} />
       : <><Title title="Money" /><div className="screen"><div className="card p mn-welcome">
         <div className="t">Connect to see your money</div>
         <p className="meta">One step, once on this device. The figures live in your private Dropbox app folder; nothing is stored anywhere else.</p>

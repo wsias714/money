@@ -1,50 +1,42 @@
-/** Spending > Bills: what repeats, by kind, what has stopped, and what is coming. */
+/** Spending > Bills, by date: what is about to leave the account, what has this month, and what looks wrong. Kind is a filter. */
 import { useState } from "react";
 import type { Go } from "./Chrome.tsx";
-import type { Bill, MoneyFile } from "./lib/moneyTypes.ts";
-import { fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { Fold } from "./Fold.tsx";
+import type { MoneyFile } from "./lib/moneyTypes.ts";
+import { billsByDate, type DueRow, type Slot } from "./lib/billDates.ts";
+import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
 
-export default function MoneyBills({ file, bills, go }: { file: MoneyFile; bills?: Bill[]; go?: (g: Go) => void }) {
-  const [kind, setKind] = useState<string | null>(null);   // the kind filter (null: all)
+const SLOTS: [Slot, string][] = [["missing", "Expected, not seen"], ["week", "Next 7 days"], ["month", "Later this month"], ["next", "Next month"], ["later", "After that"]];
+
+export default function MoneyBills({ file, go }: { file: MoneyFile; go?: (g: Go) => void }) {
+  const [kind, setKind] = useState<string | null>(null);
+  const today = localDay(), { due, paid, leftThisMonth } = billsByDate(file, today);
+  const kinds = [...new Set(due.map((d) => d.kind))];
+  const of = <T extends { kind: string }>(rows: T[]) => (kind ? rows.filter((r) => r.kind === kind) : rows);
+  const hasPage = (vendor?: string) => !!vendor && !!go && (file.spend.charges ?? []).some((c) => c.v === vendor);   // the vendor page exists when the charges list has this name
+  const Line = ({ r, meta, mark }: { r: { name: string; amount: number; vendor?: string }; meta: string; mark?: string }) => {
+    const body = <span className="mo-split"><span className="mo-who"><span className="t">{r.name}</span><span className="meta">{meta}</span></span>
+      <span className="mo-num">{fmtFull(r.amount)}{mark && <small className="soon"> {mark}</small>}</span></span>;
+    return hasPage(r.vendor) ? <button className="mo-row tap" onClick={() => go!({ tab: "spending", vendor: r.vendor })} aria-label={`${r.name}: every charge`}>{body}</button> : <div className="mo-row">{body}</div>;
+  };
+  if (!due.length && !paid.length) return <div className="empty">No bills found yet.</div>;
+  const month = new Date(`${today}T00:00:00`).toLocaleDateString("en-US", { month: "long" });
+  const all = file.recurring ?? [], stopped = file.recurring_stopped ?? [];
   return <>
-      {(file?.recurring?.length ?? 0) > 0 && (() => {
-        const all = file!.recurring!, kinds = file!.recurring_kinds ?? [];
-        const shown = kind ? all.filter((b) => (b.kind ?? "Other") === kind) : all;
-        const month = shown.reduce((s, b) => s + b.per_month, 0);
-        const cadence: Record<string, string> = { weekly: "weekly", biweekly: "every 2 weeks", monthly: "monthly", quarterly: "quarterly", semiannual: "twice a year", yearly: "yearly" };
-        const hasPage = (b: { name: string; vendor?: string }) => go && (file!.spend.charges ?? []).some((c) => c.v === (b.vendor ?? b.name));   // the vendor page exists when the charges list has this name
-        return <>
-          {kinds.length > 1 && <>
-            <h2>By kind<small>tap one to filter</small></h2>
-            <div className="card flush">{kinds.map((k) => <button className="mo-row tap" key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}><span className="mo-split">
-              <span><span className="t">{kind === k.kind ? "✓ " : ""}{k.kind}</span><span className="meta"> · {k.count} {k.count === 1 ? "bill" : "bills"}</span></span>
-              <span className="mo-num">{fmtK(k.per_month)}<small> /mo</small></span></span></button>)}</div>
-          </>}
-          <h2>{kind ?? "Recurring"}<small>{shown.length} {shown.length === 1 ? "bill" : "bills"} · about {fmtK(month)} a month, {fmtK(month * 12)} a year</small></h2>
-          <div className="card flush">{shown.map((b) => {
-            const body = <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence}{b.varies ? `, averages ${fmtK(b.avg ?? b.amount)}` : ""} · next {shortDate(b.next)}</span>
-              {b.kind && kind == null && <span className="chip info">{b.kind}</span>}</span>
-              <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></span>;
-            return hasPage(b) ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor: b.vendor ?? b.name })} aria-label={`${b.name}: every charge`}>{body}</button>
-              : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
-          })}</div>
-          {(file!.recurring_stopped?.length ?? 0) > 0 && <>
-            <h2>Recently stopped<small>{file!.recurring_stopped!.length} {file!.recurring_stopped!.length === 1 ? "bill" : "bills"} that missed {file!.recurring_stopped!.length === 1 ? "its" : "their"} date</small></h2>
-            <div className="card flush">{file!.recurring_stopped!.map((b) => {
-              const key = `stopped-${b.name}-${b.cadence}`;
-              const body = <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence} · last charged {shortDate(b.last)}</span>
-                {b.kind && <span className="chip info">{b.kind}</span>}</span>
-                <span className="mo-num">{fmtK(b.amount)}</span></span>;
-              return hasPage(b) ? <button className="mo-row tap" key={key} onClick={() => go!({ tab: "spending", vendor: b.vendor ?? b.name })} aria-label={`${b.name}: every charge`}>{body}</button> : <div className="mo-row" key={key}>{body}</div>;
-            })}</div>
-            <p className="note">Not counted in the monthly total above. If one ended on purpose there is nothing to do; if it should still be billing, check the account or policy.</p>
-          </>}
-          <p className="note">Found from your bank history: bills, subscriptions, insurance, utilities and memberships that repeat. These are autopay, so nothing here tracks payment. A bill that varies (a utility, the phone, a pay-per-mile policy) shows its 12-month average.</p>
-        </>;
-      })()}
-      {bills?.length ? <><h2>Coming up</h2><div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
-        <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
-        <span className="mo-num">{fmtK(b.amount)}</span>
-      </div>)}</div></> : !file?.recurring?.length ? <div className="empty">No bills found yet.</div> : null}
+    <div className="card"><b className="mo-rate">{fmtFull(leftThisMonth)}</b><span className="meta block">still to leave in {month}. All bills run about {fmtK(all.reduce((s, b) => s + b.per_month, 0))} a month.</span></div>
+    {kinds.length > 1 && <div className="chips" role="group" aria-label="Filter by kind">
+      {[null, ...kinds].map((k) => <button key={k ?? "all"} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? k[0].toUpperCase() + k.slice(1) : "All"}</button>)}
+    </div>}
+    {SLOTS.map(([slot, title]) => {
+      const rows: DueRow[] = of(due).filter((d) => d.slot === slot);
+      if (!rows.length) return null;
+      const list = <div className="card flush">{rows.map((r) => <Line key={r.key} r={r} meta={slot === "missing" ? `expected ${shortDate(r.date)}` : r.date < today ? `${shortDate(r.date)} · not posted yet` : shortDate(r.date)} mark={slot === "missing" ? "?" : undefined} />)}</div>;
+      return slot === "later" ? <Fold key={slot} title={title} sub={`${rows.length} more`}>{list}</Fold> : <div key={slot}><h2>{title}<small>{fmtK(rows.reduce((s, r) => s + r.amount, 0))}</small></h2>{list}</div>;
+    })}
+    {of(paid).length > 0 && <Fold title={`Paid in ${month}`} sub={`${of(paid).length} seen at the bank${of(paid).some((p) => p.higher) ? ", one or more higher than usual" : ""}`} open={of(paid).some((p) => p.higher)}>
+      <div className="card flush">{of(paid).map((r) => <Line key={r.key} r={r} meta={`✓ ${shortDate(r.date)}${r.higher ? ` · ${fmtFull(r.higher)} more than usual` : ""}`} mark={r.higher ? "higher" : undefined} />)}</div></Fold>}
+    {stopped.length > 0 && <Fold title="Recently stopped" sub={`${stopped.length} that missed ${stopped.length === 1 ? "its" : "their"} date`}>
+      <div className="card flush">{of(stopped.map((b) => ({ ...b, kind: b.kind ?? "Other" }))).map((b) => <Line key={`${b.name}-${b.cadence}`} r={{ name: b.name, amount: b.amount, vendor: b.vendor ?? b.name }} meta={`last charged ${shortDate(b.last)}`} />)}</div>
+      <p className="note">Not counted above. If one ended on purpose there is nothing to do; if it should still be billing, check the account or policy.</p></Fold>}
   </>;
 }
