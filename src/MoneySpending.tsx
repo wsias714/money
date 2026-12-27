@@ -103,7 +103,7 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
 }
 
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
+export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, from, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; from?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
@@ -113,19 +113,21 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
   const [stack, setStack] = useState<Drill[]>(focusFlow === "rate" ? [{ k: "rate", name: "Savings rate" }] : focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
-  useEffect(() => { if (focusCat || focusVendor || focusFlow) window.history.pushState({ moDepth: 1 }, ""); }, [focusCat, focusVendor, focusFlow]);
+  // Landed on a page from another tab: that tap's history step is the page's own, so one Back returns there.
+  const [base] = useState(from && (focusCat || focusVendor || focusFlow) ? 1 : 0);
+  useEffect(() => { if (!base && (focusCat || focusVendor || focusFlow)) window.history.pushState({ ...window.history.state, moDepth: 1 }, ""); }, [base, focusCat, focusVendor, focusFlow]);
   useEffect(() => {
     // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
     const pop = (e: PopStateEvent) => setStack((s) => {
-      const depth = Math.min(s.length, Number((e.state as { moDepth?: number } | null)?.moDepth ?? 0));
+      const depth = Math.min(s.length, Number((e.state as { moDepth?: number } | null)?.moDepth ?? base));
       if (depth >= s.length) return s;
-      const y = scrolls.current[depth] ?? 0; scrolls.current.length = depth; requestAnimationFrame(() => window.scrollTo(0, y));
+      const y = scrolls.current[depth] ?? 0; requestAnimationFrame(() => window.scrollTo(0, y));
       return s.slice(0, depth);
     });
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
-  }, []);
-  const drill = (d: Drill) => { scrolls.current.push(window.scrollY); window.history.pushState({ moDepth: stack.length + 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
+  }, [base]);
+  const drill = (d: Drill) => { scrolls.current[stack.length] = window.scrollY; window.history.pushState({ ...window.history.state, moDepth: stack.length + 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (stack.length) backRef.current?.focus({ preventScroll: true }); }, [stack.length]);
   const setCat = (name: string) => drill({ k: "cat", name });
@@ -147,7 +149,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   };
   const sheet = month ? <MonthSheet r={month} m={m} regular={median((m.monthly ?? []).filter((r) => !r.lump).map((r) => r.wages))} open={(line, ym) => { setMonth(null); drill({ k: "cat", name: line, month: ym }); }} onClose={() => setMonth(null)} /> : null;
   if (top) {
-    const prev = stack.length > 1 ? stack[stack.length - 2].name : "Spending";
+    const prev = stack.length > 1 ? stack[stack.length - 2].name : base && from ? from : "Spending";
     return <>
       <div className="mo-pagehead">
         <button ref={backRef} className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>

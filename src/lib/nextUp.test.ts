@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextUp } from "./nextUp.ts";
+import type { MoneyFile } from "./moneyTypes.ts";
+
+const file = (over: Record<string, unknown>) => ({ bills: [], recurring: [], project_plans: [], tax: {}, ...over }) as unknown as MoneyFile;
+const row = (id: string, due: string, more: Record<string, unknown> = {}) => ({ id, account: id, state: "do", due, ...more });
+
+test("to-dos: 30 days ahead, not finished, a tick from today stays for Undo", () => {
+  const m = file({ tax: { priorities: { year: 2026, as_of: "2026-12-26", rows: [
+    row("near", "2026-12-31"), row("far", "2027-04-15"), row("done", "2026-12-31", { state: "done" }),
+    row("ticked-today", "2026-12-31", { sent: "2026-12-26" }), row("ticked-before", "2026-12-31", { sent: "2026-12-20" }),
+  ] } } });
+  assert.deepEqual(nextUp(m, "2026-12-26").map((x) => x.title), ["near", "ticked-today"]);
+});
+
+test("bills: only large ones paid less often than monthly, within 14 days", () => {
+  const bill = (name: string, cadence: string, amount: number, next: string) => ({ name, cadence, amount, next, per_month: 1, last: next });
+  const m = file({ recurring: [bill("monthly", "monthly", 3000, "2026-12-30"), bill("small", "yearly", 40, "2026-12-30"),
+    bill("insurance", "yearly", 900, "2027-01-05"), bill("later", "yearly", 900, "2027-02-05"), bill("passed", "yearly", 900, "2026-12-01")] });
+  assert.deepEqual(nextUp(m, "2026-12-26").map((x) => x.title), ["insurance"]);
+});
+
+test("plan payments: due soon or late, soonest first, money in left out", () => {
+  const line = (label: string, date: string, more: Record<string, unknown> = {}) => ({ label, date, amount: 100, remaining: 100, in: false, late: false, ...more });
+  const m = file({ bills: [{ date: "2027-01-04", name: "tax", amount: 5, kind: "tax" }], project_plans: [{ id: "p", name: "Deck", status: "active", lines: [
+    line("second", "2027-01-02"), line("late", "2026-11-01", { late: true }), line("in", "2027-01-01", { in: true }), line("far", "2027-03-01"),
+  ] }, { id: "q", name: "Idea", status: "idea", lines: [line("x", "2026-12-28")] }] });
+  assert.deepEqual(nextUp(m, "2026-12-26").map((x) => x.title), ["Deck: late", "Deck: second", "tax"]);
+});

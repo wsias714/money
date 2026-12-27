@@ -11,7 +11,7 @@
 .as-hero .as-two small { color: rgba(255,255,255,.8); }
 .as-hero .as-two b { font: 700 19px var(--head); }
 .as-hero .as-two .as-up, .as-hero .as-two .as-down { color: #fff; }
-.as-tabs { display: flex; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 8px 0 6px; gap: 6px; margin: 0; }
+.as-tabs { display: flex; position: sticky; top: env(safe-area-inset-top); z-index: 3; background: var(--bg); padding: 8px 0 6px; gap: 6px; margin: 0; }
 .as-tabs button { flex: 1 1 0; min-height: 44px; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; }
 .as-tabs button[aria-selected="true"] { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 650; }
 .as-up { color: var(--ok); } .as-down { color: var(--bad); } .as-cost { color: var(--bad); } .as-earn { color: var(--ok); }

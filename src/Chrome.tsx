@@ -39,7 +39,7 @@ export function Title({ title, right, onRefresh, onSettings }: { title: string; 
 }
 
 /** Where a tap goes: a tab, optionally a Plan view or a spending category. */
-export type Go = { tab: Tab; sub?: "spend" | "bal" | "tax" | "mix" | "out" | "nw"; view?: "bs" | "inv" | "proj" | "mix"; cat?: string; vendor?: string; flow?: "flow" | "invest" | "rate"; month?: string; seg?: "review" | "all" };
+export type Go = { tab: Tab; sub?: "spend" | "bal" | "tax" | "mix" | "out" | "nw"; view?: "bs" | "inv" | "proj" | "mix"; cat?: string; vendor?: string; flow?: "flow" | "invest" | "rate"; month?: string; seg?: "review" | "all" | "bills" };
 
 /** A bottom sheet for a drill-down. The phone's Back, a tap outside or Escape closes it. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

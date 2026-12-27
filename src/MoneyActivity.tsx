@@ -1,8 +1,9 @@
 import type { Go } from "./Chrome.tsx";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
+import { ASK, followNote, loadFollow, saveFollow } from "./lib/ask.ts";
 import type { Bill } from "./lib/moneyTypes.ts";
 import { fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
@@ -163,16 +164,32 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
   const { go, err } = useChargeSend(row, send);
   const [open, setOpen] = useState<"cat" | "project" | "bill" | null>(null);
   const flip = (k: "cat" | "project" | "bill") => setOpen(open === k ? null : k);
+  // A warning asks its own question. Saying no leaves the card here, with a note on the charge, until it is marked done.
+  const warning = card.items.find(isWarning), ask = warning && ASK[warning.kind];
+  const [follow, setFollow] = useState(() => loadFollow().includes(card.key));
+  const [sending, setSending] = useState(false), [noteErr, setNoteErr] = useState("");
+  const flag = async () => {
+    setSending(true);
+    const failed = await send(moneyTxnNote(row.id, followNote(data.links?.notes?.[row.id], ask!.note)));
+    setSending(false); setNoteErr(failed);
+    if (!failed) { saveFollow(card.key); setFollow(true); }
+  };
   return <div className="card rv">
     <div className="split"><b className="rv-who">{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
     <div className="rv-why">{card.items.map((t) => <span key={t.kind} className={`chip ${isWarning(t) ? "bad" : "warn"}`}>{t.label}</span>)}
       <span className="meta">{shortDate(x.date)}{cat ? ` · ${cat}` : ""}{x.bucket === "AWT" ? " · AWT" : ""}{why ? ` · ${why}` : ""}</span></div>
+    {ask && (follow ? <div className="rv-ask"><span>{ask.then}</span><div className="btns"><button className="btn p" onClick={onFine}>Done</button></div></div>
+      : <div className="rv-ask"><b>{ask.q}</b><div className="btns">
+        <button className="btn p" onClick={onFine}>{ask.yes}</button>
+        {x.id && data.links && <button className="btn" disabled={!can || sending} onClick={() => void flag()}>{ask.no}</button>}
+      </div></div>)}
     <div className="btns">
       {x.id && <button className="btn" aria-expanded={open === "cat"} onClick={() => flip("cat")}>Category</button>}
       {x.id && data.links && <button className="btn" aria-expanded={open === "project"} onClick={() => flip("project")}>Project</button>}
       {x.id && (x.amount ?? 0) < 0 && <button className="btn" aria-expanded={open === "bill"} onClick={() => flip("bill")}>Bill</button>}
-      <button className="btn p" onClick={onFine}>Looks fine</button>
+      {!ask && <button className="btn p" onClick={onFine}>Looks fine</button>}
     </div>
+    {noteErr && <div className="meta err">{noteErr}</div>}
     {open === "cat" && <CategoryPicker row={row} data={data} can={can} go={go} />}
     {open === "project" && <ProjectPicker row={row} data={data} can={can} go={go} />}
     {open === "bill" && <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} />}
@@ -180,13 +197,15 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
   </div>;
 }
 
-type Seg = "review" | "all" | "bills" | "projects" | "notes" | "rules";
+export type ActivityView = "review" | "all" | "bills" | "projects" | "notes" | "rules";
+type Seg = ActivityView;
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, file, sendNote, sendDoc, go, initial }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void; initial?: Go["seg"];
+export default function MoneyActivity({ data, send, can, bills, file, sendNote, sendDoc, go, initial, onSeg }: {
+  data?: Money; send: Sender; can: boolean; bills?: Bill[]; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void; initial?: ActivityView; onSeg?: (s: ActivityView) => void;
 }) {
   const [seg, setSeg] = useState<Seg>(initial ?? "review");
+  useEffect(() => { onSeg?.(seg); }, [seg, onSeg]);
   const desk = useDesk(), cards = desk?.review.cards ?? [];
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<string | null>(null);   // the Bills tab's kind filter (null: all)
@@ -223,9 +242,12 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
     </div>
 
     {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : cards.length ? <>
-      {cards.length > 1 && <button className="btn rv-all" onClick={() => fine(cards, `${cards.length} charges marked fine.`)}>All look fine ({cards.length})</button>}
-      {cards.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${c.items[0].merchant}.`)} />)}
-      <p className="note">Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price increase or a fee always is.</p>
+      {[cards.filter((c) => c.warning), cards.filter((c) => !c.warning)].map((group, i) => group.length > 0 && <Fragment key={i}>
+        <h2>{i === 0 ? "Needs an answer" : "New or large"}<small>{group.length}</small></h2>
+        {i === 1 && group.length > 1 && <button className="btn rv-all" onClick={() => fine(group, `${group.length} charges marked fine.`)}>These {group.length} look fine</button>}
+        {group.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${c.items[0].merchant}.`)} />)}
+      </Fragment>)}
+      <p className="note">Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price rise or a fee is always asked, one at a time.</p>
     </> : <div className="empty">Nothing to review. New merchants, large charges and repeats show up here.</div>)}
 
     {seg === "all" && <>

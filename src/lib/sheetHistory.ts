@@ -8,7 +8,7 @@ export interface HistoryWindow {
   addEventListener: (type: "popstate", f: (e: { state: unknown }) => void) => void;
   setTimeout: (f: () => void, ms: number) => unknown;
 }
-type Step = { sheet?: number; moDepth?: number } | null;
+type Step = { sheet?: number; moDepth?: number; moRet?: number } | null;
 
 export function createSheetHistory(w: HistoryWindow) {
   const open: { id: number; close: () => void }[] = [];
@@ -21,7 +21,7 @@ export function createSheetHistory(w: HistoryWindow) {
 
   w.addEventListener("popstate", (e) => {
     const at = e.state as Step;
-    if (unwinding) { if (at?.sheet != null || at?.moDepth) w.history.back(); else unwinding = false; return; }
+    if (unwinding) { if (at?.sheet != null || at?.moDepth || at?.moRet) w.history.back(); else unwinding = false; return; }
     const shut = open.filter((s) => s.id > (at?.sheet ?? 0)).reverse();
     for (const s of shut) s.close();
     w.setTimeout(() => {   // after the screen has caught up
@@ -46,6 +46,6 @@ export function createSheetHistory(w: HistoryWindow) {
     },
     isTop: (id: number) => open[open.length - 1]?.id === id,
     /** A tab was tapped: step off every page and sheet opened before, so Back does not walk through screens that are gone. */
-    unwind() { const at = step(); if (at?.sheet != null || at?.moDepth) { unwinding = true; w.history.back(); } },
+    unwind() { const at = step(); if (at?.sheet != null || at?.moDepth || at?.moRet) { unwinding = true; w.history.back(); } },
   };
 }

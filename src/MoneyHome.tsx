@@ -13,7 +13,11 @@ import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeVi
 import type { Slice, Window } from "./lib/homeView.ts";
 import { monthView } from "./lib/spendView.ts";
 import { Bar } from "./MoneyOverview.tsx";
-import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
+import { nextUp, type Next } from "./lib/nextUp.ts";
+import { daysLeft, dueWords } from "./lib/deferrals.ts";
+import { StepTick } from "./WhereItGoes.tsx";
+import type { Sender } from "./Answer.tsx";
 
 const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }> = {
   good: { cls: "ok", icon: "▲", word: "Good" },
@@ -196,6 +200,28 @@ function PlanChanges({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
   </>;
 }
 
+/** The dated money jobs, soonest first: three, and the rest on a tap. */
+function NextUp({ m, onGo, send, can }: { m: MoneyFile; onGo: (g: Go) => void; send?: Sender; can?: boolean }) {
+  const [all, setAll] = useState(false);
+  const today = localDay(), items = nextUp(m, today), shown = all ? items : items.slice(0, 3);
+  const open = (x: Next) => onGo(x.k === "bill"
+    ? (m.spend.charges ?? []).some((c) => c.v === x.vendor) ? { tab: "spending", vendor: x.vendor } : { tab: "activity", seg: "bills" }
+    : { tab: "plan", sub: x.k === "plan" ? "out" : "tax" });
+  const when = (x: Next) => `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
+  const row = (x: Next) => <button className="mo-row tap" key={x.key} onClick={() => open(x)}><span className="mo-split">
+    <span className="mo-who"><span className="t mo-wrap">{x.title}</span><span className={`meta${daysLeft(x.date, today) <= 7 || (x.k === "plan" && x.late) ? " soon" : ""}`}>{when(x)}</span></span>
+    {x.amount != null && <span className="mo-num">{fmtFull(x.amount)}</span>}</span></button>;
+  return <>
+    <h2>Next up</h2>
+    <div className="card flush">
+      {shown.map((x) => x.k === "todo" && send && m.tax.priorities
+        ? <div className="mp-todo" key={x.key}>{row(x)}<StepTick year={m.tax.priorities.year} rows={[x.row]} send={send} can={can} /></div> : row(x))}
+      {items.length === 0 && <div className="meta p">Nothing due in the next two weeks.</div>}
+      {items.length > 3 && <button className="mo-row tap" onClick={() => setAll(!all)} aria-expanded={all}><span className="mo-split"><span className="t">{all ? "Show less" : `${items.length - 3} more`}</span><span aria-hidden="true">{all ? "‹" : "›"}</span></span></button>}
+    </div>
+  </>;
+}
+
 /** The month in progress against its plan, in one card. */
 function ThisMonth({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
   const v = monthView(m, m.plan.budgets);
@@ -228,9 +254,10 @@ function NeedsLook({ data, watch, onGo }: { data?: Money; watch?: Insight; onGo:
   </>;
 }
 
-export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void }) {
+export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo, send, can }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void; send?: Sender; can?: boolean }) {
   const insights = weekly(m.insights, new Date(), 1);   // the week's one; a Watch goes up with what needs a look, the others stay below
   return <>
+    <NextUp m={m} onGo={onGo} send={send} can={can} />
     <ThisMonth m={m} onGo={onGo} />
     <NeedsLook data={data} watch={insights.find((x) => x.tone === "watch")} onGo={onGo} />
     <Where m={m} />

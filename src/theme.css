@@ -21,7 +21,14 @@ html, body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-s
 .money-app .screen { padding: 0 14px; }
 
 /* title row and section heads */
-.title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: calc(18px + env(safe-area-inset-top)) 14px 0; }
+.title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: calc(30px + env(safe-area-inset-top)) 14px 0; }
+/* An opaque strip under the clock, so nothing scrolls behind it; navy on Home, to carry the hero up. The page's own colour (html) is the
+   tab bar's, so the strip iOS sometimes leaves under the bar reads as part of it. */
+.topcover { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 9; }
+.topcover.navy { background: var(--navy); }
+html { background: var(--card); }
+body { background: var(--bg); min-height: 100vh; min-height: 100dvh; }
+.money-app .backlink { border: 0; background: none; color: var(--s1); font-weight: 650; padding: 0 2px; min-height: 44px; margin: 4px 0 -4px; }
 .title h1 { font: 700 27px var(--head); margin: 0; color: var(--ink); }
 .title .r { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 button.icon { min-width: 36px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 17px; border-radius: 10px; }
@@ -110,6 +117,8 @@ details.more[open] > .card { margin-top: 8px; }
 
 /* activity */
 .card.rv { padding: 12px 14px; }
+.rv-ask { margin-top: 10px; }
+.rv-ask .btns { margin-top: 8px; }
 .card.rv .split { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .card.rv .rv-t { margin-top: 8px; font-size: 16px; }
 .btns { display: flex; gap: 8px; margin-top: 12px; }
@@ -286,7 +295,7 @@ label.check input { margin-top: 3px; width: 18px; height: 18px; }
 .nt-rm { white-space: nowrap; flex: none; margin-left: 10px; }
 
 /* Spending pages (category, vendor): a normal scrolling page with a Back row, month bars and the charge history */
-.mo-pagehead { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 6px; margin: 0 -14px 4px; padding-left: 14px; padding-right: 14px; border-bottom: 1px solid var(--line); }
+.mo-pagehead { position: sticky; top: env(safe-area-inset-top); z-index: 5; background: var(--bg); padding: 10px 0 6px; margin: 0 -14px 4px; padding-left: 14px; padding-right: 14px; border-bottom: 1px solid var(--line); }
 .mo-pagehead h2 { margin: 2px 0 0; font: 700 24px var(--head); color: var(--ink); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .mo-back { background: none; border: 0; padding: 0 8px 0 0; min-height: 40px; font: 600 15px inherit; color: var(--s1); display: inline-flex; align-items: center; cursor: pointer; }
 .mo-chartcard { padding-bottom: 8px; }

@@ -1,7 +1,7 @@
 /* Money: a tabbed shell. Overview, Spending and Plan read money.json (its own file in the app folder);
    Activity is the snapshot's what-changed / recent rows with recategorize and undo. The data and the plan edits
    live in useMoneyData, so the Money app's Settings sheet can edit the same plan. */
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReview } from "./useReview.ts";
 import { DeskContext } from "./useDesk.ts";
 import type { Desk } from "./useDesk.ts";
@@ -25,7 +25,9 @@ import { MoneyOverviewBody } from "./MoneyHome.tsx";
 import { MoneySpending } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
 import { MoneyAssets } from "./MoneyAssets.tsx";
-import MoneyActivity from "./MoneyActivity.tsx";
+import MoneyActivity, { type ActivityView } from "./MoneyActivity.tsx";
+
+type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; n: number };
 
 const savedSub = (): Tab => {
   try {
@@ -43,12 +45,34 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   const index = useMemo(() => chargeIndex(d.file, data), [d.file, data]);
   const [charge, setCharge] = useState<Charge | null>(null);   // the charge open over the screen
   const desk: Desk = { data, file: d.file ?? undefined, send, can, review, find: (row) => findCharge(index, row), openCharge: setCharge };
-  const [focus, setFocus] = useState<{ sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: Go["seg"]; n: number } | null>(null);   // where a tap on a tile or insight asked to land
+  const [focus, setFocus] = useState<Focus | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
-  const go = (to: Go) => { const g = resolveGo(to); pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, n: Date.now() }); };
+  // A tap that changes tab remembers where it came from; Back (the phone's, or the link) returns there, scrolled as it was.
+  const trail = useRef<{ tab: Tab; y: number; focus: Focus | null }[]>([]);
+  const [depth, setDepth] = useState(0), restore = useRef(0), activitySeg = useRef<ActivityView | undefined>(undefined);
+  const go = (to: Go) => {
+    const g = resolveGo(to);
+    if (g.tab !== sub) {
+      trail.current.push({ tab: sub, y: window.scrollY, focus: sub === "activity" ? { seg: activitySeg.current, n: 0 } : focus });
+      window.history.pushState({ moRet: trail.current.length }, "");
+      setDepth(trail.current.length);
+    }
+    pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, n: Date.now() });
+  };
+  useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const to = (e.state as { moRet?: number } | null)?.moRet ?? 0;
+      if (to >= trail.current.length) return;
+      const back = trail.current[to];
+      trail.current.length = to; setDepth(to); restore.current = back.y;
+      pick(back.tab); setFocus(back.focus ? { ...back.focus, n: Date.now() } : { n: Date.now() });
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
   /** A tab tapped in the bar opens at its first screen and at the top, the tab already open included. Plan comes back to the view last used; tapped again it goes to Outlook. */
-  const tap = (s: Tab) => { pick(s); if (s === sub) setFocus({ sub: s === "plan" ? "out" : undefined, n: Date.now() }); sheets.unwind(); window.scrollTo(0, 0); };
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [sub, focus?.n]);   // once the new screen is up: before that it is the old one that moves
+  const tap = (s: Tab) => { trail.current = []; setDepth(0); pick(s); if (s === sub) setFocus({ sub: s === "plan" ? "out" : undefined, n: Date.now() }); sheets.unwind(); window.scrollTo(0, 0); };
+  useLayoutEffect(() => { window.scrollTo(0, restore.current); restore.current = 0; }, [sub, focus?.n]);   // once the new screen is up: before that it is the old one that moves
   const { file, view, plan, draft, status, offline, error } = d;
   const planSend = <div className="card mp-send">
     <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
@@ -61,18 +85,23 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
   const updated = file && mins != null && !Number.isNaN(mins) ? `Desk updated ${mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`}` : undefined;
   const warnings = moneyWarnings({ fileProblem: data?.file_problem, builtAt: file?.built_at, dataThrough: file?.data_through });
+  const label = (t: Tab) => t === "overview" ? "Home" : TABS.find(([k]) => k === t)![1];
   const title = TABS.find(([k]) => k === sub)![1];
+  const from = depth > 0 && trail.current[depth - 1] ? label(trail.current[depth - 1].tab) : undefined;
+  const drilled = sub === "spending" && !!(focus?.cat || focus?.vendor || focus?.flow);   // Spending's own page header carries the link then
 
   return <DeskContext.Provider value={desk}>
+    <div className={`topcover${sub === "overview" ? " navy" : ""}`} aria-hidden="true" />
     {sub === "overview" && file && view
       ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onRefresh={onRefresh} onSettings={onSettings} go={go} />
       : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
     <div className="screen">
+      {from && !drilled && <button className="backlink" onClick={() => window.history.back()}>‹ {from}</button>}
       {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} data={data} send={send} can={can} bills={view?.bills} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} go={go} data={data} send={send} can={can} />}
+      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} bills={view?.bills} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} from={from} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <>
           <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} setPlan={d.setPlan} go={go} send={send} can={can} initial={focus?.view} />
           {(draft || status) && planSend}
@@ -81,7 +110,7 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
           <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} />
           {planSend}
         </>}
-        {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} />}
+        {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} send={canTick ? send : undefined} can={can} />}
       </>}
     </div>
     <TabBar tab={sub} onPick={tap} badge={{ activity: review.cards.length }} />
