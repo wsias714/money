@@ -1,5 +1,5 @@
 // Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
-import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
+import type { FlowBreakdown, Layer } from "./moneyTypes.ts";
 
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
@@ -21,19 +21,6 @@ export function monthYear(ym: string): string {
   const m = /^(\d{4})-(\d{2})/.exec(ym ?? "");
   return m ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] ?? m[2]} ${m[1]}` : ym ?? "";
 }
-export const fmtSigned = (n: number) => (n > 0 ? `+${fmtK(n)}` : fmtK(n));
-
-/** "through Mon, built 07:42" from data_through (YYYY-MM-DD) and built_at (ISO). */
-export function headerLine(dataThrough: string, builtAt: string): string {
-  const parts = /^(\d{4})-(\d\d)-(\d\d)/.exec(dataThrough);
-  const day = parts ? new Date(+parts[1], +parts[2] - 1, +parts[3]).toLocaleDateString("en-US", { weekday: "short" }) : dataThrough;
-  const b = new Date(builtAt);
-  const time = Number.isNaN(b.getTime()) ? "" : `${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}`;
-  return time ? `through ${day}, built ${time}` : `through ${day}`;
-}
-
-export type CashState = "below" | "within" | "above";
-export const cashState = (m: MoneyFile): CashState => (m.cash_now < m.floor ? "below" : m.cash_now > m.ceiling ? "above" : "within");
 
 export interface FlowStep { key: keyof FlowBreakdown; label: string; value: number; from: number; kind: "total" | "out" | "kept" }
 
@@ -53,9 +40,6 @@ export function waterfallSteps(f: FlowBreakdown): FlowStep[] {
   steps.push({ key: "left", label: "Left to save", value: f.left, from: 0, kind: "kept" });
   return steps;
 }
-
-/** Cents of each dollar saved. With the desk's headline (`rate`, 12-09) it is saved of total compensation before tax, the employer's deposits in and the mortgage principal neutral; an older file falls back to saved of gross. */
-export const centsSaved = (f: FlowBreakdown) => (f.rate != null ? Math.round(f.rate * 100) : f.gross > 0 ? Math.round((((f.pretax_savings ?? 0) + f.left) / f.gross) * 100) : 0);
 
 export const LAYER_LABEL: Record<Layer, string> = { need: "Need", up: "Upgrade", rich: "Enriching", fun: "Fun" };
 
