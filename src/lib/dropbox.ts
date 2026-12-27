@@ -3,6 +3,7 @@ import { DEFAULT_DROPBOX_APP_KEY } from "../config.ts";
 import type { Remote, RemoteFile } from "./remote.ts";
 import { summary } from "./dbxerr.ts";
 import type { DbxError } from "./dbxerr.ts";
+import { dropOwnCopy, ours } from "./forget.ts";
 export { describeError, isAuthError, isScopeError } from "./dbxerr.ts";
 
 /* Dropbox adapter: OAuth PKCE (no secret anywhere), refresh-token based, scoped by the
@@ -49,8 +50,8 @@ const tokens = (): Tokens | null => {
 export const isConnected = () => !!tokens() && !!getAppKey();
 
 /** Sign out and forget this device: revoke the token at Dropbox (best effort, it also kills the refresh
-    token), then wipe every trace here: tokens, app key, PKCE verifier, the cached snapshot, the service
-    worker and its caches. Nothing about Bench stays on the phone. */
+    token), then wipe every trace here: tokens, app key, PKCE verifier, the cached figures, edits still waiting,
+    the service worker and its cache. Nothing about the money stays on the phone. */
 export async function signOut(): Promise<void> {
   try {
     if (tokens()) await client().authTokenRevoke();
@@ -58,51 +59,33 @@ export async function signOut(): Promise<void> {
     /* offline or already revoked: still wipe locally; revoke from dropbox.com/account/connected_apps */
   }
   try {
-    for (const k of Object.values(K)) put(k, null);
-    window.localStorage.removeItem("bm-snapshot");
-    window.localStorage.removeItem("bm-tab");
-    for (const k of ["bm-money", "bm-money-draft", "bm-money-sent", "bm-money-tab"]) window.localStorage.removeItem(k);
+    for (const k of Object.keys(window.localStorage)) if (ours(k)) window.localStorage.removeItem(k);
     window.sessionStorage.clear();
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
-    for (const c of (await caches?.keys?.()) ?? []) await caches.delete(c);
+    await dropOwnCopy();
   } catch {
     /* best effort */
   }
 }
 
-/** Step 1: send the user to Dropbox. `manual` uses the copy-the-code flow (no redirect). */
-export async function startAuth(manual = false): Promise<string> {
+/** Step 1: a link to Dropbox, which then shows a code to paste here. No redirect page is needed. */
+export async function startAuth(): Promise<string> {
   const auth = new DropboxAuth({ clientId: getAppKey() });
   // token_access_type=offline gives a refresh token; scopes are whatever the Dropbox app is set to.
-  const url = await auth.getAuthenticationUrl(manual ? "" : redirectUri(), manual ? undefined : "bm", "code", "offline", undefined, "none", true);
-  // localStorage, not sessionStorage: iOS may hand the redirect back to a fresh webview.
+  const url = await auth.getAuthenticationUrl("", undefined, "code", "offline", undefined, "none", true);
+  // localStorage, not sessionStorage: iOS may drop the webview while the person is over in Dropbox.
   put(K.verifier, auth.getCodeVerifier());
   return String(url);
 }
 
-async function exchange(code: string, withRedirect: boolean): Promise<void> {
+/** Step 2: the pasted code. */
+export async function finishAuthWithCode(code: string): Promise<void> {
   const auth = new DropboxAuth({ clientId: getAppKey() });
   auth.setCodeVerifier(get(K.verifier) ?? "");
-  const res = await auth.getAccessTokenFromCode(withRedirect ? redirectUri() : "", code.trim());
+  const res = await auth.getAccessTokenFromCode("", code.trim());
   const refresh = (res.result as { refresh_token?: string }).refresh_token;
   if (!refresh) throw new Error("Dropbox didn't return a refresh token. Check the app allows offline access.");
   put(K.tokens, JSON.stringify({ refresh } satisfies Tokens));
   put(K.verifier, null);
-}
-
-/** Step 2a: on page load, finish a redirect flow if the URL carries ?code=. */
-export async function finishAuthFromUrl(): Promise<"none" | "connected"> {
-  const p = new URLSearchParams(window.location.search);
-  const code = p.get("code");
-  if (!code || p.get("state") !== "bm") return "none";
-  window.history.replaceState({}, "", redirectUri());
-  await exchange(code, true);
-  return "connected";
-}
-
-/** Step 2b: paste-the-code fallback (the redirect can fail to return into a home-screen app). */
-export async function finishAuthWithCode(code: string): Promise<void> {
-  await exchange(code, false);
 }
 
 function client(): Dropbox {

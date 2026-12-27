@@ -11,11 +11,10 @@ import {
 import { loadCached, saveCached } from "./lib/store.ts";
 import { parseSnapshot } from "./lib/snapshot.ts";
 import type { Snapshot } from "./lib/snapshot.ts";
-import { MONEY_KEYS } from "./lib/money.ts";
 import { useMoneyData } from "./lib/useMoneyData.ts";
 import type { MoneyData } from "./lib/useMoneyData.ts";
 import { sendNote, sendTaxDoc } from "./lib/sendAnswer.ts";
-import { flush, sendHeld, settleOutbox } from "./outboxStore.ts";
+import { flush, sendHeld, settleOutbox, unsentCount } from "./outboxStore.ts";
 import { openFeedback } from "./feedback.ts";
 import { MoneyScreens } from "./Money.tsx";
 import { Sheet, Title } from "./Chrome.tsx";
@@ -35,7 +34,7 @@ function Connect({ onDone }: { onDone: () => void }) {
   const [msg, setMsg] = useState("");
   const getLink = async () => {
     setAppKey(key);
-    try { setUrl(await startAuth(true)); setMsg(""); } catch (e) { setMsg(describeError(e)); }
+    try { setUrl(await startAuth()); setMsg(""); } catch (e) { setMsg(describeError(e)); }
   };
   const finish = async () => {
     try { await finishAuthWithCode(code); setMsg("Connected."); onDone(); } catch (e) { setMsg(describeError(e)); }
@@ -59,6 +58,8 @@ function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: (
   const connected = isConnected();
   const [again, setAgain] = useState(false);
   const forget = async () => {
+    const waiting = unsentCount();
+    if (waiting && !window.confirm(`${waiting} change${waiting === 1 ? " has" : "s have"} not been sent and will be erased. Sign out anyway?`)) return;
     setMsg("Signing out…");
     await signOut();
     onForget();
@@ -130,6 +131,6 @@ export default function MoneyApp() {
         <Connect onDone={() => setConnected(isConnected())} />
       </div></div></>}
     {sheet && <Settings d={d} onClose={() => setSheet(false)} onChange={() => setConnected(isConnected())}
-      onForget={() => { for (const k of MONEY_KEYS) { try { localStorage.removeItem(k); } catch { /* ignore */ } } setSnap(null); setConnected(false); setSheet(false); window.location.reload(); }} />}
+      onForget={() => window.location.reload()} />}
   </div>;
 }

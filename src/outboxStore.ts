@@ -8,9 +8,22 @@ import { summary } from "./lib/dbxerr.ts";
 import { sendToInbox, type Payload } from "./lib/inbox.ts";
 import { OUTBOX_KEY } from "./lib/money.ts";
 import { heardRecat } from "./usePendingRecat.ts";
-import { settle, TOO_OLD_MS, type OutItem } from "./lib/outbox.ts";
+import { settle, takeOld, TOO_OLD_MS, type OutItem } from "./lib/outbox.ts";
 
-const load = (): OutItem[] => { try { const x = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]") as OutItem[]; return Array.isArray(x) ? x.filter((i) => i?.p?.id) : []; } catch { return []; } };
+const OLD_KEY = "bm-outbox";
+const load = (): OutItem[] => {
+  let own: OutItem[] = [];
+  try {
+    const x = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]") as OutItem[];
+    if (Array.isArray(x)) own = x.filter((i) => i?.p?.id);
+    const { mine, left } = takeOld(localStorage.getItem(OLD_KEY));
+    if (!mine.length) return own;
+    own = [...own, ...mine.filter((m) => !own.some((o) => o.p.id === m.p.id))];
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify(own));   // written under the new name before the old one is touched
+    if (left) localStorage.setItem(OLD_KEY, left); else localStorage.removeItem(OLD_KEY);
+  } catch { /* storage blocked or full: go on with what was read */ }
+  return own;
+};
 let items: OutItem[] = load();
 const subs = new Set<() => void>();
 const set = (next: OutItem[]) => {
@@ -84,4 +97,6 @@ export const settleOutbox = (inbox: { applied?: string[]; dropped?: string[] } |
   set(next);
 };
 export const dismiss = (id: string) => set(items.filter((x) => x.p.id !== id));
+/** How many edits exist only on this phone (Forget this device erases them, so it asks first). */
+export const unsentCount = () => items.filter(unsent).length;
 export const useOutbox = (): OutItem[] => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => items);

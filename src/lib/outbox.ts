@@ -28,6 +28,16 @@ export function settle(items: OutItem[], inbox: { applied?: string[]; dropped?: 
   return changed || out.length !== items.length ? out : items;
 }
 
+/** Edits an earlier version of this app left under the old queue name, which the Bench app also uses: ours move here,
+    anything else stays. `left` is what to keep under the old name, "" for nothing. */
+export function takeOld(oldText: string | null): { mine: OutItem[]; left: string } {
+  let all: OutItem[] = [];
+  try { const x = JSON.parse(oldText || "[]"); if (Array.isArray(x)) all = x; } catch { /* unreadable: nothing to take */ }
+  const isMine = (i: OutItem) => !!i?.p?.id && i.p.kind.startsWith("money_");
+  const rest = all.filter((i) => !isMine(i));
+  return { mine: all.filter(isMine), left: rest.length ? JSON.stringify(rest) : "" };
+}
+
 export interface Row { date: string; merchant: string; amount: number | null }
 
 /** The snapshot as it will be once the desk has the edits still on their way, so every screen shows them now. Category changes are

@@ -11,10 +11,9 @@ export const MONEY_PATH = "/money.json";
 const CACHE = "bm-money";
 const DRAFT = "bm-money-draft";
 const SENT = "bm-money-sent";
-/** Every local key this module writes, so sign-out can erase them. */
-export const OUTBOX_KEY = "bm-outbox";
+/** Not "bm-outbox": the Bench app keeps its own queue under that name, on the same web address. */
+export const OUTBOX_KEY = "bm-money-outbox";
 export const DISMISSED_LOOKS = "bm-looks-gone";
-export const MONEY_KEYS = [CACHE, DRAFT, SENT, OUTBOX_KEY, DISMISSED_LOOKS];
 
 const lsGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const lsPut = (k: string, v: string | null) => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { overlay, outState, settle, type OutItem } from "./outbox.ts";
+import { overlay, outState, settle, takeOld, type OutItem } from "./outbox.ts";
 import { moneyBill, moneyGroup, moneyLink, moneyTxnNote } from "./inbox.ts";
 
 const rows: Record<string, { date: string; merchant: string; amount: number }> = { a: { date: "2026-12-20", merchant: "Lumber Yard", amount: 90 }, b: { date: "2026-12-21", merchant: "Paint Shop", amount: 10 } };
@@ -24,4 +24,13 @@ test("the desk's word settles an edit; a refused one stays until dismissed; old 
   assert.deepEqual(got.map(outState), ["done", "failed", "here"]);
   assert.deepEqual(settle(got, {}, 2000 + 2 * 86_400_000).map(outState), ["failed", "here"]);
   assert.equal(settle(got, {}, 2000), got);
+});
+
+test("edits left under the queue name the Bench app also uses move here; its own taps stay", () => {
+  const money = { p: { id: "m1", kind: "money_ok" }, at: 1 }, bench = { p: { id: "b1", kind: "row_done" }, at: 2, marks: [], drafts: [] };
+  const got = takeOld(JSON.stringify([money, bench]));
+  assert.deepEqual(got.mine, [money] as unknown as OutItem[]);
+  assert.deepEqual(JSON.parse(got.left), [bench]);
+  assert.equal(takeOld(JSON.stringify([money])).left, "");
+  assert.deepEqual(takeOld("junk"), { mine: [], left: "" });
 });
