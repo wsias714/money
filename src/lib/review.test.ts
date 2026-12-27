@@ -58,9 +58,9 @@ test("one card per charge with every label, charges with a warning first", () =>
   assert.equal(reviewCards([item(), item({ kind: "large" }), item({ amount: -5 })]).length, 2);   // no id: the same merchant, day and amount
 });
 
-test("acting on a charge settles its flags and its merchant's, never another charge's warning", () => {
+test("acting on a charge settles its flags and its merchant's, never a warning", () => {
   const mine = item({ id: "a", kind: "duplicate" }), other = item({ id: "b", kind: "duplicate" }), fresh = item({ id: "b" });
-  assert.deepEqual(settledBy([mine, other, fresh], "a", "Example Supply Co."), [mine, fresh]);
+  assert.deepEqual(settledBy([mine, other, fresh], "a", "Example Supply Co."), [fresh]);
 });
 
 test("the explanation says only what the labels do not", () => {

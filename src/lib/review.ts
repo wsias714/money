@@ -58,9 +58,10 @@ export const clearing = (items: Today[]): Cleared => ({
   items: [...new Set(items.filter((t) => !byMerchant(t)).map(itemKey))],
 });
 
-/** The items a charge settles once it is recategorized, linked, noted or marked a bill: every flag on it, and its merchant's new or large flags. */
+/** The items a charge settles once it is recategorized, linked, noted or marked a bill: its flags and its merchant's new or large ones. A warning
+    stays until its own question is answered. */
 export const settledBy = (items: Today[], id: string, merchant: string): Today[] =>
-  items.filter((t) => (!!id && t.id === id) || (byMerchant(t) && reviewKey(t) === merchantKey(merchant)));
+  items.filter((t) => !isWarning(t) && ((!!id && t.id === id) || (byMerchant(t) && reviewKey(t) === merchantKey(merchant))));
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.abs(n));
 
