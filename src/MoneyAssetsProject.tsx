@@ -11,7 +11,7 @@ const CASES: [ScenKey, string][] = [["cautious", "Cautious"], ["base", "Base"], 
 export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }: { A: AssetsCtx; scen: ScenKey; setScen: (s: ScenKey) => void; withPlans: boolean; setWithPlans: (b: boolean) => void; delta: number[] }) {
   const { m, lines, path } = A;
   if (!path || !path.scenarios.length) return <div className="empty">The 10-year forecast arrives with the next update from the desk.</div>;
-  const tot = totals(lines), groups = sheetGroups(lines);
+  const tot = totals(lines, m.net_worth?.change_12m), groups = sheetGroups(lines);
   const sc = path.scenarios.find((s) => s.key === scen) ?? path.scenarios[0];
   const plansOn = delta.some((d) => d !== 0), use = plansOn && withPlans;
   const nwOf = (s: typeof sc) => s.nw.map((v, i) => v - (use ? delta[i] ?? 0 : 0));

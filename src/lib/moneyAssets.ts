@@ -54,13 +54,19 @@ export function sheetGroups(lines: BalanceLine[]): SheetGroup[] {
   }).filter((g) => g.lines.length);
 }
 
+/** What the lines with no reading from a year ago hold now. */
+const firstRead = (xs: IndexedLine[]) => sum(xs.filter((x) => x.l.prior == null), (x) => x.l.value);
+
 export interface Totals { owns: number; owed: number; nw: number; owedToYou: number; change: number | null; pct: number | null; ownsChange: number | null; owedChange: number | null; missing: number }
-export function totals(lines: BalanceLine[]): Totals {
+/** `desk` is the desk's own 12-month change (net_worth.change_12m), the figure Home shows. With it, an account that has no reading from a year
+ *  ago counts from nothing, as the desk counts it; without it, such an account is left out of the change. */
+export function totals(lines: BalanceLine[], desk?: number | null): Totals {
   const own = ownedLines(lines), debt = debtLines(lines);
-  const a = totalChange(own), d = totalChange(debt);
+  const side = (xs: IndexedLine[]) => { const t = totalChange(xs); return desk == null || !t.missing ? t : { ...t, change: (t.change ?? 0) + firstRead(xs) }; };
+  const a = side(own), d = side(debt);
   const owns = sum(own, (x) => x.l.value), owed = sum(debt, (x) => x.l.value);
-  const change = a.change == null && d.change == null ? null : (a.change ?? 0) - (d.change ?? 0);
-  const prior = a.prior == null && d.prior == null ? null : (a.prior ?? 0) - (d.prior ?? 0);
+  const change = desk ?? (a.change == null && d.change == null ? null : (a.change ?? 0) - (d.change ?? 0));
+  const prior = desk != null ? owns - owed - desk : a.prior == null && d.prior == null ? null : (a.prior ?? 0) - (d.prior ?? 0);
   return { owns, owed, nw: owns - owed, owedToYou: sum(owedLines(lines), (x) => x.l.value), change, pct: change != null && prior != null && prior > 0 ? change / prior : null,
     ownsChange: a.change, owedChange: d.change, missing: a.missing + d.missing };
 }
@@ -94,8 +100,9 @@ export function earnsVsCosts(lines: BalanceLine[]): Earns {
 export interface BridgeItem { key: string; label: string; amt: number; go: string }
 const SMALL = 0.5;
 /** What moved net worth over the year. The pieces always add up to the change: money added and market gain come from the investment accounts that could be split, the
- *  rest from each kind of line, and whatever is left over is "Everything else". */
-export function bridge(lines: BalanceLine[], accts: InvAccount[] = []): { items: BridgeItem[]; change: number } {
+ *  rest from each kind of line, and whatever is left over is "Everything else". With the desk's own change (`desk`), accounts that have no
+ *  reading from a year ago are a piece of their own: money moved into a new account came out of another line. */
+export function bridge(lines: BalanceLine[], accts: InvAccount[] = [], desk?: number | null): { items: BridgeItem[]; change: number } {
   const acc: Record<string, number> = {};
   const add = (k: string, v: number) => { acc[k] = (acc[k] ?? 0) + v; };
   let change = 0;
@@ -113,9 +120,14 @@ export function bridge(lines: BalanceLine[], accts: InvAccount[] = []): { items:
     else if (l.group === "Credit cards") add("cards", signed);
     else add("else", signed);
   }
+  if (desk != null) {
+    const fresh = firstRead(ownedLines(lines)) - firstRead(debtLines(lines));
+    add("new", fresh); add("else", desk - change - fresh);
+    change = desk;
+  }
   const rows: [string, string, string][] = [["added", "Added to investments", "contrib"], ["market", "Investment market gains", "market"], ["unsplit", "Investment accounts not split", "unsplit"],
     ["homes", "Home and rental values", "group:Property"], ["cash", "Cash", "group:Cash"], ["loans", "Mortgages paid down", "owed"], ["cards", "Credit cards", "owed"],
-    ["cars", "Vehicles", "group:Other"], ["else", "Everything else", "nw"]];
+    ["cars", "Vehicles", "group:Other"], ["new", "Accounts first read this year", "nw"], ["else", "Everything else", "nw"]];
   return { items: rows.map(([key, label, go]) => ({ key, label, amt: acc[key] ?? 0, go })).filter((x) => Math.abs(x.amt) >= SMALL), change };
 }
 

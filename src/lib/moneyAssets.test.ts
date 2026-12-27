@@ -201,3 +201,17 @@ test("closesLabel names the day a contribution year's room closes, and is empty 
   assert.equal(closesLabel(undefined), "");
   assert.equal(closesLabel("soon"), "");
 });
+
+test("with a new account, Wealth shows the desk's 12-month change, as Home does, and its pieces add up to it", () => {
+  // 50 moved out of checking into an account opened this year; the home went up 20
+  const lines = [L("Checking", "Cash", "asset", 40, { prior: 90 }), L("New brokerage", "Taxable and employer stock", "asset", 50, { prior: null }), L("Home", "Real estate", "asset", 500, { prior: 480 })];
+  const t = totals(lines, 20), b = bridge(lines, [], 20);
+  assert.deepEqual([t.change, t.ownsChange, t.owedChange], [20, 20, null]);
+  assert.equal(t.pct, 20 / 570);
+  assert.equal(b.change, 20);
+  assert.deepEqual(b.items.map((x) => [x.key, x.amt]), [["homes", 20], ["cash", -50], ["new", 50]]);
+  const off = bridge(lines, [], 23);                                      // the desk knows of something no line shows
+  assert.equal(off.items.reduce((a, x) => a + x.amt, 0), 23);
+  assert.deepEqual(bridge(LINES, ACCTS, 193), bridge(LINES, ACCTS));      // every account has a year-ago reading: nothing changes
+  assert.equal(totals(LINES, 193).pct, totals(LINES).pct);
+});

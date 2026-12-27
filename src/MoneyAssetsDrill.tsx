@@ -69,7 +69,7 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
   const [type, ...rest] = key.split(":");
   const arg = rest.join(":");
   const { lines, accts, m, path } = ctx;
-  const tot = totals(lines), groups = sheetGroups(lines), br = bridge(lines, accts);
+  const tot = totals(lines, m.net_worth?.change_12m), groups = sheetGroups(lines), br = bridge(lines, accts, m.net_worth?.change_12m);
   const go = (g: Go) => ctx.leave(g);
 
   if (type === "nw") {
@@ -85,7 +85,7 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
         {tot.owedToYou > 0 && <Row title="Pay owed to you" sub="earned or granted, not yet paid, after estimated tax" value={fmtFull(tot.owedToYou)} onClick={() => ctx.open("group:" + OWED)} />}
       </Card>
       <Card title="What moved it" small="12 months">{br.items.map((b) => <Row key={b.key} title={b.label} value={sf(b.amt)} valueTone={tone(b.amt)} onClick={() => ctx.open(b.go)} />)}</Card>
-      {tot.missing > 0 && <Note>{tot.missing} account{tot.missing === 1 ? " has" : "s have"} no reading from a year ago, so the change leaves {tot.missing === 1 ? "it" : "them"} out.</Note>}
+      {tot.missing > 0 && <Note>{tot.missing} account{tot.missing === 1 ? " has" : "s have"} no reading from a year ago, so {m.net_worth?.change_12m == null ? `the change leaves ${tot.missing === 1 ? "it" : "them"} out` : `all of ${tot.missing === 1 ? "it" : "them"} counts as change`}.</Note>}
     </> };
   }
 

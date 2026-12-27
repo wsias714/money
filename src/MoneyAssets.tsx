@@ -49,8 +49,8 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
   };
   const pick = (v: View) => { setView(v); window.scrollTo(0, 0); };
 
-  const tot = totals(lines), groups = sheetGroups(lines), debts = debtLines(lines), owed = owedLines(lines);
-  const br = bridge(lines, accts), ev = earnsVsCosts(lines), ty = totalYield(lines, basis);
+  const tot = totals(lines, m.net_worth?.change_12m), groups = sheetGroups(lines), debts = debtLines(lines), owed = owedLines(lines);
+  const br = bridge(lines, accts, m.net_worth?.change_12m), ev = earnsVsCosts(lines), ty = totalYield(lines, basis);
   const ladder = rateLadder(lines, marginal, afterTax), spare = spareTen(lines, marginal, afterTax), sh = shares(groups);
   const hist = path && path.hist.length >= 13 ? path.hist.slice(-13) : [];
   const maxBridge = Math.max(...br.items.map((b) => Math.abs(b.amt)), 1);
