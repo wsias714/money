@@ -10,6 +10,9 @@ export interface HistoryWindow {
 }
 type Step = { sheet?: number; moDepth?: number; moRet?: number } | null;
 
+/** The page's own history state, without a sheet's step: a page pushed as a sheet closes would otherwise be stepped back off. */
+export const pageState = (state: unknown): object => { const { sheet: _gone, ...rest } = (state ?? {}) as { sheet?: number }; return rest; };
+
 export function createSheetHistory(w: HistoryWindow) {
   const open: { id: number; close: () => void }[] = [];
   let last = 0, unwinding = false;

@@ -27,7 +27,7 @@ const shared = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x)
 
 /** A to-do no plan carries, ticked as sent this many days before the newest bank row, is taken as already out of the cash figure. */
 const SETTLED_DAYS = 5;
-const lineKey = (p: ProjectPlan, x: ProjectLine) => `${p.id}#${p.lines.indexOf(x)}`;
+export const lineKey = (p: ProjectPlan, x: ProjectLine) => `${p.id}#${p.lines.indexOf(x)}`;
 /** Each tax to-do that moves money, matched to the plan line that carries it (a transfer to an own account), or left loose.
     Plans that are ideas or finished count for matching: switching a plan off must not bring its to-do back as a second charge. */
 export function matchSteps(m: MoneyFile): { byLine: Map<string, DeferralRow[]>; loose: DeferralRow[]; gone: DeferralRow[] } {

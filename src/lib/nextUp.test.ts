@@ -34,3 +34,14 @@ test("a plan line's title drops its working notes", () => {
   assert.equal(shortLabel("Send $5 a child by Mon 12-28 (cutoff 12-31, 5 PM Pacific)"), "Send $5 a child by Mon 12-28");
   assert.equal(shortLabel("Deposit; balance later"), "Deposit");
 });
+
+test("a payment dated by month shows from just before it until the month ends", () => {
+  const m = file({ project_plans: [{ id: "p", name: "Deck", status: "active", lines: [{ label: "balance", date: "2027-01", amount: 9, remaining: 9, in: false, late: false }] }] });
+  for (const [day, n] of [["2026-12-10", 0], ["2026-12-27", 1], ["2027-01-01", 1], ["2027-01-31", 1], ["2027-02-01", 0]] as const) assert.equal(nextUp(m, day).length, n, day);
+});
+
+test("a to-do and the plan line that pays it are one row, on the earlier date", () => {
+  const m = file({ data_through: "2026-12-26", tax: { priorities: { year: 2026, as_of: "2026-12-26", rows: [row("t", "2026-12-31", { account: "Kid savings accounts", move: 100 })] } },
+    project_plans: [{ id: "p", name: "Kid savings accounts top-up", status: "active", lines: [{ label: "Send it", date: "2026-12-28", amount: 100, remaining: 100, in: false, late: false, keep: true }] }] });
+  assert.deepEqual(nextUp(m, "2026-12-26").map((x) => [x.k, x.date]), [["todo", "2026-12-28"]]);
+});

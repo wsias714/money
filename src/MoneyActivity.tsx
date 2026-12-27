@@ -104,7 +104,8 @@ function ProjectPicker({ row, data, can, go }: { row: ChargeRow; data: Money; ca
   const [pending, setPending] = useState<string | null>(null), [busy, setBusy] = useState(false), [group, setGroup] = useState(""), [more, setMore] = useState(false);
   useEffect(() => { if (pending === linkedTo) setPending(null); }, [linkedTo, pending]);
   const shown = selectedLinkTarget(linkedTo, pending);
-  const link = async (key: string, name: string) => { setBusy(true); setPending(key); if (await go(moneyLink(row.id, key, false), name)) setPending(null); setBusy(false); };
+  const isNew = (key: string) => key.startsWith("new:");   // made on this phone, not yet on the desk
+  const link = async (key: string, name: string) => { setBusy(true); setPending(key); if (await go(isNew(key) ? moneyGroup(row.id, name) : moneyLink(row.id, key, false), name)) setPending(null); setBusy(false); };
   const unlink = async (key: string) => { setBusy(true); if (!(await go(moneyLink(row.id, key, true)))) setPending(null); setBusy(false); };
   // the one it is in, the one the desk suggests, then the latest used
   const order = [...new Set([shown, suggestedFor, ...byLatest(targets.map((x) => x.key), lk?.spent ?? [])])].filter((k): k is string => targets.some((x) => x.key === k));
@@ -115,7 +116,7 @@ function ProjectPicker({ row, data, can, go }: { row: ChargeRow; data: Money; ca
       {!more && <button className="more-chip" onClick={() => setMore(true)}>{order.length > list.length ? "All projects" : "New"}</button>}
     </div>
     {(linkedTo || suggestedFor) && <div className="row">
-      {linkedTo && <button disabled={!can || busy} onClick={() => void unlink(linkedTo)}>Unlink</button>}
+      {linkedTo && !isNew(linkedTo) && <button disabled={!can || busy} onClick={() => void unlink(linkedTo)}>Unlink</button>}
       {!linkedTo && suggestedFor && <button disabled={!can || busy} onClick={() => void unlink(suggestedFor)}>Not this one</button>}
     </div>}
     {more && <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
@@ -142,7 +143,7 @@ export function ChargeEditor({ row, data, send, can, onSaved }: { row: ChargeRow
         <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} /></div>}
       <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => { setTouched(true); setNote(e.target.value); }} maxLength={200} placeholder="What was this for?" aria-label="Note on this charge" /></label>
         <div className="row"><button disabled={!can || note.trim() === savedNote.trim()} onClick={() => void saveNote()}>{note.trim() || !savedNote ? "Save note" : "Clear note"}</button></div></div>
-      {sent && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
+      {sent && <div className="meta ok">Saved. The desk applies it within 15 minutes of getting it.</div>}
       {err && <div className="meta err">{err}</div>}
     </div>;
 }
@@ -210,13 +211,17 @@ export type ActivityView = "review" | "all" | "notes" | "rules";
 type Seg = ActivityView;
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, file, sendNote, initial, onSeg }: {
+/** The search as it was, for coming Back to it. */
+const kept = { q: "", filter: NO_FILTER, shown: 60 };
+
+export default function MoneyActivity({ data, send, can, file, sendNote, initial, onSeg, keep }: {
+  keep?: boolean;
   data?: Money; send: Sender; can: boolean; file?: MoneyFile; sendNote: NoteSender; initial?: ActivityView; onSeg?: (s: ActivityView) => void;
 }) {
   const [seg, setSeg] = useState<Seg>(initial ?? "review");
   useEffect(() => { onSeg?.(seg); }, [seg, onSeg]);
   const desk = useDesk(), cards = desk?.review.cards ?? [];
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(keep ? kept.q : "");
   /** "Looks fine" on one card or on all of them: off the list at once, one Undo for the lot. */
   const fine = (which: ReviewCard[], said: string) => {
     const did = desk!.review.clear(which.flatMap((c) => c.items));
@@ -232,14 +237,15 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
     setRuleErr(message);
     if (!message) setRemoved((r) => [...r, key]);
   };
-  const [filter, setFilter] = useState(NO_FILTER), [filtersOpen, setFiltersOpen] = useState(false);   // the search text stays in q
+  const [filter, setFilter] = useState(keep ? kept.filter : NO_FILTER), [filtersOpen, setFiltersOpen] = useState(false);   // the search text stays in q
   const active = { ...filter, q };
   const filtered = isFiltered(active);
   const all = data?.recent ?? [];
   const every = useMemo(() => everyCharge(file, data), [file, data]);
   const recent = filtered ? filterCharges(every, active) : all;
   const found = totals(recent);
-  const [shown, setShown] = useState(60);
+  const [shown, setShown] = useState(keep ? kept.shown : 60);
+  useEffect(() => { kept.q = q; kept.filter = filter; kept.shown = shown; }, [q, filter, shown]);
   const ids = new Set(all.map((r) => r.id));
   const buckets = [...new Set(every.map((r) => r.bucket))].sort();
   const categories = [...new Set(every.filter((r) => !filter.bucket || r.bucket === filter.bucket).map((r) => r.category).filter(Boolean))].sort();
@@ -248,7 +254,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
   const list = seg !== "notes" && seg !== "rules";   // Review on top of every charge; notes and rules are pages off it
   const find = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (initial === "all") { find.current?.scrollIntoView({ block: "start" }); find.current?.querySelector("input")?.focus({ preventScroll: true }); } }, [initial]);   // "All charges and search" lands on the search
+  useEffect(() => { if (initial === "all" && !keep) { find.current?.scrollIntoView({ block: "start" }); find.current?.querySelector("input")?.focus({ preventScroll: true }); } }, [initial]);   // "All charges and search" lands on the search
   return <>
     {list ? <div className="ac-add"><button className="btn" onClick={() => { setSeg("notes"); window.scrollTo(0, 0); }}>+ Note, receipt or mileage</button></div>
       : <button className="backlink" onClick={() => setSeg("review")}>‹ Activity</button>}
@@ -320,7 +326,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
           <div className="mo-split"><span><b>{r.key}</b><span className="meta block">{r.bucket} / {r.category} · made {shortDate(r.made)} · changed {r.changed} charge{r.changed === 1 ? "" : "s"}</span></span>
             <button className="nt-rm" disabled={!can || removed.includes(r.key)} onClick={() => void removeRule(r.key)}>{removed.includes(r.key) ? "Sent" : "Remove"}</button></div>
         </div>)}</div>}
-      {removed.length > 0 && <div className="meta ok">Sent. The desk applies it within 15 minutes.</div>}
+      {removed.length > 0 && <div className="meta ok">Saved. The desk applies it within 15 minutes of getting it.</div>}
       {ruleErr && <div className="meta err">{ruleErr}</div>}
       <MoneySheetRules rules={file?.sheet_rules} held={file?.sheet_rules_held ?? 0} />
     </>}

@@ -23,7 +23,7 @@ export function BillMark({ id, marked, send, can, onSaved }: { id: string; marke
       : <div className="row"><select className="ans" aria-label="How often this bill repeats" value={every} onChange={(e) => setEvery(e.target.value as BillCadence)}>
           {EVERY.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select><button disabled={!can} onClick={() => void go(every)}>Save as bill</button></div>}
-    {sent != null && <div className="meta ok" role="status">Sent. The Bills list updates within about 15 minutes.</div>}
+    {sent != null && <div className="meta ok" role="status">Saved. The Bills list updates within about 15 minutes of the desk getting it.</div>}
     {err && <div className="meta err">{err}</div>}
   </div>;
 }

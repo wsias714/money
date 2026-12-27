@@ -31,7 +31,7 @@ import MoneyPlan from "./MoneyPlan.tsx";
 import { MoneyAssets } from "./MoneyAssets.tsx";
 import MoneyActivity, { type ActivityView } from "./MoneyActivity.tsx";
 
-type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; bills?: boolean; n: number };
+type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; bills?: boolean; keep?: boolean; n: number };   // keep: come back to it as it was
 
 const savedSub = (): Tab => {
   try {
@@ -75,7 +75,7 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
       if (to >= trail.current.length) return;
       const back = trail.current[to];
       trail.current.length = to; setDepth(to); restore.current = back.y;
-      pick(back.tab); setFocus(back.focus ? { ...back.focus, n: Date.now() } : { n: Date.now() });
+      pick(back.tab); setFocus({ ...(back.focus ?? {}), keep: true, n: Date.now() });
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -112,8 +112,8 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
       {error && <div className="status err">{error}</div>}
       <OutboxNote name={(id) => shopName(index.byId.get(id)?.v ?? "").name || "a charge"} project={(key) => data?.links?.targets.find((t) => t.key === key)?.label ?? "a project"}
         open={(id) => { const c = index.byId.get(id); if (c) setCharge(c); }} />
-      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} from={from} go={go} data={data} send={send} can={can} />}
+      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} keep={focus?.keep} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} keep={focus?.keep} from={from} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <>
           <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} setPlan={d.setPlan} go={go} send={send} can={can} initial={focus?.view} />
           {(draft || status) && planSend}

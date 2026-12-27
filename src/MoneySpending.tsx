@@ -1,3 +1,4 @@
+import { pageState } from "./lib/sheetHistory.ts";
 import { SpendPlan } from "./SpendPlan.tsx";
 import { useEffect, useRef, useState } from "react";
 import "./moneyScreens.css";
@@ -107,8 +108,11 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
   </Sheet>;
 }
 
+/** Which view and month were showing, for coming back to them. */
+const kept: { view: "month" | "year" | "bills"; at: number } = { view: "month", at: -1 };
+
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, bills, from, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; bills?: boolean; from?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
+export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, bills, keep, from, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; bills?: boolean; keep?: boolean; from?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
@@ -118,10 +122,12 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
   const [stack, setStack] = useState<Drill[]>(focusFlow === "rate" ? [{ k: "rate", name: "Savings rate" }] : focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
-  const [view, setView] = useState<"month" | "year" | "bills">(bills ? "bills" : "month"), [at, setAt] = useState(() => Math.max(0, spendMonths(m).length - 1));
+  const back = keep || !!(focusCat || focusVendor || focusFlow);   // Back, or a page opened over it: the view underneath stays
+  const [view, setView] = useState<"month" | "year" | "bills">(bills ? "bills" : back ? kept.view : "month"), [at, setAt] = useState(() => (back && kept.at >= 0 ? kept.at : Math.max(0, spendMonths(m).length - 1)));
+  useEffect(() => { kept.view = view; kept.at = at; }, [view, at]);
   // Landed on a page from another tab: that tap's history step is the page's own, so one Back returns there.
   const [base] = useState(from && (focusCat || focusVendor || focusFlow) ? 1 : 0);
-  useEffect(() => { if (!base && (focusCat || focusVendor || focusFlow)) window.history.pushState({ ...window.history.state, moDepth: 1 }, ""); }, [base, focusCat, focusVendor, focusFlow]);
+  useEffect(() => { if (!base && (focusCat || focusVendor || focusFlow)) window.history.pushState({ ...pageState(window.history.state), moDepth: 1 }, ""); }, [base, focusCat, focusVendor, focusFlow]);
   useEffect(() => {
     // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
     const pop = (e: PopStateEvent) => setStack((s) => {
@@ -133,7 +139,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, [base]);
-  const drill = (d: Drill) => { scrolls.current[stack.length] = window.scrollY; window.history.pushState({ ...window.history.state, moDepth: stack.length + 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
+  const drill = (d: Drill) => { scrolls.current[stack.length] = window.scrollY; window.history.pushState({ ...pageState(window.history.state), moDepth: stack.length + 1 }, ""); setStack((s) => [...s, d]); window.scrollTo(0, 0); };
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (stack.length) backRef.current?.focus({ preventScroll: true }); }, [stack.length]);
   const setCat = (name: string) => drill({ k: "cat", name });
@@ -182,7 +188,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       <button aria-pressed={view === "year" || (!hasMonths && view === "month")} onClick={() => setView("year")}>Year</button>
       <button aria-pressed={view === "bills"} onClick={() => setView("bills")}>Bills</button>
     </div>
-    {view === "bills" ? <MoneyBills file={m} go={go} /> : hasMonths && view === "month" ? <SpendMonth m={m} at={at} setAt={setAt} /> : <>
+    {view === "bills" ? <MoneyBills file={m} go={(g) => (g.tab === "spending" && g.vendor ? drill({ k: "vendor", name: g.vendor }) : go?.(g))} /> : hasMonths && view === "month" ? <SpendMonth m={m} at={at} setAt={setAt} /> : <>
     <SpendPlan m={m} go={go} />
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />

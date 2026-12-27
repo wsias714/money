@@ -1,6 +1,7 @@
 /** Home's "Next up": the dated money jobs, soonest first. Tax to-dos, tax payments, large bills that are not monthly, and project
  *  payments. Nothing here is computed beyond picking and ordering; the figures are the desk's. No DOM, so node can test it. */
 import { daysLeft } from "./deferrals.ts";
+import { lineKey, matchSteps } from "./whereItGoes.ts";
 import type { DeferralRow, MoneyFile } from "./moneyTypes.ts";
 
 export type Next =
@@ -19,7 +20,10 @@ const OFTEN = new Set(["weekly", "biweekly", "monthly"]);
 export const shortLabel = (label: string): string => label.replace(/\s*\([^)]*\)?/g, "").split(/[;:](?:\s|$)/)[0].trim() || label;
 
 export function nextUp(m: MoneyFile, today: string): Next[] {
-  const soon = (date: string, days: number) => { const n = daysLeft(date, today); return n >= 0 && n <= days; };
+  // a payment dated only by its month is due any day in it: near from just before the 1st until the month is over
+  const soon = (date: string, days: number) => date.length === 7
+    ? daysLeft(`${date}-01`, today) <= days && date >= today.slice(0, 7)
+    : daysLeft(date, today) >= 0 && daysLeft(date, today) <= days;
   const out: Next[] = [];
   for (const r of m.tax?.priorities?.rows ?? []) {
     // a row ticked today stays, so the tick can be taken back; a passed one is kept for a week so it is not missed in silence
@@ -31,8 +35,11 @@ export function nextUp(m: MoneyFile, today: string): Next[] {
   for (const b of m.recurring ?? []) if (b.amount >= LARGE && !OFTEN.has(b.cadence) && soon(b.next, AHEAD.other)) {
     out.push({ k: "bill", key: `bill-${b.name}-${b.cadence}`, date: b.next, title: b.name, amount: b.amount, vendor: b.vendor ?? b.name });
   }
+  const paidBy = m.tax?.priorities ? matchSteps(m).byLine : new Map<string, DeferralRow[]>();
   for (const p of m.project_plans ?? []) if (p.status === "active") p.lines.forEach((x, i) => {
     if (x.in || x.remaining <= 0 || !(x.late || soon(x.date, AHEAD.other))) return;
+    const todo = out.find((o) => o.k === "todo" && paidBy.get(lineKey(p, x))?.some((r) => r.id === o.row.id));
+    if (todo) { if (x.date.length > 7 && x.date < todo.date) todo.date = x.date; return; }   // one row, with the tick, on the earlier date
     out.push({ k: "plan", key: `plan-${p.id}-${i}`, date: x.date, title: `${p.name}: ${shortLabel(x.label)}`, amount: x.remaining, late: x.late });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));

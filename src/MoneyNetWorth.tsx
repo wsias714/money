@@ -17,7 +17,7 @@ export function HomeValue({ l, send, can }: { l: BalanceLine; send?: Sender; can
     {send && <>
       <div className="row mo-newgroup"><input className="ans" inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} placeholder="Value you read, e.g. 1,480,000" aria-label={`New value for ${l.line}`} />
         <select className="ans nw-src" value={src} onChange={(e) => setSrc(e.target.value as "Zillow" | "Redfin")} aria-label="Where you read it"><option>Zillow</option><option>Redfin</option></select></div>
-      <div className="row"><button className="primary" disabled={!can || !ok || !l.home} onClick={async () => { const m = await send(moneyHome(l.home!, n, src)); if (m) { setMsg({ ok: false, text: m }); return; } setMsg({ ok: true, text: "Sent. The desk applies it within 15 minutes and every figure follows." }); setV(""); }}>Save value</button></div>
+      <div className="row"><button className="primary" disabled={!can || !ok || !l.home} onClick={async () => { const m = await send(moneyHome(l.home!, n, src)); if (m) { setMsg({ ok: false, text: m }); return; } setMsg({ ok: true, text: "Saved. The desk applies it within 15 minutes of getting it, and every figure follows." }); setV(""); }}>Save value</button></div>
     </>}
     {msg && <div className={`meta ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</div>}
   </div>;

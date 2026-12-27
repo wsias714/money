@@ -13,7 +13,7 @@
 .as-hero .as-two .as-up, .as-hero .as-two .as-down { color: #fff; }
 .as-tabs { display: flex; position: sticky; top: env(safe-area-inset-top); z-index: 3; background: var(--bg); padding: 8px 0 6px; gap: 6px; margin: 0; }
 .as-tabs button { flex: 1 1 0; min-height: 44px; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; }
-.as-tabs button[aria-selected="true"] { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 650; }
+.as-tabs button[aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 650; }
 .as-up { color: var(--ok); } .as-down { color: var(--bad); } .as-cost { color: var(--bad); } .as-earn { color: var(--ok); }
 .as-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr); gap: 4px 8px; align-items: baseline; padding: 9px 14px; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); min-height: 48px; border-radius: 0; }
 .as-grid.head { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-top: 0; padding-top: 12px; padding-bottom: 4px; min-height: 0; }

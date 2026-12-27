@@ -54,6 +54,6 @@ export default function ProjectPage({ row, send, can, close }: { row: ProjectRow
       : <div className="meta p">No charges tagged yet. Open a charge and tap this project.</div>}
       {row.n > row.charges.length && <div className="meta p">Showing the newest {row.charges.length} of {row.n}.</div>}</div>
     {plan ? plan.token && <button className="btn" onClick={() => setEdit(true)}>Edit name and payments</button>
-      : row.own && <GroupTools key={row.name} row={row} send={send} can={can} close={close} />}
+      : row.own && !row.key.startsWith("new:") && <GroupTools key={row.name} row={row} send={send} can={can} close={close} />}
   </>;
 }
