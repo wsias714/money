@@ -3,6 +3,9 @@
 import type { Go } from "./Chrome.tsx";
 import type { PlanState } from "./lib/moneyTypes.ts";
 import MoneyMix from "./MoneyMix.tsx";
+import { WorthLook } from "./WorthLook.tsx";
+import { worthLook } from "./lib/worthLook.ts";
+import { allocationFlags } from "./lib/moneyEngine.ts";
 import { acctName, gainOn, gainPct, holdingRows, idleCash, moveList, perf, perfSeries, shortHistory, typeRows } from "./lib/moneyAssets.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
@@ -29,14 +32,16 @@ export function InvestView({ A, lens, setLens, span, setSpan, go, plan, setPlan 
   const moves = moveList(inv.moves, span), total = inv.total;
   const hist = inv.moves?.since ?? "";
   const short = shortHistory(hist, A.priorMonth);
-  const checks = inv.checks ?? [], warns = checks.filter((c) => c.level === "warn"), infos = checks.filter((c) => c.level !== "warn");
-  const old = accts.filter((a) => a.days_old > OLD_DAYS);
+  const checks = inv.checks ?? [];
+  const old = accts.flatMap((a, i) => (a.days_old > OLD_DAYS ? [i] : []));
   const idleTotal = idle.reduce((s, x) => s + x.amt, 0);
   const allGain = hold.reduce((s, h) => s + (h.gain ?? 0), 0), allEarn = accts.reduce((s, a) => s + (a.earns ?? 0), 0);
   const gainTotal = lens === "acct" ? p.market : allGain;
   const when = span === "90" ? "90 days" : short ? `since ${monShort(hist)}` : "12 months";
   const open = A.open;
+  const looks = (gone: string[]) => worthLook({ checks, idle: { n: idle.length, total: inv.idle_cash ?? idleTotal }, holdings: hold, total, flags: plan ? allocationFlags(m, plan) : [], old, money: fmtK }, gone);
   return <>
+    <WorthLook looks={looks} open={open} />
     <h2>Performance<small>12 months</small></h2>
     <div className="card flush">
       <div className="as-pad"><small className="meta">Invested</small><span className="as-big">{fmtFull(total)}</span>
@@ -100,19 +105,12 @@ export function InvestView({ A, lens, setLens, span, setSpan, go, plan, setPlan 
       <button className="mo-tile tap" onClick={() => go({ tab: "spending", flow: "invest" })} aria-label={`Dividends and interest: ${fmtK(inv.dividends_ytd)} year to date. Open the breakdown and the estimate`}><span>Dividends, year to date</span><b>{fmtK(inv.dividends_ytd)}</b><em>estimate and breakdown ›</em></button>
       {inv.fees_year != null && <div className="mo-tile"><span>Fund fees a year</span><b>{fmtK(inv.fees_year)}</b><em>{Math.round(inv.fees_covered_pct ?? 0)}% of holdings priced</em></div>}
       <div className="mo-tile"><span>Tax-advantaged, year to date</span><b>{fmtK(inv.tax_advantaged_ytd)}</b><em>contributions detected</em></div>
-      {old.length > 0 && <div className="mo-tile bad"><span>Out of date</span><b>{old.length}</b><em>account{old.length === 1 ? "" : "s"} over {OLD_DAYS} days old</em></div>}
     </div>
-
-    {warns.length > 0 && <>
-      <h2>Worth a look<small>{warns.length} to check</small></h2>
-      <div className="card flush">{warns.map((c, i) => <div className="mo-ins" key={`${c.kind}-${i}`}>
-        <span className="chip warn">{c.kind === "data" ? "Data" : c.kind === "cash" ? "Cash" : c.kind === "concentration" ? "Concentration" : "Check"}</span><span className="tx">{c.text}</span></div>)}</div>
-    </>}
 
     {(inv.groups?.length ?? 0) > 0 && <><h2>How it is taxed</h2><Plain rows={inv.groups!} total={inv.groups!.reduce((s, g) => s + g.value, 0)} /></>}
     {(inv.managers?.length ?? 0) > 0 && <><h2>By fund company</h2><Plain rows={inv.managers!.map((x) => ({ name: x.name, value: x.value }))} total={(inv.groups ?? []).reduce((s, g) => s + g.value, 0) || inv.total} /></>}
-    {infos.length > 0 && <details className="more"><summary>Notes from the desk ({infos.length})</summary>
-      <div className="card flush">{infos.map((c, i) => <div className="mo-ins" key={`${c.kind}-${i}`}><span className="tx">{c.text}</span></div>)}</div></details>}
+    {checks.length > 0 && <details className="more" id="notes"><summary>Notes from the desk ({checks.length})</summary>
+      <div className="card flush">{checks.map((c, i) =><div className="mo-ins" key={`${c.kind}-${i}`}><span className="tx">{c.text}</span></div>)}</div></details>}
     <p className="note">Same figures as the desk's Investments tab{inv.as_of ? `, holdings as of ${shortDate(inv.as_of)}` : ""}. Statement-based accounts (the NCPT 401(k) and the RSUs) are only as current as their last statement.</p>
   </>;
 }

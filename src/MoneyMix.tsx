@@ -27,7 +27,7 @@ export default function MoneyMix({ m, plan, setPlan }: { m: MoneyFile; plan: Pla
   return <section id="mix" className="mp">
     <h2>Mix<small>{Object.keys(plan.mix_targets ?? {}).length ? "the mark is your target" : "no targets set"}</small></h2>
     <div className="card">{(groups.length ? groups : cls.slice(0, 8)).map(row)}</div>
-    {flags.length > 0 && <div className="card"><div className="meta">{flags.length} to check</div>{flags.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>)}</div>}
+    {flags.length > 0 && <Fold title="Off target or in cash" sub={`${flags.length}`}><div className="card">{flags.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>)}</div></Fold>}
     <button className="wide" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit targets"}</button>
     {groups.length > 0 && <Fold title="By class" sub={`${cls.length} classes`}><div className="card">{cls.map(row)}</div></Fold>}
     <p className="note">Flagged at {a.drift} points off target, or {a.cash}% or more of an account in cash. Change those in Settings.</p>
