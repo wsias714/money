@@ -11,7 +11,7 @@ import { isWarning, reviewCategory, reviewWhy } from "./lib/review.ts";
 import type { ReviewCard } from "./lib/review.ts";
 import { toast } from "./Toast.tsx";
 import { useDesk } from "./useDesk.ts";
-import { pickerView, type RecatPick } from "./lib/recatPicker.ts";
+import { byLatest, likely } from "./lib/recatPicker.ts";
 import { BillMark } from "./MoneyBill.tsx";
 import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
@@ -64,55 +64,61 @@ function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
   return { go, sent, err };
 }
 
-/** Bucket, category and "also this merchant's others": the same picker on a review card and in the full editor. */
+/** The category, one tap: what the charge has, the likely ones, and the whole list behind More. The tap sends; the bar offers Undo. */
 function CategoryPicker({ row: fileRow, data, can, go }: { row: ChargeRow; data: Money; can: boolean; go: Sender }) {
   // a change sent from this phone shows at once; the file only follows after the desk applies it
   const shown = usePendingRecat(fileRow.id, fileRow.bucket, fileRow.category);
-  const row: ChargeRow = { ...fileRow, bucket: shown.bucket, category: shown.category };
-  const [picked, setPicked] = useState<RecatPick | null>(null);   // null until the person touches the picker
-  const [rule, setRule] = useState(false), [busy, setBusy] = useState(false);
+  const desk = useDesk();
+  const buckets = Object.keys(data.choices ?? {}).sort((a, b) => Number(b === "Personal") - Number(a === "Personal"));
+  const [bucket, setBucket] = useState(buckets.includes(shown.bucket) ? shown.bucket : buckets[0] ?? "");
+  const [rule, setRule] = useState(false), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [find, setFind] = useState("");
   if (data.choices == null) return <div className="meta">Editing needs the Tiller dashboard; try again later.</div>;
-  const pick = pickerView(data.choices, row, picked);
-  const edited = shown.pending || (data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false);
-  const key = merchantKey(row.merchant);
-  const sameMerchant = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== row.id && merchantKey(r.merchant) === key).length : 0;
-  const run = async (p: Parameters<Sender>[0]) => { setBusy(true); const failed = await go(p); setBusy(false); if (!failed) setPicked(null); };   // back to what the charge has now
-  return <>
-    <div className="rv-pick">
-      <label className="field">Bucket<select className="ans" value={pick.bucket} onChange={(e) => setPicked({ bucket: e.target.value, category: "" })}>
-        {pick.bucketHint && <option value="" disabled>{pick.bucketHint}</option>}
-        {pick.buckets.map((key) => <option key={key} value={key}>{key}</option>)}
-      </select></label>
-      <label className="field">Category<select className="ans" value={pick.category} onChange={(e) => setPicked({ bucket: pick.bucket, category: e.target.value })}>
-        {pick.categoryHint && <option value="" disabled>{pick.categoryHint}</option>}
-        {pick.categories.map((item) => <option key={item} value={item}>{item}</option>)}
-      </select></label>
-    </div>
+  const offered = data.choices[bucket] ?? [], now = bucket === shown.bucket ? shown.category : "";
+  const past = [...(desk?.file?.spend.charges ?? []).map((c) => ({ merchant: c.v, category: c.c ?? "" })), ...(data.recent ?? [])];
+  const key = merchantKey(fileRow.merchant);
+  const others = key.length >= 5 ? (data.recent ?? []).filter((r) => r.id !== fileRow.id && merchantKey(r.merchant) === key).length : 0;
+  const edited = shown.pending || (data.edits?.some((e) => e.id === fileRow.id && e.ok && !e.undo) ?? false);
+  const run = async (p: Parameters<Sender>[0]) => { setBusy(true); const failed = await go(p); setBusy(false); if (!failed) { setMore(false); setFind(""); } };
+  const chip = (c: string) => <button key={c} aria-pressed={c === now} disabled={!can || busy || c === now} onClick={() => void run(moneyRecat(fileRow.id, bucket, c, rule && key.length >= 5))}>{c === now ? "✓ " : ""}{c}</button>;
+  const found = offered.filter((c) => c.toLowerCase().includes(find.trim().toLowerCase()));
+  return <div className="cat-pick">
+    {buckets.length > 1 && <div className="mo-seg" role="group" aria-label="Whose charge">{buckets.map((b) => <button key={b} aria-pressed={bucket === b} onClick={() => setBucket(b)}>{b === "AWT" ? "Rental" : b}</button>)}</div>}
+    {(!now || !offered.includes(now)) && shown.category && <div className="meta">Now: {shown.category}{bucket === shown.bucket ? "" : ` (${shown.bucket === "AWT" ? "Rental" : shown.bucket})`}</div>}
+    {more ? <>
+      <input className="ans cat-find" type="search" placeholder="Find a category" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a category" />
+      <div className="pj-chips" role="group" aria-label="All categories">{found.map(chip)}{found.length === 0 && <span className="meta">No category matches.</span>}</div>
+    </> : <div className="pj-chips" role="group" aria-label="Category">
+      {offered.includes(now) && chip(now)}{likely(offered, now, fileRow.merchant, past).map(chip)}
+      <button className="more-chip" onClick={() => setMore(true)}>All categories</button>
+    </div>}
     {key.length >= 5 && <label className="check"><input type="checkbox" checked={rule} onChange={(e) => setRule(e.target.checked)} />
-      <span>Also use this for this merchant's other and future charges<span className="meta block">{sameMerchant} other in the last 30 days; the desk also fixes older ones</span></span></label>}
-    <div className="row"><button className="primary" disabled={!can || !pick.canSend || busy} onClick={() => void run(moneyRecat(row.id, pick.bucket, pick.category, rule && key.length >= 5))}>{busy ? "Sending…" : "Send"}</button>
-      {edited && <button disabled={!can || busy} onClick={() => void run(moneyUndo(row.id))}>Undo my edit</button>}</div>
-  </>;
+      <span>Also use my pick for this store's other and future charges<span className="meta block">{others} other in the last 30 days; the desk also fixes older ones</span></span></label>}
+    {edited && <div className="row"><button disabled={!can || busy} onClick={() => void run(moneyUndo(fileRow.id))}>Undo my edit</button></div>}
+  </div>;
 }
 
 /** Put a charge in a project or group: one tap on its name, or a new group. The same on a review card and in the full editor. */
 function ProjectPicker({ row, data, can, go }: { row: ChargeRow; data: Money; can: boolean; go: (p: Parameters<Sender>[0], project?: string) => Promise<string> }) {
   const lk = data.links, targets = lk?.targets ?? [], linkedTo = lk?.linked?.[row.id], suggestedFor = lk?.suggested?.[row.id];
-  const [pending, setPending] = useState<string | null>(null), [busy, setBusy] = useState(false), [group, setGroup] = useState("");
+  const [pending, setPending] = useState<string | null>(null), [busy, setBusy] = useState(false), [group, setGroup] = useState(""), [more, setMore] = useState(false);
   useEffect(() => { if (pending === linkedTo) setPending(null); }, [linkedTo, pending]);
   const shown = selectedLinkTarget(linkedTo, pending);
   const link = async (key: string, name: string) => { setBusy(true); setPending(key); if (await go(moneyLink(row.id, key, false), name)) setPending(null); setBusy(false); };
   const unlink = async (key: string) => { setBusy(true); if (!(await go(moneyLink(row.id, key, true)))) setPending(null); setBusy(false); };
+  // the one it is in, the one the desk suggests, then the latest used
+  const order = [...new Set([shown, suggestedFor, ...byLatest(targets.map((x) => x.key), lk?.spent ?? [])])].filter((k): k is string => targets.some((x) => x.key === k));
+  const list = more ? order : order.slice(0, 3);
   return <>
     <div className="pj-chips" role="group" aria-label="Project or group">
-      {targets.map((x) => <button key={x.key} aria-pressed={shown === x.key} disabled={!can || busy || shown === x.key} onClick={() => void link(x.key, x.label)}>{x.label}{!shown && suggestedFor === x.key ? " (suggested)" : ""}</button>)}
+      {list.map((k) => { const x = targets.find((t) => t.key === k)!; return <button key={k} aria-pressed={shown === k} disabled={!can || busy || shown === k} onClick={() => void link(k, x.label)}>{shown === k ? "✓ " : ""}{x.label}{!shown && suggestedFor === k ? " (suggested)" : ""}</button>; })}
+      {!more && <button className="more-chip" onClick={() => setMore(true)}>{order.length > list.length ? "All projects" : "New"}</button>}
     </div>
     {(linkedTo || suggestedFor) && <div className="row">
       {linkedTo && <button disabled={!can || busy} onClick={() => void unlink(linkedTo)}>Unlink</button>}
       {!linkedTo && suggestedFor && <button disabled={!can || busy} onClick={() => void unlink(suggestedFor)}>Not this one</button>}
     </div>}
-    <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
-      <button disabled={!can || busy || !group.trim()} onClick={() => void go(moneyGroup(row.id, group))}>Create and link</button></div>
+    {more && <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
+      <button disabled={!can || busy || !group.trim()} onClick={() => void go(moneyGroup(row.id, group))}>Create and link</button></div>}
   </>;
 }
 

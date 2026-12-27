@@ -66,7 +66,7 @@ button.icon { min-width: 36px; min-height: 36px; padding: 0; border: 0; backgrou
 .mo-ins .chip { margin: 0 0 6px; }
 .mo-ins .ti { display: block; font-weight: 700; font-size: 15.5px; }
 .mo-ins .tx { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
-.chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 0; background: var(--grid); color: var(--muted); margin-right: 6px; }
+.chip { white-space: nowrap; flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border: 0; background: var(--grid); color: var(--muted); margin-right: 6px; }
 .chip.ok { background: var(--okbg); color: var(--ok); } .chip.warn { background: var(--warnbg); color: var(--warn); } .chip.bad { background: var(--badbg); color: var(--bad); }
 .chip.info { background: var(--grid); color: var(--muted); }
 
@@ -444,8 +444,10 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .rv-why { margin-top: 2px; }
 .card.rv .btns { margin-top: 8px; }
 .card.rv .btn[aria-expanded="true"] { border-color: var(--accent); }
-.rv-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.rv-pick .field, .rv-pick select { min-width: 0; }
+.cat-pick { margin-top: 8px; }
+.cat-pick .cat-find { width: 100%; }
+.money-app .pj-chips button.more-chip { border-style: dashed; color: var(--muted); }
+.money-app .pj-chips button[aria-pressed="true"]:disabled { opacity: 1; }
 .money-app .rv-all { width: 100%; margin: 10px 0 8px; }
 .money-app .card.rv .btns { gap: 6px; }
 .money-app .card.rv .btns .btn { padding-left: 2px; padding-right: 2px; min-width: 0; font-size: 14px; white-space: nowrap; }

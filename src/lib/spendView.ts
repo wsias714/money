@@ -105,3 +105,33 @@ export function findMerchants(m: MoneyFile, text: string): Merchant[] {
   }
   return [...found.values()].sort((a, b) => b.total - a.total);
 }
+
+export interface MonthCategory { name: string; spent: number; target: number | null; rows: WindowRow[] }
+
+/** Every month the file holds, oldest first: last year's, then this year's up to the one in progress. */
+export const spendMonths = (m: MoneyFile): SpendWindow[] => {
+  const d = m.savings_review?.composition?.months;
+  return d ? [...d.prior, ...d.current] : [];
+};
+
+/** One month by category, biggest first. The target is a twelfth of a budget set in Plan, else the same month a year before without
+ *  its one-offs; a month with neither has none. A category with a target and nothing spent stays, so it can be seen untouched. */
+export function monthCategories(m: MoneyFile, at: number, budgets: Record<string, number> = {}) {
+  const d = m.savings_review?.composition?.months, all = spendMonths(m), w = all[at];
+  if (!d || !w) return null;
+  const keyOf = new Map(m.spend.lines.map((l) => [l.name, l.key]));
+  const inYear = at - d.prior.length;   // 0 is January of this year; below 0 is last year
+  const names = new Set([...w.rows.map((r) => r.name), ...(inYear >= 0 ? d.prior[inYear]?.rows.map((r) => r.name) ?? [] : [])]);
+  const open = at === all.length - 1;
+  const plan = open ? new Map(yearView(m, budgets)?.categories.map((c) => [c.name, c.month.target])) : null;   // the month in progress: the very figures Home shows
+  const categories: MonthCategory[] = [...names].map((name) => {
+    const budget = budgets[keyOf.get(name) ?? ""];
+    const before = inYear >= 0 && d.prior.length === 12 ? typicalMonths(d.prior.map((p) => amountIn(p, name)))[inYear] : null;
+    return { name, spent: amountIn(w, name), target: plan?.get(name) ?? (budget != null ? budget / 12 : before), rows: w.rows.find((r) => r.name === name)?.rows ?? [] };
+  }).filter((c) => Math.abs(c.spent) >= 1 || (c.target ?? 0) >= 1).sort((a, b) => b.spent - a.spent);
+  const sum = (f: (c: MonthCategory) => number) => categories.reduce((t, c) => t + f(c), 0);
+  const targets = categories.some((c) => c.target != null);
+  const budgeted = categories.some((c) => budgets[keyOf.get(c.name) ?? ""] != null);
+  return { month: w.to.slice(0, 7), to: w.to, open, categories, spent: sum((c) => c.spent), target: targets ? sum((c) => c.target ?? 0) : null,
+    against: budgeted ? "your budgets and last year" : "the same month last year" };
+}

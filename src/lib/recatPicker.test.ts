@@ -1,43 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickerView } from "./recatPicker.ts";
+import { byLatest, likely } from "./recatPicker.ts";
 
-const choices = { Personal: ["Books", "Garden", "Toys"], Rental: ["Repairs", "Supplies"] };
+const offered = ["Clothing", "Groceries", "Home Supplies", "Pets", "Restaurants"];
+const past = (merchant: string, category: string) => ({ merchant, category });
 
-test("a category the picker does not offer is shown as what it is now, and cannot be sent", () => {
-  const v = pickerView(choices, { bucket: "Personal", category: "Old name" }, null);
-  assert.equal(v.bucket, "Personal");
-  assert.equal(v.category, "");
-  assert.equal(v.categoryHint, "Now: Old name, pick a new one");
-  assert.equal(v.canSend, false);
-  assert.equal(pickerView(choices, { bucket: "Personal", category: "" }, null).categoryHint, "Pick one");
+test("likely: this store's history first, then the most used, never the current one or one not offered", () => {
+  const rows = [past("Corner Market 12", "Groceries"), past("Corner Market 9", "Pets"), past("Corner Market 3", "Pets"),
+    past("Elsewhere", "Restaurants"), past("Elsewhere", "Restaurants"), past("Elsewhere", "Restaurants"), past("Elsewhere", "Not offered"), past("Shoe Place", "Clothing")];
+  assert.deepEqual(likely(offered, "Home Supplies", "Corner Market 44", rows), ["Pets", "Groceries", "Restaurants"]);
+  assert.deepEqual(likely(offered, "Pets", "Corner Market 44", rows), ["Groceries", "Restaurants", "Clothing"]);
+  assert.deepEqual(likely(offered, "Pets", "Corner Market", []), []);
 });
 
-test("an offered category starts selected, and sends only once it changes", () => {
-  const now = { bucket: "Personal", category: "Garden" };
-  const v = pickerView(choices, now, null);
-  assert.equal(v.category, "Garden");
-  assert.equal(v.categoryHint, "");
-  assert.equal(v.canSend, false);
-  assert.equal(pickerView(choices, now, { bucket: "Personal", category: "Garden" }).canSend, false);
-  assert.equal(pickerView(choices, now, { bucket: "Personal", category: "Books" }).canSend, true);
-});
-
-test("changing the bucket starts on Pick a category, not the first one", () => {
-  const now = { bucket: "Personal", category: "Garden" };
-  const v = pickerView(choices, now, { bucket: "Rental", category: "" });
-  assert.equal(v.category, "");
-  assert.equal(v.categoryHint, "Pick a category");
-  assert.equal(v.canSend, false);
-  assert.equal(pickerView(choices, now, { bucket: "Rental", category: "Supplies" }).canSend, true);
-  assert.equal(pickerView(choices, now, { bucket: "Personal", category: "" }).categoryHint, "Pick a category");   // and back again
-});
-
-test("a bucket the picker does not offer is not swapped for the first one", () => {
-  const v = pickerView(choices, { bucket: "Other", category: "Garden" }, null);
-  assert.deepEqual([v.bucket, v.category, v.bucketHint, v.categoryHint, v.canSend], ["", "", "Now: Other, pick a new one", "Pick a bucket first", false]);
-});
-
-test("no choices from the desk: nothing to send", () => {
-  assert.equal(pickerView(null, { bucket: "Personal", category: "Garden" }, { bucket: "Personal", category: "Books" }).canSend, false);
+test("byLatest: the project charged most recently comes first", () => {
+  const spent = [{ key: "a", rows: [{ date: "2026-01-05" }] }, { key: "b", rows: [{ date: "2026-12-01" }, { date: "2025-01-01" }] }];
+  assert.deepEqual(byLatest(["a", "c", "b", "d"], spent), ["b", "a", "c", "d"]);
 });

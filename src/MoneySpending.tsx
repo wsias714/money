@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import "./moneyScreens.css";
 import type { Charge, FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
+import { SpendMonth } from "./SpendMonth.tsx";
+import { spendMonths } from "./lib/spendView.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
 import { centsSaved, fmtFull, fmtK, LAYER_LABEL, shortDate, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
@@ -113,6 +115,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
   type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
   const [stack, setStack] = useState<Drill[]>(focusFlow === "rate" ? [{ k: "rate", name: "Savings rate" }] : focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
   const scrolls = useRef<number[]>([]);
+  const [view, setView] = useState<"month" | "year">("month"), [at, setAt] = useState(() => Math.max(0, spendMonths(m).length - 1));
   // Landed on a page from another tab: that tap's history step is the page's own, so one Back returns there.
   const [base] = useState(from && (focusCat || focusVendor || focusFlow) ? 1 : 0);
   useEffect(() => { if (!base && (focusCat || focusVendor || focusFlow)) window.history.pushState({ ...window.history.state, moDepth: 1 }, ""); }, [base, focusCat, focusVendor, focusFlow]);
@@ -169,7 +172,13 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       {sheet}
     </>;
   }
+  const hasMonths = spendMonths(m).length > 0;
   return <>
+    {hasMonths && <div className="mo-seg" role="group" aria-label="Month or year">
+      <button aria-pressed={view === "month"} onClick={() => setView("month")}>Month</button>
+      <button aria-pressed={view === "year"} onClick={() => setView("year")}>Year</button>
+    </div>}
+    {hasMonths && view === "month" ? <SpendMonth m={m} at={at} setAt={setAt} /> : <>
     <SpendPlan m={m} go={go} />
     <h2>Where the top line goes</h2>
     <Seg label="Period" value={per} set={setPer} opts={[["3m", "Last 3 months"], ["12m", "Last 12 months"]]} />
@@ -254,6 +263,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       </Sheet>}
     </>}
     </details>
+    </>}
     {sheet}
   </>;
 }

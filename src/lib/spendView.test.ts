@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthView, yearView, offPlan, comingUp, findMerchants, typicalMonths } from "./spendView.ts";
+import { monthView, yearView, offPlan, comingUp, findMerchants, typicalMonths , monthCategories } from "./spendView.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 // Every figure here is invented.
@@ -65,4 +65,15 @@ test("a loan paid on the 2nd is on plan that day, not a month ahead", () => {
   const got = yearView(file)!;
   assert.equal(got.categories[0].diff, 0);
   assert.deepEqual(offPlan(got.categories), []);
+});
+
+test("monthCategories: a month against the same month last year, or a budget, and no target before the data", () => {
+  const w = (ym: string, rows: Record<string, number>) => ({ from: `${ym}-01`, to: `${ym}-20`, rows: Object.entries(rows).map(([name, a]) => ({ name, a, rows: [] })) });
+  const prior = Array.from({ length: 12 }, (_, i) => w(`2025-${String(i + 1).padStart(2, "0")}`, { Food: 100, Toys: 40 }));
+  const m = { spend: { lines: [{ name: "Toys", key: "toys" }] }, savings_review: { composition: { months: { year: 2026, prior, current: [w("2026-01", { Food: 150 })] } } } } as never;
+  const now = monthCategories(m, 12, { toys: 120 })!;
+  assert.equal(now.open, true);
+  assert.deepEqual(now.categories.map((c) => [c.name, c.spent, c.target]), [["Food", 150, 100], ["Toys", 0, 10]]);
+  assert.equal(monthCategories(m, 0)!.target, null);
+  assert.equal(monthCategories(m, 99), null);
 });

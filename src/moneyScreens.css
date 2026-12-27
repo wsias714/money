@@ -107,3 +107,7 @@ details.more.pr-row > .row { margin-bottom: 10px; }
 .pr-charges .mo-row { padding-left: 0; padding-right: 0; }
 .pr-charges .mo-num { text-align: right; flex: none; }
 .pr-total { padding: 4px 0 6px; }
+
+.sp-step { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; font-family: var(--head); font-size: 17px; }
+.sp-step button { min-width: 44px; min-height: 44px; font-size: 22px; }
+.sp-step button:disabled { opacity: .3; }
