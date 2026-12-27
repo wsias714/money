@@ -9,7 +9,7 @@ import { arrivalPicks, cashPath, lowest, type PathRow } from "./lib/whereItGoes.
 import { applyWhatIf, isWhatIf, NO_WHATIF, spendStep, stepBuy, toggle, type WhatIf } from "./lib/whatIf.ts";
 import { Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { WhereItGoesCard } from "./WhereItGoes.tsx";
 import type { Sender } from "./Answer.tsx";
 import { axisMoney, fmtFull, fmtK, monthYear, niceTicks } from "./lib/moneyFormat.ts";
@@ -123,9 +123,9 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
     <div className="card mp-stay">
       <CashChart rows={rows} floor={m.floor} low={band && [rows[0].cash, ...band]} saved={trying ? cashPath(m, plan).slice(0, hz + 1).map((r) => r.cash) : undefined} />
       <div className="meta mp-key">{trying && <><span><i />What-if</span><span><i className="saved" />Your plan</span></>}<span><i className="floor" />{fmtK(m.floor)} floor</span>{band && <span><i className="band" />1-in-10 bad stretch</span>}</div>
-      <p className="mp-answer" role="status">{under > 0
+      <div className="mp-answer" role="status">{under > 0
         ? <><b className="bad">Cash falls to {fmtK(min.cash)} in {monthYear(min.month)}, {fmtK(under)} under your floor.</b> Nothing is safe to spend or invest.</>
-        : <><b>Cash is lowest in {monthYear(min.month)}: {fmtK(min.cash)}.</b> You could spend {fmtK(spare)} more and stay above your floor.{safe >= 1 ? <> Or leave your {fmtK(m.ceiling)} ceiling in checking and invest {fmtK(safe)}.</> : <> Nothing to invest yet.</>}</>}</p>
+        : <><b>Lowest: {monthYear(min.month)}, {fmtK(min.cash)}.</b> {fmtK(spare)} to spare.<Why>You could spend {fmtK(spare)} more and stay above your floor.{safe >= 1 ? <> Or leave your {fmtK(m.ceiling)} ceiling in checking and invest {fmtK(safe)}.</> : <> Nothing to invest yet.</>}</Why></>}</div>
     </div>
 
     <h2>Try a change<small>redraws the chart</small></h2>
@@ -159,7 +159,7 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
           <b className={r.checking < m.floor ? "bad" : ""}>{fmtK(r.checking)}{r.moved >= 50 && <small className="meta block">{fmtK(r.moved)} to brokerage</small>}</b>
         </button>; })}
       </div>
-      <p className="note">A month sends to the brokerage only what no later month needs. Money over your {fmtK(m.ceiling)} ceiling that a coming bill will use stays in checking.</p>
+      <Why>A month sends to the brokerage only what no later month needs. Money over your {fmtK(m.ceiling)} ceiling that a coming bill will use stays in checking.</Why>
     </Fold>
 
     {((m.pay_growth?.years.length ?? 0) > 0 || m.income.arrivals.length > 0) && <Fold title="Bonus, LTIP and pay by year">
@@ -175,7 +175,7 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
             <span>{fmtK(r.salary)}</span><span>{fmtK(r.bonus)}</span><span>{fmtK(r.ltip)}</span><b>{fmtK(r.total)}<small>{r.change == null ? "" : `${r.change >= 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}%`}</small></b>
           </div>)}
         </div>
-        <p className="note">Before tax, from the official pay grid on the desk. Change is against the prior year.</p>
+        <Why>Before tax, from the official pay grid on the desk. Change is against the prior year.</Why>
       </>}
     </Fold>}
     <p className="note">An estimate: the desk's forecast, less your plans.</p>

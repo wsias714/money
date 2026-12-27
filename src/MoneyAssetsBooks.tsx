@@ -7,6 +7,7 @@ import { ChargeLine } from "./SpendDrill.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 import type { Go } from "./Chrome.tsx";
 import { Sheet } from "./Chrome.tsx";
+import { Why } from "./Fold.tsx";
 
 const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-US", { month: "short" });
 
@@ -25,7 +26,7 @@ function BusinessSheet({ b, m, onClose, onGo }: { b: MoneyFile["businesses"][num
       <div className="card flush">{rows.map((r) => <button key={r.month} className="mo-step tap" onClick={() => { onClose(); onGo({ tab: "spending", flow: "flow", month: r.month }); }} aria-label={`${label(r.month)}: ${fmtFull(r.v)}. Open the month`}>
         <div className="mo-split"><span>{label(r.month)}</span><span className="mo-num">{fmtFull(r.v)}</span></div>
         <Bar value={r.v} max={max} label={`${label(r.month)} ${fmtFull(r.v)}`} /></button>)}</div></>}
-    <p className="note">{key === "ncpt" ? "Totals only: the practice's transactions stay in the NCPT accounting app." : "Defined by the AWT books: rent less costs, mortgage interest only, property tax spread over the year, capital items depreciated."}</p>
+    <Why>{key === "ncpt" ? "Totals only: the practice's transactions stay in the NCPT accounting app." : "Defined by the AWT books: rent less costs, mortgage interest only, property tax spread over the year, capital items depreciated."}</Why>
   </Sheet>;
 }
 
@@ -76,7 +77,7 @@ export function Books({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
                   <button className="lnk" onClick={() => open(`${mo.month} · Expenses`, monthRows(yr, mo.month, false))}>Expenses {fmtFull(mo.expenses)} ›</button></div>
               </div>)}
             </section>)}
-            <p className="note">Same figures as the desk's rental books: mortgage interest without principal, property tax and capital costs spread by month.</p>
+            <Why>Same figures as the desk's rental books: mortgage interest without principal, property tax and capital costs spread by month.</Why>
           </div>
           {rentalDetail && <Sheet title={rentalDetail.title} onClose={() => setRentalDetail(null)}>
             <div className="card flush">

@@ -12,6 +12,7 @@ import { Bar } from "./MoneyOverview.tsx";
 import type { AssetsCtx } from "./MoneyAssetsDrill.tsx";
 import { LineChart, Row, Seg, fmtFull, fmtK, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 import { closesLabel, monthLabel } from "./lib/moneyAssets.ts";
+import { Why } from "./Fold.tsx";
 
 export type Lens = "acct" | "fund" | "type";
 const OLD_DAYS = 45;
@@ -86,7 +87,7 @@ export function InvestView({ A, lens, setLens, span, setSpan, go, plan, setPlan 
       <button className="as-grid three total" onClick={() => open("market")}><span>All investments</span><span>{fmtK(total)}</span>
         <span className={tone(gainTotal)}>{sk(gainTotal)}{lens === "acct" ? <small>{spc(p.ret)}</small> : null}</span><span>{total > 0 && allEarn > 0 ? pc(allEarn / total) : "–"}</span></button>
     </div>
-    {short && lens !== "acct" && <p className="note">Holding-level history starts in {monthLabel(hist.slice(0, 7))}, so these gains cover the time since then until a full year is on file.</p>}
+    {short && lens !== "acct" && <Why>Holding-level history starts in {monthLabel(hist.slice(0, 7))}, so these gains cover the time since then until a full year is on file.</Why>}
 
     {plan && <MoneyMix m={m} plan={plan} setPlan={setPlan} />}
 
@@ -111,6 +112,6 @@ export function InvestView({ A, lens, setLens, span, setSpan, go, plan, setPlan 
     {(inv.managers?.length ?? 0) > 0 && <><h2>By fund company</h2><Plain rows={inv.managers!.map((x) => ({ name: x.name, value: x.value }))} total={(inv.groups ?? []).reduce((s, g) => s + g.value, 0) || inv.total} /></>}
     {checks.length > 0 && <details className="more" id="notes"><summary>Notes from the desk ({checks.length})</summary>
       <div className="card flush">{checks.map((c, i) =><div className="mo-ins" key={`${c.kind}-${i}`}><span className="tx">{c.text}</span></div>)}</div></details>}
-    <p className="note">Same figures as the desk's Investments tab{inv.as_of ? `, holdings as of ${shortDate(inv.as_of)}` : ""}. Statement-based accounts (the NCPT 401(k) and the RSUs) are only as current as their last statement.</p>
+    <Why>Same figures as the desk's Investments tab{inv.as_of ? `, holdings as of ${shortDate(inv.as_of)}` : ""}. Statement-based accounts (the NCPT 401(k) and the RSUs) are only as current as their last statement.</Why>
   </>;
 }

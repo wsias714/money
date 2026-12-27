@@ -7,7 +7,7 @@ import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import { fmtFull } from "./lib/moneyFormat.ts";
 import { fmtK } from "./lib/moneyEngine.ts";
 import { Sheet } from "./Chrome.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { NumField } from "./MoneyAssumptions.tsx";
 
 type Props = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void };
@@ -62,7 +62,7 @@ export default function MoneyTaxLevers({ m, plan, setPlan }: Props) {
         <div className="mo-split"><span>{fmtFull(r.extra)} more</span><span><b className="mo-num">{fmtFull(r.tax)}</b> <small>{(r.rate * 100).toFixed(0)}¢ a dollar</small></span></div>
         {r.watch && <div className="meta">{r.watch}</div>}
       </div>)}</div>
-      <p className="note">Federal, California, payroll and investment tax together, on top of this year's estimate. The cost climbs once the state tax cap, the business deduction and the child credit start to shrink.</p>
+      <Why>Federal, California, payroll and investment tax together, on top of this year's estimate. The cost climbs once the state tax cap, the business deduction and the child credit start to shrink.</Why>
     </Fold>}
     {t.assumptions && t.assumptions.length > 0 && <Fold title="What the estimate assumes" sub={refresh > 0 ? `${refresh} to refresh` : undefined}>
       <div className="card flush">{t.assumptions.map((a) => <button className="mo-step tap" key={a.id} onClick={() => setOpen(a.id)} aria-label={`${a.label}: ${a.value}. Open`}>

@@ -4,6 +4,7 @@ import { milestones, monthLabel, OWED, projCols, projDebt, projGroups, resetMont
 import { yearEnds } from "./lib/moneyNetWorth.ts";
 import type { AssetsCtx, ScenKey } from "./MoneyAssetsDrill.tsx";
 import { LineChart, Row, Seg, fmtFull, fmtK, pc, sk } from "./MoneyAssetsParts.tsx";
+import { Why } from "./Fold.tsx";
 
 const CASES: [ScenKey, string][] = [["cautious", "Cautious"], ["base", "Base"], ["strong", "Strong"]];
 
@@ -70,6 +71,6 @@ export function ProjectView({ A, scen, setScen, withPlans, setWithPlans, delta }
       {(path.owed_now ?? 0) > 0 && <Row title="Pay owed to you" sub="counted until it lands, then it is cash" value={fmtFull(path.owed_now ?? 0)} onClick={() => open(`group:${OWED}`)} />}
     </div>
     <div className="card">{(m.balance_sheet.notes ?? []).map((n, i) => <p className="note nw-note" key={i}>{n}</p>)}</div>
-    <p className="note">An estimate from today's balances and the desk's cash forecast, not a promise. {tot.change != null ? `Over the last year net worth moved ${sk(tot.change)}.` : ""}</p>
+    <Why>An estimate from today's balances and the desk's cash forecast, not a promise. {tot.change != null ? `Over the last year net worth moved ${sk(tot.change)}.` : ""}</Why>
   </>;
 }

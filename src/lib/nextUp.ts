@@ -15,6 +15,9 @@ const AHEAD = { todo: 30, other: 14 };
 export const LARGE = 500;
 const OFTEN = new Set(["weekly", "biweekly", "monthly"]);
 
+/** A plan line's name without its working notes: what is in brackets, and after the first colon or semicolon. */
+export const shortLabel = (label: string): string => label.replace(/\s*\([^)]*\)?/g, "").split(/[;:](?:\s|$)/)[0].trim() || label;
+
 export function nextUp(m: MoneyFile, today: string): Next[] {
   const soon = (date: string, days: number) => { const n = daysLeft(date, today); return n >= 0 && n <= days; };
   const out: Next[] = [];
@@ -30,7 +33,7 @@ export function nextUp(m: MoneyFile, today: string): Next[] {
   }
   for (const p of m.project_plans ?? []) if (p.status === "active") p.lines.forEach((x, i) => {
     if (x.in || x.remaining <= 0 || !(x.late || soon(x.date, AHEAD.other))) return;
-    out.push({ k: "plan", key: `plan-${p.id}-${i}`, date: x.date, title: `${p.name}: ${x.label}`, amount: x.remaining, late: x.late });
+    out.push({ k: "plan", key: `plan-${p.id}-${i}`, date: x.date, title: `${p.name}: ${shortLabel(x.label)}`, amount: x.remaining, late: x.late });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

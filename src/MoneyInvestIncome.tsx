@@ -11,6 +11,7 @@ import { monthLabel } from "./lib/moneyEngine.ts";
 import { monthName } from "./lib/moneyCharges.ts";
 import { lumpyMonth } from "./lib/moneyFlow.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { Why } from "./Fold.tsx";
 
 const KINDS: [TaxKind, string, string, string][] = [
   ["taxable", "Taxable accounts", "fl-inv-t", "Taxed this year, paid or reinvested. The tax plan expects some of it."],
@@ -62,7 +63,7 @@ function DetailSheet({ d, onClose, go }: { d: Detail; onClose: () => void; go?: 
     <div className="card flush">{months.map((mo, i) => <div className="mo-step" key={mo}>
       <div className="mo-split"><span>{monthName(mo)}</span><span className="mo-num">{fmtFull(d.series[i] ?? 0)}</span></div>
       <Bar value={d.series[i] ?? 0} max={max} label={`${monthName(mo)} ${fmtFull(d.series[i] ?? 0)}`} /></div>)}</div>
-    <p className="note">{d.sub} {q[3]}</p>
+    <Why>{d.sub} {q[3]}</Why>
     {go && <button className="lnk" onClick={() => { onClose(); go({ tab: "assets", view: "inv" }); }}>Open Assets ›</button>}
   </Sheet>;
 }
@@ -103,7 +104,7 @@ export function InvestIncomePage({ m, go }: { m: MoneyFile; go?: (g: Go) => void
 
     {tp && <div className="card"><div className="mo-split"><span>Taxable payouts, last 12 months</span><b className="mo-num">{fmtFull(tp.taxable_t12)}</b></div>
       <div className="mo-split"><span>The tax plan assumes, interest and dividends</span><b className="mo-num">{fmtFull(tp.assumed)}</b></div>
-      <p className="note">The assumption comes from the filed 2025 return. {tp.taxable_t12 < tp.assumed * 0.85 ? "The ledger's payouts run lower, so the plan is cautious here." : tp.taxable_t12 > tp.assumed * 1.15 ? "The ledger's payouts run higher; the plan may be light." : "The two are close."} <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "tax" })}>Tax room ›</button></p></div>}
+      <Why>The assumption comes from the filed 2025 return. {tp.taxable_t12 < tp.assumed * 0.85 ? "The ledger's payouts run lower, so the plan is cautious here." : tp.taxable_t12 > tp.assumed * 1.15 ? "The ledger's payouts run higher; the plan may be light." : "The two are close."} <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "tax" })}>Tax room ›</button></Why></div>}
 
     <h2>By account<small>tap one</small></h2>
     <div className="card flush">{ii.accounts.map((a) => <button key={`${a.kind}-${a.n}`} className="mo-row tap" aria-label={`${a.kind} ${a.n}: paid ${fmtFull(a.t12)}. Open`}
@@ -115,7 +116,7 @@ export function InvestIncomePage({ m, go }: { m: MoneyFile; go?: (g: Go) => void
       onClick={() => setDet({ title: f.fund, sub: "Everything this fund paid, across the accounts that hold it.", series: f.series, tax: f.tax, share: f.t12 / total, ii })}>
       <span className="mo-split"><span className="t">{f.fund}<span className="meta"> {KINDS.find((k) => k[0] === f.tax)![1]}</span></span><span className="mo-num">{fmtK(f.t12)}</span></span></button>)}</div>
 
-    <p className="note">{ii.basis} It is not added to household income or to the net worth forecast: the forecast's investment return already includes it, and most of it never reaches the bank.</p>
+    <Why>{ii.basis} It is not added to household income or to the net worth forecast: the forecast's investment return already includes it, and most of it never reaches the bank.</Why>
     {det && <DetailSheet d={det} onClose={() => setDet(null)} go={go} />}
   </>;
 }

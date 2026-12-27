@@ -3,6 +3,7 @@ import type { Payload } from "./lib/inbox.ts";
 import { moneyTaxDoc } from "./lib/inbox.ts";
 import type { TaxDocs } from "./lib/moneyTypes.ts";
 import { shrinkPhoto } from "./lib/photo.ts";
+import { Why } from "./Fold.tsx";
 
 export type DocSender = (p: Payload, file: Blob) => Promise<string>;
 
@@ -61,8 +62,8 @@ export function MoneyTaxDocs({ docs, send, can }: { docs: TaxDocs; send: DocSend
           {docs.choices.filter((c) => !y.docs.some((d) => d.key === c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select></label>
     </div>}
-    <p className="meta">The desk reads this folder. A file you drop into {y.folder} in Dropbox shows here after the next refresh, and an upload from here lands in the same folder.
-      {y.other.length > 0 ? ` Also in the folder: ${y.other.length} other file${y.other.length === 1 ? "" : "s"}.` : ""}{!y.exists ? " The folder is created with the first upload." : ""}</p>
+    <Why>The desk reads this folder. A file you drop into {y.folder} in Dropbox shows here after the next refresh, and an upload from here lands in the same folder.
+      {y.other.length > 0 ? ` Also in the folder: ${y.other.length} other file${y.other.length === 1 ? "" : "s"}.` : ""}{!y.exists ? " The folder is created with the first upload." : ""}</Why>
     {msg && <div className={`meta ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</div>}
     {!can && <div className="meta">Connect Dropbox in Settings to add documents.</div>}
   </>;

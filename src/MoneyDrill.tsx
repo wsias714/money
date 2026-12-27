@@ -10,6 +10,7 @@ import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
 import { amountText, chargeCount, deskMonth, refundNote, groupByMonth, mixKey, mixOf, mon3, monthName, monthsThrough, needCharges, seriesOf, vendorCharges, vendorsOf } from "./lib/moneyCharges.ts";
 import type { VendorRow } from "./lib/moneyCharges.ts";
+import { Why } from "./Fold.tsx";
 
 /** Category and vendor pages for Spending (Wade 12-08: a normal scrolling page, not a pop-up). Everything is worked out from spend.charges. */
 
@@ -54,7 +55,7 @@ function Mix({ charges, months, sel, setSel }: { charges: Charge[]; months: stri
         <span className="mo-mixbar"><i data-w={Math.max(1, Math.round((r.share / top) * 100))} /></span>
       </button>;
     })}</div>
-    {charges.some((c) => c.m) && <p className="note">Amazon charges are sorted by what was in the order (read from the order emails and your export), not by the ledger category.</p>}
+    {charges.some((c) => c.m) && <Why>Amazon charges are sorted by what was in the order (read from the order emails and your export), not by the ledger category.</Why>}
     {sel && <p className="note"><button className="chip" onClick={() => setSel(null)}>Showing only {sel} ×</button> Month bars, vendors and charges below are narrowed to it.</p>}
   </>;
 }
@@ -163,9 +164,9 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
       <ChargeHistory charges={charges} filterable open={pick} title={(c) => shopName(c.v).name} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
       <div className="card flush">{oldCharges.map((r) => <ChargeLine key={r.id} c={{ d: r.date, a: -(r.amount ?? 0), v: r.merchant, i: r.id }} />)}</div></>}
-    {!l && <p className="note">Needs is everything outside the ten spending lines. The premium-food share of groceries is counted in its own line.</p>}
-    {key === "premium_food" && <p className="note">This is an assumed share of groceries, so it has no charges of its own.</p>}
-    <p className="note">NCPT and the nanny are left out. A refund comes off the charge it paid back; money back that matches no charge is listed with a plus sign. Tap a charge to recategorize it, put it in a group or leave a note.</p>
+    {!l && <Why>Needs is everything outside the ten spending lines. The premium-food share of groceries is counted in its own line.</Why>}
+    {key === "premium_food" && <Why>This is an assumed share of groceries, so it has no charges of its own.</Why>}
+    <Why>NCPT and the nanny are left out. A refund comes off the charge it paid back; money back that matches no charge is listed with a plus sign. Tap a charge to recategorize it, put it in a group or leave a note.</Why>
   </>;
 }
 
@@ -206,6 +207,6 @@ export function VendorPage({ m, name, vt, openCat, openCharge, month, data, send
     {have && <><h2>All charges<span className="meta"> {chargeCount(charges)}, newest first</span></h2>
       <ChargeHistory charges={charges} open={pick} title={(c) => shortDate(c.d)} meta={(c) => `${byLine.length > 1 ? ` · ${lineName(m, c.k)}` : ""}${tagOf(data, c)}`} /></>}
     {!have && <p className="note">The desk's charge list is not in this copy yet; it arrives with the next update.</p>}
-    <p className="note">Money out across every spending line. NCPT and the nanny are left out. Tap a charge to recategorize it, put it in a group or leave a note.</p>
+    <Why>Money out across every spending line. NCPT and the nanny are left out. Tap a charge to recategorize it, put it in a group or leave a note.</Why>
   </>;
 }

@@ -19,6 +19,7 @@ import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
 import MoneySheetRules from "./MoneySheetRules.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
+import { Why } from "./Fold.tsx";
 
 const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
@@ -258,7 +259,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
         {i === 1 && group.length > 1 && <button className="btn rv-all" onClick={() => fine(group, `${group.length} charges marked fine.`)}>These {group.length} look fine</button>}
         {group.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${shopName(c.items[0].merchant).name}.`)} />)}
       </Fragment>)}
-      <p className="note">Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price rise or a fee is always asked, one at a time.</p>
+      <Why>Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price rise or a fee is always asked, one at a time.</Why>
     </>}
 
     {list && <>
@@ -313,7 +314,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
 
     {seg === "rules" && <>
       <h2>Made on this phone</h2>
-      <p className="note">Rules you made with "Also use this for this merchant". Removing one stops it sorting future charges and puts back the charges it changed. Charges you changed by hand stay as you set them.</p>
+      <Why>Rules you made with "Also use this for this merchant". Removing one stops it sorting future charges and puts back the charges it changed. Charges you changed by hand stay as you set them.</Why>
       {rules.length === 0 ? <div className="meta">No rules yet. Change a category and tick "Also use this for this merchant" to make one.</div>
         : <div className="card">{rules.map((r) => <div className="mo-step" key={r.key}>
           <div className="mo-split"><span><b>{r.key}</b><span className="meta block">{r.bucket} / {r.category} · made {shortDate(r.made)} · changed {r.changed} charge{r.changed === 1 ? "" : "s"}</span></span>

@@ -5,7 +5,7 @@ import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import { allocationFlags, allocGroups, assume } from "./lib/moneyEngine.ts";
 import { fmtK } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 
 export default function MoneyMix({ m, plan, setPlan }: { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void }) {
   const [edit, setEdit] = useState(false);
@@ -30,6 +30,6 @@ export default function MoneyMix({ m, plan, setPlan }: { m: MoneyFile; plan: Pla
     {flags.length > 0 && <Fold title="Off target or in cash" sub={`${flags.length}`}><div className="card">{flags.map((f) => <div className="mo-step" key={f.id}>{f.text}</div>)}</div></Fold>}
     <button className="wide" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? "Done" : "Edit targets"}</button>
     {groups.length > 0 && <Fold title="By class" sub={`${cls.length} classes`}><div className="card">{cls.map(row)}</div></Fold>}
-    <p className="note">Flagged at {a.drift} points off target, or {a.cash}% or more of an account in cash. Change those in Settings.</p>
+    <Why>Flagged at {a.drift} points off target, or {a.cash}% or more of an account in cash. Change those in Settings.</Why>
   </section>;
 }

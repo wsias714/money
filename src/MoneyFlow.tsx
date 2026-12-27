@@ -12,6 +12,7 @@ import { monthName } from "./lib/moneyCharges.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { flowMonths, incomeOutlook, lineTotals, spanIdx, sumFlow } from "./lib/moneyFlow.ts";
 import type { FlowMonth, OutlookRow } from "./lib/moneyFlow.ts";
+import { Why } from "./Fold.tsx";
 
 const INCOME: [keyof FlowMonth, string, string][] = [["pay", "Regular pay", "fl-pay"], ["extra", "Extra pay", "fl-extra"], ["ncpt", "NCPT pay-out", "fl-ncpt"], ["awt", "AWT rental", "fl-awt"]];
 const OUT: [string, string, string][] = [["taxes", "Taxes", "fl-tax"], ["needs", "Needs", "fl-needs"], ["up", "Upgrades", "fl-up"], ["rich", "Enriching", "fl-rich"], ["fun", "Fun", "fl-fun"], ["kept", "Kept", "fl-kept"]];
@@ -78,7 +79,7 @@ function OutlookSheet({ row, onClose }: { row: OutlookRow; onClose: () => void }
       <div className="mo-row"><span className="t">{row.label}<span className="meta"> before tax</span></span><b className="mo-num">{fmtFull(row.value)}</b></div>
       {(row.arrivals ?? []).map((a) => <div className="mo-row" key={a.month}><span className="t">{monthName(a.month)}<span className="meta"> after tax</span></span><span className="mo-num">{fmtFull(a.net)}</span></div>)}
     </div>
-    <p className="note">{row.note[0].toUpperCase() + row.note.slice(1)}. {row.arrivals?.length ? "These come from the forecast's drivers (Admin on the desk) and move with the company's performance." : "Nothing here is a promise; it is today's rate carried forward."}</p>
+    <Why>{row.note[0].toUpperCase() + row.note.slice(1)}. {row.arrivals?.length ? "These come from the forecast's drivers (Admin on the desk) and move with the company's performance." : "Nothing here is a promise; it is today's rate carried forward."}</Why>
   </Sheet>;
 }
 
@@ -117,7 +118,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
     <div className="card flush"><FlowChart rows={rows} sel={only} onPick={(mo) => setOnly(only === mo ? null : mo)} />
       <div className="fl-key" aria-hidden="true">{INCOME.map(([, l, c]) => <span key={l}><i className={`fl-sw ${c}`} />{l}</span>)}</div>
       <div className="fl-key" aria-hidden="true">{OUT.map(([, l, c]) => <span key={l}><i className={`fl-sw ${c}`} />{l}</span>)}</div>
-      <p className="note fl-cap">Left column: income. Right column: taxes, needs, choices and what was kept. Tap a month to look at only that month.</p></div>
+      <Why>Left column: income. Right column: taxes, needs, choices and what was kept. Tap a month to look at only that month.</Why></div>
 
     <h2>Where it came from<small>{period}{per}</small></h2>
     <div className="card flush">{INCOME.map(([key, label, cls]) => {
@@ -155,7 +156,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
         <div className="mo-split"><span><i className="fl-sw fl-kept" />Kept<span className="meta"> saved from regular and extra pay</span></span><span className={`mo-num ${kept < 0 ? "down" : ""}`}>{fmtK(v(kept))} <small>{pct(kept)}</small></span></div>
         <Bar value={Math.max(0, kept)} max={t.gross} tone="ok" label={`Kept ${pct(kept)} of income`} /></button>
     </div>
-    <p className="note">Needs against choices: of {fmtK(spend)} spent in {period}, {spend > 0 ? Math.round((t.needs / spend) * 100) : 0}% was needs and {spend > 0 ? Math.round((choices / spend) * 100) : 0}% choices. Choices are the ten spending lines; everything else is a need.</p>
+    <Why>Needs against choices: of {fmtK(spend)} spent in {period}, {spend > 0 ? Math.round((t.needs / spend) * 100) : 0}% was needs and {spend > 0 ? Math.round((choices / spend) * 100) : 0}% choices. Choices are the ten spending lines; everything else is a need.</Why>
 
     <h2>Income, next 12 months<small>{monthLabel(outlook.from)} to {monthLabel(outlook.to)}, before tax, an estimate</small></h2>
     <div className="card flush">{outlook.rows.map((r) => <button key={r.key} className="mo-row tap" onClick={() => setLook(r)} aria-label={`${r.label}: ${fmtFull(r.value)}. Open`}>
@@ -163,7 +164,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
       <div className="mo-row"><span className="t">Income before tax</span><b className="mo-num">{fmtK(outlook.gross)}</b></div>
       {ii && <button className="mo-row tap" onClick={openInvest}><span className="mo-split"><span className="t">Investment income<span className="meta"> reinvested, not in the total</span></span><span className="mo-num">{fmtK(ii.next12.all)}</span></span></button>}
     </div>
-    <p className="note">Built from what the desk already holds: today's regular month, the bonus and LTIP its forecast schedules, and NCPT and AWT repeating their last 12 months. Taxes and spending for the same months are in Plan.</p>
+    <Why>Built from what the desk already holds: today's regular month, the bonus and LTIP its forecast schedules, and NCPT and AWT repeating their last 12 months. Taxes and spending for the same months are in Plan.</Why>
 
     {src && <SourceSheet what={src} rows={rows} idx={idx} months={m.monthly ?? []} onClose={() => setSrc(null)} openMonth={(mo) => setOnly(mo)} />}
     {look && <OutlookSheet row={look} onClose={() => setLook(null)} />}
@@ -178,6 +179,6 @@ export function FlowCard({ m, open }: { m: MoneyFile; open: (month?: string) => 
     <h2>Income and outflows<button className="lnk" onClick={() => open()}>Open</button></h2>
     <div className="card flush"><FlowChart rows={rows} onPick={(mo) => open(mo)} />
       <div className="fl-key" aria-hidden="true">{INCOME.map(([, l, c]) => <span key={l}><i className={`fl-sw ${c}`} />{l}</span>)}</div>
-      <p className="note fl-cap">Each month: income on the left, taxes, needs, choices and what was kept on the right. Tap a month, or open the page for income sources, needs against choices and the next 12 months.</p></div>
+      <Why>Each month: income on the left, taxes, needs, choices and what was kept on the right. Tap a month, or open the page for income sources, needs against choices and the next 12 months.</Why></div>
   </>;
 }

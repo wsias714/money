@@ -8,7 +8,7 @@ import { StepTick, WhereItGoesCard } from "./WhereItGoes.tsx";
 import type { Sender } from "./Answer.tsx";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { Sheet } from "./Chrome.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 
 const STATE: Record<DeferralRow["state"], [string, string]> = { do: ["warn", "Do this"], optional: ["info", "Your call"], later: ["info", "Can wait"], done: ["ok", "Done"] };
@@ -29,7 +29,7 @@ export default function MoneyDeferrals({ list, m, plan, send, can }: { list: Def
   </button>;
   return <>
     <h2>To do<small>as of {shortDate(list.as_of)}</small></h2>
-    {list.note && <p className="note">{list.note}</p>}
+    {list.note && <Why>{list.note}</Why>}
     {g.open.map(([due, rows]) => { const n = daysLeft(due, today); return <div key={due}>
       <div className="mp-due"><b>By {shortDate(due)}{due.slice(0, 4) === String(list.year) ? "" : `, ${due.slice(0, 4)}`}</b>
         <span className={`chip ${n <= 7 ? "bad" : n <= 30 ? "warn" : "info"}`}>{dueWords(due, today)}</span></div>

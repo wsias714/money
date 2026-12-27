@@ -12,7 +12,7 @@ import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import MoneyDeferrals from "./MoneyDeferrals.tsx";
 import { WhereItGoesCard } from "./WhereItGoes.tsx";
 import Outlook from "./MoneyOutlook.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { NO_WHATIF } from "./lib/whatIf.ts";
 import { planView, type PlanView } from "./lib/goTo.ts";
 import { savingsWindow } from "./lib/homeView.ts";
@@ -65,7 +65,7 @@ function HowSheet({ m, shown, plan, onClose, go }: { m: MoneyFile; shown: MoneyF
       <tbody>{rows.map(([name, f, kind]) => <tr key={name} className={kind}><td>{name}</td>{years.map((c) => <td key={c.label}>{fmtK(f(c))}</td>)}</tr>)}</tbody>
       <tfoot><tr><td>Over (negative is short)</td>{years.map((c) => <td key={c.label}>{fmtK(c.y.left)}</td>)}</tr></tfoot>
     </table>
-    {whole && <p className="note">Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : source === "carried" ? `the practice's ${shown.year.parts?.ncpt_plan_from ?? "last"} plan, repeated unchanged until it publishes one for ${shown.year.label}` : "a placeholder forecast: NCPT has not published a plan for it"}.</p>}
+    {whole && <Why>Each amount counts in the year it is paid. Taxes are the desk's estimate for the year. {shown.year.label} NCPT pay is {source === "plan" ? "the practice's own plan" : source === "carried" ? `the practice's ${shown.year.parts?.ncpt_plan_from ?? "last"} plan, repeated unchanged until it publishes one for ${shown.year.label}` : "a placeholder forecast: NCPT has not published a plan for it"}.</Why>}
     {go && <div className="row"><button onClick={() => go({ tab: "spending" })}>Spending ›</button><button onClick={() => go({ tab: "assets", view: "bs" })}>NCPT and AWT ›</button></div>}
     <h2>Project payments in {shown.year.label}</h2>
     <div className="card">
@@ -86,7 +86,7 @@ function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}{y.projects > 0 && (y.items ? `, ${fmtK(y.projects)} of it project payments` : " in project payments")}</small><small>budget {fmtK(y.budget)}</small></div>
       {!m.year.parts && (cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, {cur.month.startsWith(m.year.label) ? "in the year and in cash" : "in cash"}.</div>}
-      <div className="meta">{m.year.parts ? "All pay in the year it lands: salary, the March LTIP, the December 31 cash bonus, NCPT and AWT." : "Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning."}{oneOff > 0 && <> {fmtK(oneOff)} after tax is due in {m.year.label}. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</div>
+      <Why>{m.year.parts ? "All pay in the year it lands: salary, the March LTIP, the December 31 cash bonus, NCPT and AWT." : "Built on your regular pay, third paychecks included. Bonus and LTIP are forecasting, not planning."}{oneOff > 0 && <> {fmtK(oneOff)} after tax is due in {m.year.label}. <button className="lnk" onClick={() => go?.({ tab: "plan", sub: "out" })}>See it in Outlook</button></>}</Why>
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings target, of total compensation</span><span className="mp-ctl">
@@ -282,7 +282,7 @@ function Tax({ m, plan, setPlan, go, send, can, canTick }: P) {
         <div className="mp-line"><span>Tax postponed, about</span><b>{fmtK(d.taxPostponed)}</b></div>
         <div className="mp-line"><span>Less cash that year, about</span><b>{fmtK(d.cashLower)}</b></div>
       </div>
-      <p className="note">A what-if only: it does not change the forecast. Elections close ahead of the pay.</p>
+      <Why>A what-if only: it does not change the forecast. Elections close ahead of the pay.</Why>
     </Fold>
     {room && <Sheet title={room.label} onClose={() => setRoom(null)}>
       <div className="card flush">
@@ -291,7 +291,7 @@ function Tax({ m, plan, setPlan, go, send, can, canTick }: P) {
         <div className="mo-row"><span className="t">Room still open</span><b className="mo-num">{fmtFull(room.open)}</b></div>
       </div>
       {room.note && <p className="note">{room.note}</p>}
-      <p className="note">Contributions the desk has seen in the ledger count as put in. Money for a year can often still go in until the tax deadline, so check the account's own rules before relying on the open room.</p>
+      <Why>Contributions the desk has seen in the ledger count as put in. Money for a year can often still go in until the tax deadline, so check the account's own rules before relying on the open room.</Why>
       <div className="row"><button onClick={() => { setRoom(null); go?.({ tab: "assets", view: "inv" }); }}>Open Assets ›</button><button onClick={() => { setRoom(null); go?.({ tab: "assets", view: "bs" }); }}>Balance sheet ›</button></div>
     </Sheet>}
   </>;

@@ -9,6 +9,7 @@ import type { Category, Upcoming } from "./lib/spendView.ts";
 import { CategorySheet, Charges } from "./SpendDrill.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { Why } from "./Fold.tsx";
 
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${fmtK(Math.abs(v))}`;
 const when = (d: string) => (d.length === 7 ? new Date(`${d}-01T00:00:00`).toLocaleDateString("en-US", { month: "short" }) : shortDate(d));
@@ -43,7 +44,7 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
     {off.length > 0 && <>
       <h2>Off plan<small>tap for the charges</small></h2>
       <div className="card flush">{off.slice(0, 5).map((c) => <button className="mo-row tap" key={c.name} onClick={() => setCat(c.name)}>
-        <span className="mo-split"><span className="mo-who"><span className="t">{c.name}</span><span className="meta">last 30 days {fmtK(c.last30)}, a planned month {fmtK(c.target / 12)}</span></span><span className={`chip ${c.diff > 0 ? "warn" : "ok"}`}>year {signed(c.diff)}</span></span>
+        <span className="mo-split"><span className="mo-who"><span className="t">{c.name}</span><span className="meta">30 days {fmtK(c.last30)} · plan {fmtK(c.target / 12)}</span></span><span className={`chip ${c.diff > 0 ? "warn" : "ok"}`}>year {signed(c.diff)}</span></span>
       </button>)}</div>
     </>}
 
@@ -72,7 +73,7 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
         <div className="mo-row"><span className="t">Expected by {shortDate(view.through)}</span><span className="mo-num">{fmtFull(sel.expected)}</span></div>
         <div className="mo-row"><span className="t">Plan for the year</span><span className="mo-num">{fmtFull(sel.target)}</span></div>
       </div>
-      <p className="note">{sel.source === "budget" ? "The plan is the budget you set in Plan." : sel.source === "usual payment" ? `The plan is the usual monthly payment at the end of ${view.year - 1}, twelve times.` : `The plan is what you spent in ${view.year - 1}${sel.oneOff >= 1 ? `, with a one-off ${fmtK(sel.oneOff)} left out` : ""}.`}</p>
+      <Why>{sel.source === "budget" ? "The plan is the budget you set in Plan." : sel.source === "usual payment" ? `The plan is the usual monthly payment at the end of ${view.year - 1}, twelve times.` : `The plan is what you spent in ${view.year - 1}${sel.oneOff >= 1 ? `, with a one-off ${fmtK(sel.oneOff)} left out` : ""}.`}</Why>
       {m.spend.lines.some((l) => l.name === sel.name) && <button className="wide" onClick={() => go?.({ tab: "plan", sub: "bal" })}>Set a budget in Plan ›</button>}
     </CategorySheet>}
     {item && <Sheet title={item.name} onClose={() => setItem(null)}>

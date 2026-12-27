@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextUp } from "./nextUp.ts";
+import { nextUp, shortLabel } from "./nextUp.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 const file = (over: Record<string, unknown>) => ({ bills: [], recurring: [], project_plans: [], tax: {}, ...over }) as unknown as MoneyFile;
@@ -27,4 +27,10 @@ test("plan payments: due soon or late, soonest first, money in left out", () => 
     line("second", "2027-01-02"), line("late", "2026-11-01", { late: true }), line("in", "2027-01-01", { in: true }), line("far", "2027-03-01"),
   ] }, { id: "q", name: "Idea", status: "idea", lines: [line("x", "2026-12-28")] }] });
   assert.deepEqual(nextUp(m, "2026-12-26").map((x) => x.title), ["Deck: late", "Deck: second", "tax"]);
+});
+
+test("a plan line's title drops its working notes", () => {
+  assert.equal(shortLabel("Contractor balance (Acme; schedule not seen, $2.50 assumed)"), "Contractor balance");
+  assert.equal(shortLabel("Send $5 a child by Mon 12-28 (cutoff 12-31, 5 PM Pacific)"), "Send $5 a child by Mon 12-28");
+  assert.equal(shortLabel("Deposit; balance later"), "Deposit");
 });

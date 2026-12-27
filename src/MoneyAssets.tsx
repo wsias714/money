@@ -17,7 +17,7 @@ import { Books } from "./MoneyAssetsBooks.tsx";
 import { ProjectView } from "./MoneyAssetsProject.tsx";
 import { axisMoney } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { catClass } from "./lib/catColor.ts";
 import { Chg, Row, Seg, ShareBar, Spark, fmtFull, fmtK, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 
@@ -118,7 +118,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
           <Chg d={l.prior == null ? null : l.value - l.prior} pct={l.prior != null && l.prior > 0 ? (l.value - l.prior) / l.prior : null} debt /><span>{l.rate == null ? "–" : pc(l.rate, 2)}</span></button>)}
         <button className="as-grid three total" onClick={() => open("owed")}><span>Total owed</span><span>{fmtK(tot.owed)}</span><Chg d={tot.owedChange} pct={null} debt /><span>{ev.interest > 0 && tot.owed > 0 ? pc(ev.interest / tot.owed, 2) : "–"}</span></button>
       </div>
-      {cardsDebt.length > 0 && <p className="note">Credit cards are paid in full each month, so they carry no interest.</p>}
+      {cardsDebt.length > 0 && <Why>Credit cards are paid in full each month, so they carry no interest.</Why>}
       {lines.some((l) => l.method) && <div className="card flush"><Row title="Check every line" sub="where each figure comes from and what it assumes" value="" onClick={() => open("sources")} /></div>}
       </Fold>
 
@@ -138,7 +138,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
         <Row title="Loans charge" sub="interest, next 12 months" value={`−${fmtFull(ev.interest)}`} onClick={() => open("interest")} />
         <Row title={<b>Paid less charged</b>} value={<b>{sf(ev.gap)}</b>} valueTone={tone(ev.gap)} onClick={() => open("gap")} />
       </div>
-      {ev.unknown > 0 && <p className="note">{ev.unknown} account{ev.unknown === 1 ? " has" : "s have"} no figure for what {ev.unknown === 1 ? "it" : "they"} paid, so the total is a floor.</p>}
+      {ev.unknown > 0 && <Why>{ev.unknown} account{ev.unknown === 1 ? " has" : "s have"} no figure for what {ev.unknown === 1 ? "it" : "they"} paid, so the total is a floor.</Why>}
       </Fold>
 
       <Fold title="Rates side by side" sub="what money earns and costs">
@@ -148,7 +148,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
         {ladder.length > shown.length && <Row title={`${ladder.length - shown.length} more`} value="" onClick={() => open("rates")} />}
         <Row title={`A spare $10,000, a year ${afterTax ? "after" : "before"} tax`} sub="the best use at today's rates" value={spare[0] ? fmtFull(spare[0].value) : "–"} onClick={() => open("spare")} />
       </div>
-      {afterTax && <p className="note">After tax uses your marginal rate and treats mortgage interest as deductible, which the $750,000 loan limit can cut back. An estimate.</p>}
+      {afterTax && <Why>After tax uses your marginal rate and treats mortgage interest as deductible, which the $750,000 loan limit can cut back. An estimate.</Why>}
       </Fold>
 
       <Fold title="Value against cash" sub="where the money sits and what it pays">
@@ -160,7 +160,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
       </Fold>
 
       <Books m={m} go={go} />
-      <p className="note">Same balances as the desk's balance sheet. A year-ago figure is the balance on the same date last year; a mark means the desk had to estimate it. Property values are as last updated. Tap any value to see what is behind it.</p>
+      <Why>Same balances as the desk's balance sheet. A year-ago figure is the balance on the same date last year; a mark means the desk had to estimate it. Property values are as last updated. Tap any value to see what is behind it.</Why>
     </>}
 
     {view === "inv" && <InvestView A={A} lens={lens} setLens={setLens} span={span} setSpan={setSpan} go={go} plan={plan} setPlan={setPlan} />}

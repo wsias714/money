@@ -14,7 +14,7 @@ import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeVi
 import type { Slice, Window } from "./lib/homeView.ts";
 import { monthView } from "./lib/spendView.ts";
 import { Bar } from "./MoneyOverview.tsx";
-import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, localDay, monthYear, shortDate } from "./lib/moneyFormat.ts";
 import { nextUp, type Next } from "./lib/nextUp.ts";
 import { shopName } from "./lib/shopName.ts";
 import { daysLeft, dueWords } from "./lib/deferrals.ts";
@@ -22,6 +22,7 @@ import { StepTick } from "./WhereItGoes.tsx";
 import { isLate, owedList, type Owed } from "./lib/owed.ts";
 import { owedLine } from "./MoneyOwed.tsx";
 import type { Sender } from "./Answer.tsx";
+import { Why } from "./Fold.tsx";
 
 const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }> = {
   good: { cls: "ok", icon: "▲", word: "Good" },
@@ -122,7 +123,7 @@ function SavingsCard({ m, target, onGo }: { m: MoneyFile; target: number; onGo: 
     <button className="card mo-card-tap" onClick={() => onGo({ tab: "spending", flow: "rate" })}>
       <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b><span className="meta">12 months {Math.round(s.rate12 * 100)}%</span></span>
       <RateBars months={s.months} rate12={s.rate12} target={target / 100} />
-      <span className="meta">Dashed: your {target}% target. Solid: 12 months. A dot marks a bonus or third-paycheck month.</span>
+      <span className="meta">Dashed: {target}% target · solid: 12 months · dot: extra-pay month</span>
     </button>
   </>;
 }
@@ -210,9 +211,9 @@ function NextUp({ m, onGo, send, can }: { m: MoneyFile; onGo: (g: Go) => void; s
   const open = (x: Next) => onGo(x.k === "bill"
     ? (m.spend.charges ?? []).some((c) => c.v === x.vendor) ? { tab: "spending", vendor: x.vendor } : { tab: "spending", bills: true }
     : { tab: "plan", sub: x.k === "plan" ? "out" : "tax" });
-  const when = (x: Next) => `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
+  const when = (x: Next) => x.date.length === 7 ? `${monthYear(x.date)}${x.k === "plan" && x.late ? " · late" : ""}` : `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
   const row = (x: Next) => <button className="mo-row tap" key={x.key} onClick={() => open(x)}><span className="mo-split">
-    <span className="mo-who"><span className="t mo-wrap">{x.title}</span><span className={`meta${daysLeft(x.date, today) <= 7 || (x.k === "plan" && x.late) ? " soon" : ""}`}>{when(x)}</span></span>
+    <span className="mo-who"><span className="t mo-wrap">{x.title}</span><span className={`meta${(x.date.length > 7 && daysLeft(x.date, today) <= 7) || (x.k === "plan" && x.late) ? " soon" : ""}`}>{when(x)}</span></span>
     {x.amount != null && <span className="mo-num">{fmtFull(x.amount)}</span>}</span></button>;
   return <>
     <h2>Next up</h2>
@@ -291,6 +292,6 @@ export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo, send, can 
         <span className="ti">{title}</span>{text && <span className="tx">{text}</span>}{g && <span className="go">See details ›</span>}</>;
       return <div className="card flush" key={x.id}>{g ? <button className="mo-ins tap" onClick={() => onGo(g)}>{body}</button> : <div className="mo-ins">{body}</div>}</div>;
     })}
-    <p className="note">Household totals include NCPT, as on the desk. NCPT shows totals only; its transactions stay on the desk.</p>
+    <Why>Household totals include NCPT, as on the desk. NCPT shows totals only; its transactions stay on the desk.</Why>
   </>;
 }

@@ -7,6 +7,7 @@ import { projectBudget, projectRows } from "./lib/moneyProjects.ts";
 import { fmtFull } from "./lib/moneyFormat.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
+import { Why } from "./Fold.tsx";
 
 export default function MoneyProjectsTab({ links, plans, send, can }: { links: Money["links"]; plans: ProjectPlan[]; send: Sender; can: boolean }) {
   const [at, setAt] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export default function MoneyProjectsTab({ links, plans, send, can }: { links: M
       {b && <BudgetBar paid={b.paid} planned={b.planned} budget={b.budget} />}
       <div className="meta">{b ? `of ${fmtFull(b.budget)}${b.next ? ` · next ${fmtFull(b.next.amount)}` : ""}` : `${r.n} charge${r.n === 1 ? "" : "s"}`}{r.toCome > 0 ? ` · ${fmtFull(r.toCome)} expected in` : ""}</div>
     </button>; })}</div>
-    <p className="note">To add a charge, open it in Activity and tap the project.</p>
+    <Why>To add a charge, open it in Activity and tap the project.</Why>
     {open && <Sheet title={open.name} onClose={() => setAt(null)}><ProjectPage key={open.key} row={open} send={send} can={can} close={() => setAt(null)} /></Sheet>}
   </>;
 }

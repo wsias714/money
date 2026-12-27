@@ -19,6 +19,7 @@ import { monthName } from "./lib/moneyCharges.ts";
 import { FlowCard, FlowPage } from "./MoneyFlow.tsx";
 import { SavingsRatePage, SplitBars } from "./MoneySavingsRate.tsx";
 import { InvestIncomePage } from "./MoneyInvestIncome.tsx";
+import { Why } from "./Fold.tsx";
 
 type Per = "3m" | "12m";
 type Unit = "month" | "year";   // every average is per month; "year" multiplies it by twelve and says so
@@ -101,7 +102,7 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
     </div>
     {where.size > 0 && <><h2>Where it went<small>tap a line for its charges</small></h2>
       <div className="card flush">{[...where.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => open(name(k), r.month)}><span className="mo-split"><span className="t">{name(k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div>
-      <p className="note">{monthName(r.month)} charges by spending line: money out of the bank, NCPT and the nanny left out. It can add up to less than Spent above, which also spreads some costs (mortgage interest, taxes) across the year.</p></>}
+      <Why>{monthName(r.month)} charges by spending line: money out of the bank, NCPT and the nanny left out. It can add up to less than Spent above, which also spreads some costs (mortgage interest, taxes) across the year.</Why></>}
     <p className="note">{r.lump ? (r.paychecks ?? 0) >= 3 ? ` Three paychecks landed this month (pay is every other Friday, so two months a year have three). That is ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}). It is real pay and it counts in the year; the typical-month figures leave it out so one month does not flatter them.` : ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
   </Sheet>;
 }
@@ -196,7 +197,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
             label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} /></>;
         return to ? <button className="mo-step tap" key={s.key} onClick={to.go} aria-label={`${s.label}: ${to.what}`}>{body}</button> : <div className="mo-step" key={s.key}>{body}</div>;
       })}</div>
-      <p className="note">{lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></p>
+      <Why>{lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></Why>
       <SplitBars m={m} per={per} k={k} typical={lumps === "without"} openFlow={() => drill({ k: "flow", name: "Income and outflows" })} />
     </> : <div className="empty">No income figures for this period.</div>}
 
@@ -216,7 +217,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
             <td>{fmtK(m.monthly!.reduce((s, r) => s + r.spend, 0))}</td><td>{fmtK(m.monthly!.reduce((s, r) => s + r.left, 0))}</td></tr></tbody>
         </table>
       </div>
-      <p className="note">Totals, not averages. "3 paychecks" and "one-off" mark months whose pay ran well above a regular one.</p>
+      <Why>Totals, not averages. "3 paychecks" and "one-off" mark months whose pay ran well above a regular one.</Why>
     </>}
 
     <h2>Short term vs long term</h2>
@@ -229,7 +230,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
           <td>{fmtK(r.m3 * k)}</td><td>{fmtK(r.m12 * k)}</td>
         </tr>; })}</tbody>
       </table>
-      <p className="note">▲ or ▼ marks the last 30 days at least {assume(m).usual}% above or below usual (and by $100 or more). Usual is the average of the six 30-day periods before. Change the % in Settings.</p>
+      <Why>▲ or ▼ marks the last 30 days at least {assume(m).usual}% above or below usual (and by $100 or more). Usual is the average of the six 30-day periods before. Change the % in Settings.</Why>
     </div> : <div className="empty">No trend figures.</div>}
 
     {lines.length > 0 && <>
@@ -243,7 +244,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
       {m.spend.merchants!.length > 8 && <details className="more"><summary>All vendors ({m.spend.merchants!.length})</summary>
         <VendorRows rows={m.spend.merchants!.slice(8)} open={setVendor} />
       </details>}
-      <p className="note">Per vendor, across every spending line; the small figure is the 3-month monthly pace. NCPT and the nanny are left out. Tap one for its page: the bars, and every charge.</p>
+      <Why>Per vendor, across every spending line; the small figure is the 3-month monthly pace. NCPT and the nanny are left out. Tap one for its page: the bars, and every charge.</Why>
     </>}
 
     {lines.length > 0 && <details className="more"><summary>All categories ({lines.length})</summary>

@@ -8,7 +8,7 @@ import { useState } from "react";
 import "./MoneyFlow.css";
 import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes.ts";
 import type { Go } from "./Chrome.tsx";
-import { Fold } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
 import { savingsWindow } from "./lib/homeView.ts";
 import { Sheet } from "./Chrome.tsx";
 import { ChargeLine } from "./SpendDrill.tsx";
@@ -82,7 +82,7 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
     <div className="card flush">
       <RateChart sr={sr} sel={sel} pick={(mo) => setSel(sel === mo ? null : mo)} />
       {month && <div className="mo-split fl-read"><span>{monthLabel(month.month)}{month.lump ? " · one-off pay" : ""}</span><span className="mo-num">{pct(month.rate, 1)} <small>{fmtK(month.saved)} of {fmtK(month.den)}</small></span></div>}
-      <p className="note fl-cap">Dashed bars are months with a bonus, LTIP or third paycheck. Negative months are a tax payment or a large bill landing, not a change in habit.</p>
+      <Why>Dashed bars are months with a bonus, LTIP or third paycheck. Negative months are a tax payment or a large bill landing, not a change in habit.</Why>
     </div>
 
     <Fold title="Other ways to count it" sub="typical months, after tax, spendable pay">
@@ -98,7 +98,7 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
     </div>
     {MEASURES.filter((x) => x.id === open).map((x) => <div className="card" key={x.id}><div className="mo-split"><span><b>{x.title}</b></span><span className="mo-num">{pct(r[x.id].rate, 1)}</span></div>
       <p className="note">{x.short}. {x.how(r, sr)}</p></div>)}
-    <p className="note">{basis === "typical" ? `Typical months leave out the ${12 - sr.measures.typical_months} months with a bonus, an LTIP payment or a third paycheck, so this is the habit.` : "All 12 months include every bonus, LTIP payment and third paycheck, so one-off pay lifts it."} The 12-month rate is the year as it happened: see the one-offs below before reading it as a habit.</p>
+    <Why>{basis === "typical" ? `Typical months leave out the ${12 - sr.measures.typical_months} months with a bonus, an LTIP payment or a third paycheck, so this is the habit.` : "All 12 months include every bonus, LTIP payment and third paycheck, so one-off pay lifts it."} The 12-month rate is the year as it happened: see the one-offs below before reading it as a habit.</Why>
 
     </Fold>
       <Fold title="The statement behind it" sub="last 12 months, line by line">
@@ -106,7 +106,7 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
       const body = <div className={`mo-split${s.kind === "sum" ? " sum" : ""}`}><span>{s.kind === "sum" ? <b>{s.label}</b> : s.label}</span><span className="mo-num">{s.kind === "out" ? "−" : s.kind === "saved" ? "↳ " : ""}{fmtFull(s.amt)} <small>{pct(s.amt / statementGross)}</small></span></div>;
       return <button key={s.k} className="mo-step tap" onClick={() => setLine(s)} aria-label={`${s.label}: what it is`}>{body}</button>;
     })}</div>
-    <p className="note">Percentages are of gross income. Tap a line for what it counts and where it leads.</p>
+    <Why>Percentages are of gross income. Tap a line for what it counts and where it leads.</Why>
       </Fold>
     {sr.total_pay && <>
       <Fold title="What the headline is measured against" sub="total pay, before tax">
@@ -133,7 +133,7 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
           <span>{w.kind === "sum" || w.kind === "start" ? <b>{w.label}</b> : w.label}{w.kind === "neutral" && <span className="chip">neutral</span>}{w.kind === "feed" && <span className="chip warn">stale balance</span>}{w.kind === "check" && <span className="chip warn">check</span>}{w.kind === "gap" && <span className="chip warn">to explain</span>}</span>
           <span className="mo-num">{w.amt < 0 ? "−" : i > 0 && w.kind !== "sum" ? "+" : ""}{fmtFull(Math.abs(w.amt))}</span></div>
         {w.note && <p className="note sm">{w.note}</p>}</div>)}</div>
-      <p className="note">Every line but the last is a measured figure, and the last is whatever is left, so the walk always ties. "Stale balance" lines are accounts whose balance feed stopped moving: fix the balance and they go away. "Check" lines are things the bank data and the books disagree on. Home values are your registry estimates, so they move net worth without being saving.</p>
+      <Why>Every line but the last is a measured figure, and the last is whatever is left, so the walk always ties. "Stale balance" lines are accounts whose balance feed stopped moving: fix the balance and they go away. "Check" lines are things the bank data and the books disagree on. Home values are your registry estimates, so they move net worth without being saving.</Why>
       </Fold>
       <Fold title="Net worth by account" sub="the same months">
       <div className="card flush">{sr.tie_out.groups.map((g) => <div key={g.name} className="mo-step">

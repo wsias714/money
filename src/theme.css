@@ -484,3 +484,7 @@ button.status.outbox { display: block; width: 100%; text-align: left; cursor: po
 .pr-bar .bg { fill: var(--grid); } .pr-bar .paid { fill: var(--s1); } .pr-bar .planned { fill: var(--soft); } .pr-bar .over { fill: var(--s2); }
 .mo-look .row { justify-content: space-between; margin-top: 6px; }
 .mo-look .row button { flex: 0 0 auto; }
+details.why { margin: 4px 0 8px; text-align: right; }
+details.why > summary { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 32px; list-style: none; cursor: pointer; color: var(--muted); border: 1px solid var(--line); border-radius: 16px; font-weight: 700; }
+details.why > summary::-webkit-details-marker { display: none; }
+details.why > div { margin-top: 6px; text-align: left; font-size: 13px; line-height: 1.45; color: var(--muted); }
