@@ -22,6 +22,10 @@ export function billsByDate(m: MoneyFile, today: string): { due: DueRow[]; paid:
     const key = `${b.name}-${b.cadence}`, base = { key, name: b.name, kind: b.kind ?? "Other", vendor: b.vendor ?? b.name };
     // three days' grace: a charge can post after its date
     due.push({ ...base, date: b.next, amount: b.amount, slot: b.next < addDays(today, -3) ? "missing" : slot(b.next) });
+    // a weekly or two-weekly bill leaves more than once before the month is out
+    const step = b.cadence === "weekly" ? 7 : b.cadence === "biweekly" ? 14 : 0;
+    if (step && b.next >= addDays(today, -3)) for (let d = addDays(b.next, step); d.startsWith(month); d = addDays(d, step))
+      due.push({ ...base, key: `${key}-${d}`, date: d, amount: b.amount, slot: slot(d) });
     if (b.last.startsWith(month)) paid.push({ ...base, key: `paid-${key}`, date: b.last, amount: b.amount, higher: higher(b) });
   }
   (m.bills ?? []).forEach((b: Bill, i) => { if (b.date >= today) due.push({ key: `bill-${i}-${b.date}`, name: b.name, kind: b.kind, date: b.date, amount: b.amount, slot: slot(b.date) }); });

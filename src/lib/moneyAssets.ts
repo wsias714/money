@@ -235,7 +235,7 @@ export function typeRows(rows: HoldingRow[]): TypeRow[] {
 export const gainOn = (gain: number | null, base: number) => (gain != null && base > 0 ? gain / base : null);
 /** Gain over what it started from (value less gain): right for an account (start plus money added), not for a holding that was bought into. */
 export const gainPct = (gain: number | null, value: number) => (gain != null && value - gain > 0 ? gain / (value - gain) : null);
-/** True when a holding's gain covers less than a year (history starts in February 2026), so it should read "since Feb". */
+/** True when a holding's gain covers less than a year (its history starts part way through), so it should read "since Feb". */
 export const shortHistory = (since: string, priorMonth?: string) => !!since && !!priorMonth && since.slice(0, 7) > priorMonth;
 
 /** Idle cash inside investment accounts, by account, largest first. */

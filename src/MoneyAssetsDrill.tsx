@@ -317,7 +317,7 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
         <Row title="Fee a year" sub="expense ratio on the value" value={h.fee == null ? "–" : fmtFull(h.fee)} />
       </Card>
       <Card title="Where it is held">{h.where.map((w) => <Row key={w.inv} title={acctName(accts[w.inv])} value={fmtFull(w.value)} onClick={() => ctx.open(`acct:${w.inv}`)} />)}</Card>
-      {since && <Note>Holding-level history starts in {monShort(h.since)} 2026, so these gains cover the time since then until a full year is on file.</Note>}
+      {since && <Note>Holding-level history starts in {monthLabel(h.since.slice(0, 7))}, so these gains cover the time since then until a full year is on file.</Note>}
     </> };
   }
 

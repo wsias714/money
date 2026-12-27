@@ -2,6 +2,7 @@
    it took it (snapshot inbox.applied) or refused it (inbox.dropped). Pure: no storage, no Dropbox; outboxStore.ts does those. */
 import type { Payload } from "./inbox.ts";
 import type { Money } from "./snapshot.ts";
+import { localDay } from "./moneyFormat.ts";
 
 export interface OutItem { p: Payload; at: number; up?: number; done?: number; failed?: "refused" | "old" }
 export type OutState = "here" | "sent" | "done" | "failed";
@@ -68,7 +69,7 @@ export function overlay(data: Money, items: OutItem[], find: (txn: string) => Ro
     } else if (p.kind === "money_bill") { if (p.cadence) bills[p.txn] = p.cadence; else delete bills[p.txn]; }
     else if (p.kind === "money_owed") {
       const old = owed?.find((o) => o.id === p.txn), row = find(p.txn), rest = (owed ?? []).filter((o) => o.id !== p.txn);
-      if (p.what === "received") owed = old ? [...rest, { ...old, got: p.created.slice(0, 10), from: "" }] : owed;
+      if (p.what === "received") owed = old ? [...rest, { ...old, got: localDay(new Date(p.created)), from: "" }] : owed;
       else if (!p.what) owed = rest;
       else owed = [...rest, { id: p.txn, what: p.what, amount: p.amount!, by: p.by!, date: row?.date ?? old?.date ?? "", merchant: row?.merchant ?? old?.merchant ?? "", got: "", from: "" }];
     } else if (p.kind === "money_ok") normal = p.normal ? [...new Set([...normal, p.merchant])] : normal.filter((m) => m !== p.merchant);

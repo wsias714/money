@@ -15,3 +15,13 @@ test("bills by date: the missing one, this week, next month, later; paid this mo
   assert.deepEqual(r.paid.map((p) => [p.name, p.higher]), [["Gym", 20]]);
   assert.equal(r.leftThisMonth, 212);
 });
+
+test("a weekly bill counts every time it leaves before the month is out", () => {
+  const weekly = { ...bill("Lessons", "2026-12-25", "2027-01-01"), cadence: "weekly" };
+  const at = (today: string, b: object = weekly) => billsByDate({ recurring: [b], bills: [], spend: { charges: [] } } as never, today);
+  assert.deepEqual(at("2027-01-01").due.map((d) => d.date), ["2027-01-01", "2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"]);
+  assert.equal(at("2027-01-01").leftThisMonth, 500);
+  assert.equal(at("2027-01-15", { ...weekly, next: "2027-01-15", cadence: "biweekly" }).leftThisMonth, 200);
+  assert.deepEqual(at("2026-12-31").due.map((d) => d.date), ["2027-01-01"]);                                    // next month's are not listed early
+  assert.deepEqual(at("2027-02-01", weekly).due.map((d) => d.slot), ["missing"]);                               // long overdue: one line, not a month of them
+});
