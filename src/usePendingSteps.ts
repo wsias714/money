@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { pruneSteps, rememberStep, type PendingSteps } from "./lib/stepPending.ts";
+import { hear, type Word } from "./lib/waiting.ts";
 import { localDay } from "./lib/moneyFormat.ts";
 import { moneyStep } from "./lib/inbox.ts";
 import type { Sender } from "./Answer.tsx";
@@ -25,4 +26,5 @@ export async function sendSteps(year: number, rows: DeferralRow[], done: boolean
   }
   return "";
 }
+export const heardStep = (year: number, step: string, done: boolean, word: Word) => { const n = hear(state, `${year}:${step}`, word, (e) => !!e.sent === done); if (n !== state) set(n); };
 export const usePendingSteps = (): PendingSteps => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);

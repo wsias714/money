@@ -1,18 +1,18 @@
 /* A "Sent" tick on a tax to-do, set on this phone and not in the file yet. Same idea as planPending.ts: show what was sent until
    the file says something new, then believe the file. A file built well after the tick and still without it means the desk did not
    take it: the tick comes off and the row says so. Pure and storage-free. */
-import { PENDING_MS } from "./recatPending.ts";
+import { keepWaiting, stillWaiting, type Sent } from "./waiting.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 /** `was` is what the file said when the tick was sent; `sent` is what to show meanwhile (null: not sent). */
-export type PendingStep = { was: string | null; sent: string | null; at: number };
+export type PendingStep = { was: string | null; sent: string | null } & Sent;
 export type PendingSteps = Record<string, PendingStep>;
 
 const keyOf = (year: number, step: string) => `${year}:${step}`;
 /** The desk reads the inbox every 15 minutes; by a file this much younger than the tick it has had its chance. */
 export const REFUSED_MS = 45 * 60_000;
 const open = (e: PendingStep | undefined, file: string | undefined, now: number): e is PendingStep =>
-  !!e && now - e.at <= PENDING_MS && e.was === (file ?? null) && !!e.sent !== !!e.was;
+  !!e && stillWaiting(e, now) && e.was === (file ?? null) && !!e.sent !== !!e.was;
 const refused = (m: MoneyFile, e: PendingStep) => Date.parse(m.built_at) - e.at > REFUSED_MS;
 
 /** The file with the ticks sent from here in it. The same object back when nothing is waiting. */
@@ -35,5 +35,4 @@ export function rememberStep(map: PendingSteps, year: number, step: string, show
   const was = e && (e.sent ?? undefined) === shown ? e.was : shown ?? null;
   return { ...kept, [key]: { was, sent: done ? (was ?? today) : null, at: now } };
 }
-export const pruneSteps = (map: PendingSteps, now = Date.now()): PendingSteps =>
-  Object.fromEntries(Object.entries(map).filter(([, e]) => now - e.at <= PENDING_MS));
+export const pruneSteps = (map: PendingSteps, now = Date.now()): PendingSteps => keepWaiting(map, now);

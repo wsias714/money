@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PENDING_MS } from "./recatPending.ts";
+import { NO_WORD_MS } from "./waiting.ts";
 import { REFUSED_MS, rememberStep, stepsWaiting, withPendingSteps } from "./stepPending.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
@@ -17,13 +17,13 @@ test("a tick shows at once, and the file is believed once it says so", () => {
   assert.equal(stepsWaiting(caught, map, T + 1), false);
 });
 
-test("unticking works before and after the file has the tick, and gives up after six hours", () => {
+test("unticking works before and after the file has the tick, and gives up after four days without word", () => {
   const ticked = rememberStep({}, 2030, "a", undefined, true, DAY, T);
   const undone = rememberStep(ticked, 2030, "a", DAY, false, DAY, T + 1);
   assert.deepEqual(shown(withPendingSteps(file(), undone, T + 2)), [undefined, undefined]);
   const later = rememberStep({}, 2030, "a", DAY, false, DAY, T);
   assert.deepEqual(shown(withPendingSteps(file(DAY), later, T + 1)), [undefined, undefined]);
-  assert.deepEqual(shown(withPendingSteps(file(), ticked, T + PENDING_MS + 1)), [undefined, undefined]);
+  assert.deepEqual(shown(withPendingSteps(file(), ticked, T + NO_WORD_MS + 1)), [undefined, undefined]);
   assert.equal(stepsWaiting(null, ticked, T), false);
 });
 

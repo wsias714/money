@@ -3,8 +3,9 @@
 import type { Payload } from "./inbox.ts";
 import type { Money } from "./snapshot.ts";
 import { localDay } from "./moneyFormat.ts";
+import { NO_WORD_MS } from "./waiting.ts";
 
-export interface OutItem { p: Payload; at: number; up?: number; done?: number; failed?: "refused" | "old" }
+export interface OutItem { p: Payload; at: number; up?: number; done?: number; failed?: "refused" | "old" | "silent" }
 export type OutState = "here" | "sent" | "done" | "failed";
 
 export const TOO_OLD_MS = 3 * 86_400_000;   // the desk refuses a decision made on a three-day-old screen
@@ -12,16 +13,18 @@ const KEEP_MS = 86_400_000, MAX_ITEMS = 100;
 
 export const outState = (x: OutItem): OutState => (x.failed ? "failed" : x.done ? "done" : x.up ? "sent" : "here");
 
-/** Mark what the desk has answered; let go of what it took a day ago, and of anything uploaded that long ago with no word either way. */
-export function settle(items: OutItem[], inbox: { applied?: string[]; dropped?: string[] } | undefined, now = Date.now()): OutItem[] {
+/** Mark what the desk has answered; let go of what it took a day ago. One uploaded days ago with no word either way stays,
+    marked: the desk slept through it, or answered too long ago to say. `fresh` is false for the copy saved on this phone, too old to judge silence by. */
+export function settle(items: OutItem[], inbox: { applied?: string[]; dropped?: string[] } | undefined, now = Date.now(), fresh = true): OutItem[] {
   const applied = new Set(inbox?.applied ?? []), dropped = new Set(inbox?.dropped ?? []);
   let changed = false;
   const out = items.map((x) => {
-    if (x.done || x.failed) return x;
-    if (applied.has(x.p.id)) { changed = true; return { ...x, done: now }; }
+    if (x.done || (x.failed && x.failed !== "silent")) return x;
+    if (applied.has(x.p.id)) { changed = true; const { failed: _was, ...rest } = x; return { ...rest, done: now }; }
     if (dropped.has(x.p.id)) { changed = true; return { ...x, failed: "refused" as const }; }
+    if (fresh && !x.failed && x.up && now - x.up > NO_WORD_MS) { changed = true; return { ...x, failed: "silent" as const }; }
     return x;
-  }).filter((x) => x.failed || (!x.done && !x.up) || now - (x.done ?? x.up ?? x.at) < KEEP_MS).slice(-MAX_ITEMS);
+  }).filter((x) => !x.done || now - x.done < KEEP_MS).slice(-MAX_ITEMS);
   return changed || out.length !== items.length ? out : items;
 }
 

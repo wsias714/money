@@ -1,10 +1,13 @@
 /* The outbox in this phone's storage, and the sending: in order, again whenever there is signal. */
 import { useSyncExternalStore } from "react";
+import { heardPlan } from "./usePendingPlans.ts";
+import { heardStep } from "./usePendingSteps.ts";
+import type { Word } from "./lib/waiting.ts";
 import { describeError, dropboxRemote, isAuthError, isConnected, isScopeError } from "./lib/dropbox.ts";
 import { summary } from "./lib/dbxerr.ts";
 import { sendToInbox, type Payload } from "./lib/inbox.ts";
 import { OUTBOX_KEY } from "./lib/money.ts";
-import { forgetRecat } from "./usePendingRecat.ts";
+import { heardRecat } from "./usePendingRecat.ts";
 import { settle, TOO_OLD_MS, type OutItem } from "./lib/outbox.ts";
 
 const load = (): OutItem[] => { try { const x = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]") as OutItem[]; return Array.isArray(x) ? x.filter((i) => i?.p?.id) : []; } catch { return []; } };
@@ -17,6 +20,13 @@ const set = (next: OutItem[]) => {
   subs.forEach((f) => f());
 };
 const patch = (id: string, change: Partial<OutItem>) => set(items.map((x) => (x.p.id === id ? { ...x, ...change } : x)));
+
+/** What the screens show ahead of the file follows what became of the edit. */
+function heard(p: Payload, word: Word) {
+  if (p.kind === "money_recat" && !("undo" in p)) heardRecat(p.txn, p.category, word);
+  else if (p.kind === "money_step") heardStep(p.year, p.step, p.done, word);
+  else if (p.kind === "money_project_plan" && "status" in p) heardPlan(p.plan, p.token, word);
+}
 
 /** "sent" once it is in the inbox (a second try of one that got there counts), "wait" to try again later (no signal, or a login to
     fix), else why Dropbox will never take it. */
@@ -44,11 +54,11 @@ export function flush(): Promise<void> {
     for (;;) {
       const next = items.find(unsent);
       if (!next || !isConnected()) return;
-      if (Date.now() - next.at > TOO_OLD_MS) { patch(next.p.id, { failed: "old" }); continue; }
+      if (Date.now() - next.at > TOO_OLD_MS) { patch(next.p.id, { failed: "old" }); heard(next.p, "no"); continue; }
       const got = await upload(next.p);
       if (got === "wait") { if (loginProblem) set([...items]); return; }   // the banner reads it
-      if (got === "sent") patch(next.p.id, { up: Date.now() });
-      else { refused.set(next.p.id, got); patch(next.p.id, { failed: "refused" }); }
+      if (got === "sent") { patch(next.p.id, { up: Date.now() }); heard(next.p, "up"); }
+      else { refused.set(next.p.id, got); patch(next.p.id, { failed: "refused" }); heard(next.p, "no"); }
     }
   })().finally(() => { flushing = null; });
   return flushing;
@@ -64,9 +74,13 @@ export async function sendHeld(p: Payload): Promise<string> {
   return why ?? "";
 }
 
+let looks = 0;   // the first look is at the copy saved on this phone
 export const settleOutbox = (inbox: { applied?: string[]; dropped?: string[] } | undefined) => {
-  const next = settle(items, inbox);
-  for (const x of next) if (x.failed && x.p.kind === "money_recat" && items.some((o) => o.p.id === x.p.id && !o.failed)) forgetRecat(x.p.txn);
+  const next = settle(items, inbox, Date.now(), looks++ > 0);
+  for (const x of next) {
+    const was = items.find((o) => o.p.id === x.p.id);
+    if (x.done && !was?.done) heard(x.p, "ok"); else if (x.failed && !was?.failed) heard(x.p, "no");
+  }
   set(next);
 };
 export const dismiss = (id: string) => set(items.filter((x) => x.p.id !== id));

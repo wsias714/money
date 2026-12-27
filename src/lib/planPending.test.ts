@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PENDING_MS } from "./recatPending.ts";
+import { NO_WORD_MS } from "./waiting.ts";
 import { plansWaiting, prunePlans, rememberPlan, withPendingPlans } from "./planPending.ts";
 import type { MoneyFile, ProjectPlan } from "./moneyTypes.ts";
 
@@ -24,10 +24,10 @@ test("believes the file once the plan has a new token, whatever its status", () 
   assert.equal(plansWaiting(m, map, T + 1), false);
 });
 
-test("stops after six hours, and needs a token", () => {
+test("stops after four days without word, and needs a token", () => {
   const map = rememberPlan({}, plan("trip", "t1"), "active", T);
   const m = file(plan("trip", "t1"));
-  assert.equal(withPendingPlans(m, map, T + PENDING_MS + 1), m);
-  assert.deepEqual(prunePlans(map, T + PENDING_MS + 1), {});
+  assert.equal(withPendingPlans(m, map, T + NO_WORD_MS + 1), m);
+  assert.deepEqual(prunePlans(map, T + NO_WORD_MS + 1), {});
   assert.deepEqual(rememberPlan({}, { ...plan("old", ""), token: undefined }, "active", T), {});
 });

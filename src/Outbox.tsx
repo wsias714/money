@@ -8,7 +8,7 @@ export function OutboxNote({ name, project, open }: { name: (txn: string) => str
   const items = useOutbox(), [show, setShow] = useState(false);
   const here = items.filter((x) => outState(x) === "here"), failed = items.filter((x) => outState(x) === "failed");
   if (!here.length && !failed.length) return null;
-  const word = (x: OutItem) => ({ here: "Saved here, waiting to send", sent: "Sent to the desk", done: "Saved", failed: x.failed === "old" ? "Waited over 3 days, so it was not sent. Make it again." : "The desk could not apply it. Make it again." })[outState(x)];
+  const word = (x: OutItem) => ({ here: "Saved here, waiting to send", sent: "Sent to the desk", done: "Saved", failed: x.failed === "silent" ? "No answer from the desk in 4 days. Check it, and make it again if it is missing." : x.failed === "old" ? "Waited over 3 days, so it was not sent. Make it again." : "The desk could not apply it. Make it again." })[outState(x)];
   return <>
     <button className={`status outbox${failed.length ? " err" : ""}`} onClick={() => setShow(true)}>
       {failed.length ? `${failed.length} ${failed.length === 1 ? "change" : "changes"} did not go through ›` : `${here.length} ${here.length === 1 ? "change" : "changes"} saved here, waiting to send ›`}
