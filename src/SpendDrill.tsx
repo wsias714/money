@@ -1,4 +1,5 @@
 /** A category opened: month by month, each month opening to its charges. Used by Home and Spending, so a figure always leads to the same place. */
+import { shopName } from "./lib/shopName.ts";
 import { Sheet } from "./Chrome.tsx";
 import { useDesk } from "./useDesk.ts";
 import { usePendingRecat } from "./usePendingRecat.ts";
@@ -14,7 +15,7 @@ export function ChargeLine({ c, moneyIn = false }: { c: ListedCharge; moneyIn?: 
   const desk = useDesk();
   const hit = desk?.data && desk.find(moneyIn ? { ...c, a: -c.a } : c);
   const shown = usePendingRecat(hit?.i ?? "", hit?.b ?? "", hit?.c ?? "");
-  const body = <span className="mo-split"><span className="mo-who"><span className="t">{c.v}</span><span className="meta">{shortDate(c.d)}{shown.pending ? ` · now ${shown.category}, sent` : ""}</span></span><span className="mo-num">{fmtFull(c.a)}{hit ? " ›" : ""}</span></span>;
+  const body = <span className="mo-split"><span className="mo-who"><span className="t">{shopName(c.v).name}</span><span className="meta">{shortDate(c.d)}{shopName(c.v).via ? ` · via ${shopName(c.v).via}` : ""}{shown.pending ? ` · now ${shown.category}, sent` : ""}</span></span><span className="mo-num">{fmtFull(c.a)}{hit ? " ›" : ""}</span></span>;
   return hit ? <button className="mo-row tap" onClick={() => desk!.openCharge(hit)}>{body}</button> : <div className="mo-row">{body}</div>;
 }
 

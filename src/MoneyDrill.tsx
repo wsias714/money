@@ -1,3 +1,4 @@
+import { shopName } from "./lib/shopName.ts";
 import { useMemo, useState } from "react";
 import type { Sender } from "./Answer.tsx";
 import { ChargeEditor } from "./MoneyActivity.tsx";
@@ -60,8 +61,8 @@ function Mix({ charges, months, sel, setSel }: { charges: Charge[]; months: stri
 
 /** The vendors behind a page. Top 8, then the rest folded. */
 function VendorList({ rows, open }: { rows: VendorRow[]; open: (name: string) => void }) {
-  const one = (v: VendorRow) => <button key={v.name} className="mo-row tap" onClick={() => open(v.name)} aria-label={`${v.name}: details`}>
-    <span className="mo-split"><span className="t">{v.name}<span className="meta"> · {v.count} charge{v.count === 1 ? "" : "s"}</span></span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></span></button>;
+  const one = (v: VendorRow) => <button key={v.name} className="mo-row tap" onClick={() => open(v.name)} aria-label={`${shopName(v.name).name}: details`}>
+    <span className="mo-split"><span className="t">{shopName(v.name).name}<span className="meta"> · {v.count} charge{v.count === 1 ? "" : "s"}</span></span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></span></button>;
   return <>
     <div className="card flush">{rows.slice(0, 8).map(one)}</div>
     {rows.length > 8 && <details className="more"><summary>All vendors ({rows.length})</summary><div className="card flush">{rows.slice(8).map(one)}</div></details>}
@@ -109,11 +110,12 @@ export function ChargePage({ c, data, send, can, vendor, line, onSaved }: { c: C
   const shown = usePendingRecat(row.id, row.bucket, row.category);   // a change sent from this phone shows until the desk has applied it
   return <>
     <div className="card flush">
-      <div className="mo-row"><span className="t">{shortDate(c.d)}{refundNote(c)}</span><span className="mo-num">{amountText(c)}</span></div>
+      <div className="mo-row"><span className="t">{shortDate(c.d)}{refundNote(c)}{shopName(c.v).via ? ` · via ${shopName(c.v).via}` : ""}</span><span className="mo-num">{amountText(c)}</span></div>
+      {shopName(c.v).name !== c.v && <div className="mo-row"><span className="meta">Bank text: {c.v}</span></div>}
       <div className="mo-row"><span className="t">{shown.bucket || shown.category ? `${shown.bucket} / ${shown.category || "–"}` : "Category not on this phone. Pick one below to set it."}{shown.pending && <span className="meta block">Sent. The desk applies it within 15 minutes; totals update after that.</span>}</span></div>
     </div>
     <div className="card chargeedit"><ChargeEditor row={row} data={data} send={send} can={can} onSaved={onSaved} /></div>
-    {vendor && <button className="btn mo-more" onClick={vendor}>All charges at {c.v}</button>}
+    {vendor && <button className="btn mo-more" onClick={vendor}>All charges at {shopName(c.v).name}</button>}
     {line && <button className="btn mo-more" onClick={line.go}>{line.label}</button>}
   </>;
 }
@@ -155,10 +157,10 @@ export function CategoryPage({ m, name, recent, openVendor, openCharge, month, d
     </div>
     {have && <Mix charges={allCharges} months={months} sel={mixSel} setSel={setMixSel}  />}
     {vals.length > 0 && labels.length === vals.length && <><h2>Month by month</h2><MonthBars vals={vals} months={labels} label={name} partial={have} selMonth={selMonth} setSelMonth={setSelMonth} />
-      {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
+      {have && selMonth != null && months.includes(selMonth) && <MonthCharges charges={charges} month={selMonth} open={pick} title={(c) => shopName(c.v).name} meta={(c) => ` · ${shortDate(c.d)}${tagOf(data, c)}`} clear={() => setSelMonth(null)} />}</>}
     {vendors.length > 0 && <><h2>Vendors<span className="meta"> last 12 months</span></h2><VendorList rows={vendors} open={openVendor} /></>}
     {charges.length > 0 && <><h2>All charges<span className="meta"> {chargeCount(charges)}, newest first</span></h2>
-      <ChargeHistory charges={charges} filterable open={pick} title={(c) => c.v} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
+      <ChargeHistory charges={charges} filterable open={pick} title={(c) => shopName(c.v).name} meta={(c) => ` · ${shortDate(c.d)}${c.k === key ? "" : ` · ${lineName(m, c.k)}`}${tagOf(data, c)}`} /></>}
     {oldCharges.length > 0 && <><h2>Recent charges</h2>
       <div className="card flush">{oldCharges.map((r) => <ChargeLine key={r.id} c={{ d: r.date, a: -(r.amount ?? 0), v: r.merchant, i: r.id }} />)}</div></>}
     {!l && <p className="note">Needs is everything outside the ten spending lines. The premium-food share of groceries is counted in its own line.</p>}

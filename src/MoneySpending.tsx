@@ -4,6 +4,7 @@ import "./moneyScreens.css";
 import type { Charge, FlowBreakdown, MonthRow, MoneyFile, SpendLine, VendorTotal } from "./lib/moneyTypes.ts";
 import type { Money } from "./lib/snapshot.ts";
 import { SpendMonth } from "./SpendMonth.tsx";
+import { shopName } from "./lib/shopName.ts";
 import MoneyBills from "./MoneyBills.tsx";
 import { spendMonths } from "./lib/spendView.ts";
 import { Sheet } from "./Chrome.tsx";
@@ -76,8 +77,8 @@ const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const 
 /** Vendor rows: name, 12-month total, 3-month monthly pace. A tap (when given) opens the vendor's page. */
 function VendorRows({ rows, open }: { rows: VendorTotal[]; open?: (v: VendorTotal) => void }) {
   return <div className="card flush">{rows.map((v) => {
-    const body = <><span className="t">{v.name}</span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></>;
-    return open && v.series?.length ? <button key={v.name} className="mo-row tap" onClick={() => open(v)} aria-label={`${v.name}: details`}><span className="mo-split">{body}</span></button>
+    const body = <><span className="t">{shopName(v.name).name}</span><span className="mo-num">{fmtK(v.n12)}<small> {fmtK(v.n3)}/mo now</small></span></>;
+    return open && v.series?.length ? <button key={v.name} className="mo-row tap" onClick={() => open(v)} aria-label={`${shopName(v.name).name}: details`}><span className="mo-split">{body}</span></button>
       : <div className="mo-row" key={v.name}>{body}</div>;
   })}</div>;
 }
@@ -157,7 +158,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
     return <>
       <div className="mo-pagehead">
         <button ref={backRef} className="mo-back" onClick={() => window.history.back()} aria-label={`Back to ${prev}`}>‹ {prev}</button>
-        <h2>{top.name}</h2>
+        <h2>{top.k === "vendor" || top.k === "charge" ? shopName(top.name).name : top.name}</h2>
       </div>
       {top.k === "rate"
         ? <SavingsRatePage m={m} go={go} openFlow={() => drill({ k: "flow", name: "Income and outflows" })} />

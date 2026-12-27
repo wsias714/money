@@ -3,7 +3,7 @@ export type Flow = "all" | "out" | "in";
 export interface ChargeFilter { q: string; flow: Flow; min: string; max: string; bucket: string; category: string }
 export const NO_FILTER: ChargeFilter = { q: "", flow: "all", min: "", max: "", bucket: "", category: "" };
 
-type Row = { merchant: string; category: string; bucket: string; amount: number | null };
+type Row = { merchant: string; category: string; bucket: string; amount: number | null; extra?: string };   // extra: store name, project, note, month
 
 /** "$1,250.40" or "1250" as a number; null when the text is not an amount. */
 export const asAmount = (text: string): number | null => {
@@ -20,7 +20,7 @@ export function filterCharges<T extends Row>(rows: T[], f: ChargeFilter): T[] {
   const min = asAmount(f.min), max = asAmount(f.max);
   return rows.filter((r) => {
     const size = r.amount == null ? null : Math.abs(r.amount);
-    if (needle && !`${r.merchant} ${r.category} ${r.bucket}`.toLowerCase().includes(needle)
+    if (needle && !`${r.merchant} ${r.category} ${r.bucket} ${r.extra ?? ""}`.toLowerCase().includes(needle)
       && !(typed != null && size != null && (cents ? Math.abs(size - typed) < 0.005 : Math.floor(size) === typed))) return false;
     if (f.flow !== "all" && (r.amount == null || (f.flow === "out" ? r.amount >= 0 : r.amount <= 0))) return false;
     if (min != null && (size == null || size < min)) return false;

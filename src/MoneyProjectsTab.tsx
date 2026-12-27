@@ -7,6 +7,7 @@ import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
 import { moneyGroupDelete, moneyGroupRename } from "./lib/inbox.ts";
 import { projectRows, type ProjectRow } from "./lib/moneyProjects.ts";
 import { fmtFull, shortDate } from "./lib/moneyFormat.ts";
+import { shopName } from "./lib/shopName.ts";
 import type { Money } from "./lib/snapshot.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
 
@@ -38,7 +39,7 @@ export default function MoneyProjectsTab({ links, plans, send, can }: { links: M
         <span className="mo-num">{fmtFull(r.spent)}<small className="meta block">spent</small></span></summary>
       {r.plan && r.toPay > 0 && <div className="mo-split pr-total"><span>Spent plus still planned</span><b>{fmtFull(r.spent + r.toPay)}</b></div>}
       {r.charges.length > 0 ? <div className="pr-charges">{r.charges.map((c, i) => <div className="mo-row" key={`${c.date}-${i}`}><span className="mo-split">
-        <span><span className="t">{c.merchant}</span><span className="meta"> · {shortDate(c.date)}</span></span>
+        <span><span className="t">{shopName(c.merchant).name}</span><span className="meta"> · {shortDate(c.date)}</span></span>
         <span className="mo-num">{c.amount == null ? "–" : fmtFull(c.amount)}<small className="meta block">{fmtFull(c.total)} total</small></span></span></div>)}
         {r.n > r.charges.length && <div className="meta">Showing the newest {r.charges.length} of {r.n}.</div>}
       </div> : <div className="meta">No charges tagged yet.</div>}

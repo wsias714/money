@@ -5,7 +5,7 @@ import { Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { comingUp, findMerchants, offPlan, yearView } from "./lib/spendView.ts";
-import type { Category, Merchant, Upcoming } from "./lib/spendView.ts";
+import type { Category, Upcoming } from "./lib/spendView.ts";
 import { CategorySheet, Charges } from "./SpendDrill.tsx";
 import { Bar } from "./MoneyOverview.tsx";
 import { fmtFull, fmtK, shortDate } from "./lib/moneyFormat.ts";
@@ -23,10 +23,10 @@ function CatRow({ c, open }: { c: Category; open: (name: string) => void }) {
 
 export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
   const view = yearView(m, m.plan.budgets);
-  const [cat, setCat] = useState<string | null>(null), [all, setAll] = useState(false), [q, setQ] = useState("");
-  const [shop, setShop] = useState<Merchant | null>(null), [item, setItem] = useState<Upcoming | null>(null), [monthly, setMonthly] = useState(false);
+  const [cat, setCat] = useState<string | null>(null), [all, setAll] = useState(false);
+  const [item, setItem] = useState<Upcoming | null>(null), [monthly, setMonthly] = useState(false);
   if (!view) return null;
-  const off = offPlan(view.categories), up = comingUp(m, m.data_through), found = findMerchants(m, q);
+  const off = offPlan(view.categories), up = comingUp(m, m.data_through);
   const sel = view.categories.find((c) => c.name === cat);
   const diff = view.spent - view.expected;
   const monthlyTotal = up.monthly.reduce((t, r) => t + r.per_month, 0);
@@ -38,13 +38,7 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
       <span className="meta">Plan {fmtK(view.target)}; by {shortDate(view.through)} it expected {fmtK(view.expected)} ›</span>
     </button>
 
-    <input className="search" type="search" placeholder="Search a merchant" aria-label="Search a merchant" value={q} onChange={(e) => setQ(e.target.value)} />
-    {q.trim().length >= 2 && <div className="card flush">
-      {found.slice(0, 8).map((x) => <button className="mo-row tap" key={x.name} onClick={() => setShop(x)}>
-        <span className="mo-split"><span className="mo-who"><span className="t">{x.name}</span><span className="meta">{x.charges.length} {x.charges.length === 1 ? "charge" : "charges"} in {view.year - 1}–{view.year} · typical {fmtFull(x.total / x.charges.length)}</span></span><span className="mo-num">{fmtFull(x.total)}</span></span>
-      </button>)}
-      {found.length === 0 && <div className="meta p">No merchant matches.</div>}
-    </div>}
+    {go && <button className="btn ac-rules" onClick={() => go({ tab: "activity", seg: "all" })}>Search every charge ›</button>}
 
     {off.length > 0 && <>
       <h2>Off plan<small>tap for the charges</small></h2>
@@ -81,10 +75,6 @@ export function SpendPlan({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
       <p className="note">{sel.source === "budget" ? "The plan is the budget you set in Plan." : sel.source === "usual payment" ? `The plan is the usual monthly payment at the end of ${view.year - 1}, twelve times.` : `The plan is what you spent in ${view.year - 1}${sel.oneOff >= 1 ? `, with a one-off ${fmtK(sel.oneOff)} left out` : ""}.`}</p>
       {m.spend.lines.some((l) => l.name === sel.name) && <button className="wide" onClick={() => go?.({ tab: "plan", sub: "bal" })}>Set a budget in Plan ›</button>}
     </CategorySheet>}
-    {shop && <Sheet title={`${shop.name}, ${fmtFull(shop.total)}`} onClose={() => setShop(null)}>
-      <div className="card flush"><Charges rows={shop.charges} /></div>
-      <p className="note">Filed under {[...new Set(shop.charges.map((c) => c.category))].join(", ")}.</p>
-    </Sheet>}
     {item && <Sheet title={item.name} onClose={() => setItem(null)}>
       <div className="card flush">
         <div className="mo-row"><span className="t">Amount</span><b className="mo-num">{fmtFull(item.amount)}</b></div>

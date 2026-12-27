@@ -1,9 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import { ASK, followNote, loadFollow, saveFollow } from "./lib/ask.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
+import { shopName } from "./lib/shopName.ts";
+import { everyCharge } from "./lib/allCharges.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
 import { isWarning, reviewCategory, reviewWhy } from "./lib/review.ts";
 import type { ReviewCard } from "./lib/review.ts";
@@ -40,7 +42,7 @@ function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
       else {
         const key = merchantKey(row.merchant), newRule = p.rule && !desk?.file?.rules?.some((r) => r.key === key);
         rememberRecat(row.id, [row.bucket, row.category], [p.bucket, p.category]);
-        toast(`Saved: ${row.merchant} is ${p.category}.`, async () => {
+        toast(`Saved: ${shopName(row.merchant).name} is ${p.category}.`, async () => {
           const failed = await send(moneyUndo(row.id)) || (newRule ? await send(moneyUnrule(key)) : "");
           if (failed) return failed;
           forgetRecat(row.id);
@@ -51,10 +53,10 @@ function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
     }
     if (p.kind === "money_link" && !undone && "target" in p && project) {
       const { target } = p;
-      toast(`Saved: ${row.merchant} is in ${project}.`, async () => await send(moneyLink(row.id, target, true)) || (settled ? settled.undo() : ""));
+      toast(`Saved: ${shopName(row.merchant).name} is in ${project}.`, async () => await send(moneyLink(row.id, target, true)) || (settled ? settled.undo() : ""));
     }
-    if (p.kind === "money_link" && "label" in p) toast(`Saved: ${row.merchant} is in ${p.label}.`);   // a new group has no key until the desk makes it, so no Undo here
-    if (p.kind === "money_bill" && p.cadence) toast(`Saved: ${row.merchant} is a bill.`, async () => await send(moneyBill(row.id, "")) || (settled ? settled.undo() : ""));
+    if (p.kind === "money_link" && "label" in p) toast(`Saved: ${shopName(row.merchant).name} is in ${p.label}.`);   // a new group has no key until the desk makes it, so no Undo here
+    if (p.kind === "money_bill" && p.cadence) toast(`Saved: ${shopName(row.merchant).name} is a bill.`, async () => await send(moneyBill(row.id, "")) || (settled ? settled.undo() : ""));
     return "";
   };
   return { go, sent, err };
@@ -148,7 +150,7 @@ function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>
   const shown = usePendingRecat(row.id, row.bucket, row.category);
   return <div className="hs-rec">
     <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-      <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
+      <span className="hs-rec-date">{shortDate(row.date)}</span><span>{shopName(row.merchant).name}</span><span className="hs-rec-min">{money(row.amount)}</span>
     </button>
     <div className="meta money-meta">{shown.bucket} / {shown.category}{shown.pending && <span className="chip info"> sent</span>}
       {linkedTo && <span className="chip ok"> {label(linkedTo)}</span>}
@@ -177,9 +179,9 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
     if (!failed) { saveFollow(card.key); setFollow(true); }
   };
   return <div className="card rv">
-    <div className="split"><b className="rv-who">{x.merchant}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
+    <div className="split"><b className="rv-who">{shopName(x.merchant).name}</b><b className="mo-num">{money(x.amount == null ? null : Math.abs(x.amount))}</b></div>
     <div className="rv-why">{card.items.map((t) => <span key={t.kind} className={`chip ${isWarning(t) ? "bad" : "warn"}`}>{t.label}</span>)}
-      <span className="meta">{shortDate(x.date)}{cat ? ` · ${cat}` : ""}{x.bucket === "AWT" ? " · AWT" : ""}{why ? ` · ${why}` : ""}</span></div>
+      <span className="meta">{shortDate(x.date)}{shopName(x.merchant).via ? ` · via ${shopName(x.merchant).via}` : ""}{cat ? ` · ${cat}` : ""}{x.bucket === "AWT" ? " · AWT" : ""}{why ? ` · ${why}` : ""}</span></div>
     {ask && (follow ? <div className="rv-ask"><span>{ask.then}</span><div className="btns"><button className="btn p" onClick={onFine}>Done</button></div></div>
       : <div className="rv-ask"><b>{ask.q}</b><div className="btns">
         <button className="btn p" onClick={onFine}>{ask.yes}</button>
@@ -229,16 +231,19 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   const active = { ...filter, q };
   const filtered = isFiltered(active);
   const all = data?.recent ?? [];
-  const recent = filterCharges(all, active);
+  const every = useMemo(() => everyCharge(file, data), [file, data]);
+  const recent = filtered ? filterCharges(every, active) : all;
   const found = totals(recent);
-  const buckets = [...new Set(all.map((r) => r.bucket))].sort();
-  const categories = [...new Set(all.filter((r) => !filter.bucket || r.bucket === filter.bucket).map((r) => r.category).filter(Boolean))].sort();
+  const [shown, setShown] = useState(60);
+  const ids = new Set(all.map((r) => r.id));
+  const buckets = [...new Set(every.map((r) => r.bucket))].sort();
+  const categories = [...new Set(every.filter((r) => !filter.bucket || r.bucket === filter.bucket).map((r) => r.category).filter(Boolean))].sort();
   const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"]];
   const more = [filter.min.trim(), filter.max.trim(), filter.bucket, filter.category].filter(Boolean).length;   // what the folded Filters hold
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
   const list = seg !== "notes" && seg !== "rules";   // Review on top of every charge; notes and rules are pages off it
   const find = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (initial === "all") find.current?.scrollIntoView({ block: "start" }); }, [initial]);   // "All charges and search" lands on the search
+  useEffect(() => { if (initial === "all") { find.current?.scrollIntoView({ block: "start" }); find.current?.querySelector("input")?.focus({ preventScroll: true }); } }, [initial]);   // "All charges and search" lands on the search
   return <>
     {list ? <div className="ac-add"><button className="btn" onClick={() => { setSeg("notes"); window.scrollTo(0, 0); }}>+ Note, receipt or mileage</button></div>
       : <button className="backlink" onClick={() => setSeg("review")}>‹ Activity</button>}
@@ -247,7 +252,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
       {[cards.filter((c) => c.warning), cards.filter((c) => !c.warning)].map((group, i) => group.length > 0 && <Fragment key={i}>
         <h2>{i === 0 ? "Needs an answer" : "New or large"}<small>{group.length}</small></h2>
         {i === 1 && group.length > 1 && <button className="btn rv-all" onClick={() => fine(group, `${group.length} charges marked fine.`)}>These {group.length} look fine</button>}
-        {group.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${c.items[0].merchant}.`)} />)}
+        {group.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${shopName(c.items[0].merchant).name}.`)} />)}
       </Fragment>)}
       <p className="note">Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price rise or a fee is always asked, one at a time.</p>
     </>}
@@ -255,7 +260,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
     {list && <>
       <h2>All charges</h2>
       <div className="mo-find" ref={find}>
-        <input className="search" type="search" placeholder="Search merchant, category or amount" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
+        <input className="search" type="search" placeholder="Store, amount, category, project, month" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
         <button className="btn" aria-expanded={filtersOpen} aria-controls="ac-filters" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{more ? ` (${more})` : ""}</button>
       </div>
       <div className="mo-seg" role="group" aria-label="Charges or deposits">
@@ -278,8 +283,16 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
         {filtered && <button className="lnk" onClick={clear}>Clear</button>}
       </div>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
-        : recent.length ? <div className="card">{recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div>
-        : <div className="empty">{filtered ? "No charges match in the last 30 days." : "No recent transactions."}</div>}
+        : recent.length ? <div className="card">{recent.slice(0, shown).map((row) => {
+          if (ids.has(row.id)) return <RecentRow key={row.id} row={all.find((r) => r.id === row.id)!} data={data} send={send} can={can} />;
+          const hit = desk?.find({ d: row.date, a: -(row.amount ?? 0), v: row.merchant, i: row.id || undefined, bucket: row.bucket });   // older than 30 days: it opens as its own page
+          const body = <><span className="hs-rec-date">{shortDate(row.date)} {row.date.slice(0, 4)}</span><span>{shopName(row.merchant).name}</span><span className="hs-rec-min">{money(row.amount)}</span></>;
+          return <div className="hs-rec" key={row.id || `${row.date}-${row.amount}-${row.merchant}`}>
+            {hit ? <button className="hs-rec-head money-head" onClick={() => desk!.openCharge(hit)}>{body}</button> : <div className="hs-rec-head money-head">{body}</div>}
+            <div className="meta money-meta">{row.category}</div>
+          </div>;
+        })}{recent.length > shown && <button className="btn" onClick={() => setShown(shown + 200)}>Show more ({recent.length - shown})</button>}</div>
+        : <div className="empty">{filtered ? "No charge matches." : "No recent transactions."}</div>}
       {data?.available && !filtered && <>
         <h2>This week</h2>
         {data.week?.length ? <div className="card">{data.week.map((item, i) => <div className="money-row" key={`${item.bucket}-${item.category}-${i}`}>
@@ -288,7 +301,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
         </div>)}</div> : <div className="empty">No weekly totals.</div>}
         {data.edits?.length ? <><h2>Your edits</h2><div className="card">{data.edits.map((edit, i) => {
           const key = `${edit.id}-${edit.at}-${i}`, c = desk?.find({ d: edit.date, a: -(edit.amount ?? 0), v: edit.merchant, i: edit.id });
-          const body = <><span className="t">{edit.date} · {edit.merchant}{c ? " ›" : ""}</span><span className="meta block">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}{edit.rule ? " · and future charges" : ""}</span></>;
+          const body = <><span className="t">{shortDate(edit.date)} · {shopName(edit.merchant).name}{c ? " ›" : ""}</span><span className="meta block">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}{edit.rule ? " · and future charges" : ""}</span></>;
           return c ? <button className="money-row tap" key={key} onClick={() => desk!.openCharge(c)}>{body}</button> : <div className="money-row" key={key}>{body}</div>;
         })}</div></> : null}
       </>}

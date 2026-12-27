@@ -4,11 +4,12 @@ import type { Go } from "./Chrome.tsx";
 import type { Charge } from "./lib/moneyTypes.ts";
 import { ChargePage } from "./MoneyDrill.tsx";
 import { useDesk } from "./useDesk.ts";
+import { shopName } from "./lib/shopName.ts";
 
 export function ChargeSheet({ c, vendorPage, onClose, go }: { c: Charge; vendorPage: boolean; onClose: () => void; go: (g: Go) => void }) {
   const desk = useDesk();
   if (!desk?.data) return null;
-  return <Sheet title={c.v} onClose={onClose}>
+  return <Sheet title={shopName(c.v).name} onClose={onClose}>
     <ChargePage c={c} data={desk.data} send={desk.send} can={desk.can} onSaved={onClose} vendor={vendorPage ? () => { onClose(); go({ tab: "spending", vendor: c.v }); } : undefined} />
   </Sheet>;
 }

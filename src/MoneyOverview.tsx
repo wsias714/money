@@ -1,5 +1,5 @@
 import "./moneyScreens.css";
-import { GearIcon, RefreshIcon } from "./Chrome.tsx";
+import { GearIcon, RefreshIcon, SearchIcon } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { fmtFull } from "./lib/moneyFormat.ts";
@@ -21,13 +21,14 @@ const sparkPath = (v: number[]) => {
 };
 
 /** The navy hero: net worth, its 12-month change and a sparkline. */
-export function MoneyOverview({ m, offline = false, through, updated, onRefresh, onSettings, go }: { m: MoneyFile; offline?: boolean; through: string; updated?: string; onRefresh: () => void; onSettings: () => void; go?: (g: Go) => void }) {
+export function MoneyOverview({ m, offline = false, through, updated, onSearch, onRefresh, onSettings, go }: { m: MoneyFile; offline?: boolean; through: string; updated?: string; onSearch: () => void; onRefresh: () => void; onSettings: () => void; go?: (g: Go) => void }) {
   const nw = m.balance_sheet.now.net_worth;
   const trend = m.net_worth?.trend ?? [];
   const chg = m.net_worth?.change_12m;
   return <div className="hero" role="group" aria-label={`Net worth ${fmtFull(nw)}`}>
     <div className="lab"><span>Net worth</span>
       <span>{offline ? "Offline copy · " : ""}{through}
+        <button className="icon" onClick={(e) => { e.stopPropagation(); onSearch(); }} aria-label="Search every charge"><SearchIcon /></button>
         <button className="icon" onClick={onRefresh} aria-label="Refresh"><RefreshIcon /></button>
         <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button></span></div>
     {go ? <button className="big mo-hero-big" onClick={() => go({ tab: "assets", view: "bs" })} aria-label={`Net worth ${fmtFull(nw)}. Open the balance sheet`}>{fmtFull(nw)}</button> : <div className="big">{fmtFull(nw)}</div>}

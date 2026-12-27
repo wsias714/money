@@ -15,6 +15,7 @@ import { monthView } from "./lib/spendView.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { nextUp, type Next } from "./lib/nextUp.ts";
+import { shopName } from "./lib/shopName.ts";
 import { daysLeft, dueWords } from "./lib/deferrals.ts";
 import { StepTick } from "./WhereItGoes.tsx";
 import type { Sender } from "./Answer.tsx";
@@ -127,7 +128,7 @@ function SavingsCard({ m, target, onGo }: { m: MoneyFile; target: number; onGo: 
 function RecentRow({ r, open }: { r: NonNullable<Money["recent"]>[number]; open: () => void }) {
   const shown = usePendingRecat(r.id, r.bucket, r.category);   // a change sent from this phone shows until the desk has applied it
   return <button className="mo-row tap" onClick={open}>
-    <span className="mo-split"><span className="mo-who"><span className="t">{r.merchant}</span><span className="meta">{shortDate(r.date)}{shown.category ? ` · ${shown.category}` : ""}{shown.pending ? " · sent" : ""}</span></span>
+    <span className="mo-split"><span className="mo-who"><span className="t">{shopName(r.merchant).name}</span><span className="meta">{shortDate(r.date)}{shown.category ? ` · ${shown.category}` : ""}{shown.pending ? " · sent" : ""}</span></span>
       <span className={`mo-num${(r.amount ?? 0) > 0 ? " mo-in" : ""}`}>{r.amount == null ? "–" : `${r.amount > 0 ? "+" : ""}${fmtFull(r.amount)}`}</span></span>
   </button>;
 }
@@ -247,7 +248,7 @@ function NeedsLook({ data, watch, onGo }: { data?: Money; watch?: Insight; onGo:
   return <>
     <h2>Needs a look</h2>
     <div className="card flush">
-      {warned.map((c) => <button className="mo-row tap" key={c.key} onClick={review}><span className="mo-split"><span className="mo-who"><span className="t">{c.items[0].merchant}</span><span className="meta">{shortDate(c.items[0].date)}{c.items[0].amount == null ? "" : ` · ${fmtFull(Math.abs(c.items[0].amount))}`}</span></span><span className="chip bad">{c.items[0].label}</span></span></button>)}
+      {warned.map((c) => <button className="mo-row tap" key={c.key} onClick={review}><span className="mo-split"><span className="mo-who"><span className="t">{shopName(c.items[0].merchant).name}</span><span className="meta">{shortDate(c.items[0].date)}{c.items[0].amount == null ? "" : ` · ${fmtFull(Math.abs(c.items[0].amount))}`}</span></span><span className="chip bad">{c.items[0].label}</span></span></button>)}
       {rest > 0 && <button className="mo-row tap" onClick={review}><span className="mo-split"><span className="t">{rest} {warned.length ? "more " : ""}{rest === 1 ? "charge" : "charges"} to review</span><span aria-hidden="true">›</span></span></button>}
       {watch && (g ? <button className="mo-row tap" onClick={() => onGo(g)}>{body}</button> : <div className="mo-row">{body}</div>)}
     </div>

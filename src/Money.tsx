@@ -93,8 +93,8 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   return <DeskContext.Provider value={desk}>
     <div className={`topcover${sub === "overview" ? " navy" : ""}`} aria-hidden="true" />
     {sub === "overview" && file && view
-      ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onRefresh={onRefresh} onSettings={onSettings} go={go} />
-      : <Title title={title} right={through} onRefresh={onRefresh} onSettings={onSettings} />}
+      ? <MoneyOverview m={view} offline={offline} through={through} updated={updated} onSearch={() => go({ tab: "activity", seg: "all" })} onRefresh={onRefresh} onSettings={onSettings} go={go} />
+      : <Title title={title} right={through} onSearch={() => go({ tab: "activity", seg: "all" })} onRefresh={onRefresh} onSettings={onSettings} />}
     <div className="screen">
       {from && !drilled && <button className="backlink" onClick={() => window.history.back()}>‹ {from}</button>}
       {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}

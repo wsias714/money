@@ -15,6 +15,7 @@ const ICON: Record<Tab, ReactNode> = {
   activity: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
 };
 export const RefreshIcon = () => <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" /></svg>;
+export const SearchIcon = () => <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>;
 export const GearIcon = () => <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 export const TABS: [Tab, string][] = [["overview", "Home"], ["activity", "Activity"], ["spending", "Spending"], ["plan", "Plan"], ["assets", "Wealth"]];
 
@@ -28,10 +29,11 @@ export function TabBar({ tab, onPick, badge = {} }: { tab: Tab; onPick: (t: Tab)
 }
 
 /** Screen title with the data date on the right and the small refresh and settings buttons. */
-export function Title({ title, right, onRefresh, onSettings }: { title: string; right?: string; onRefresh?: () => void; onSettings?: () => void }) {
+export function Title({ title, right, onSearch, onRefresh, onSettings }: { title: string; right?: string; onSearch?: () => void; onRefresh?: () => void; onSettings?: () => void }) {
   return <div className="title">
     <h1>{title}</h1>
     <div className="r">{right}
+      {onSearch && <button className="icon" onClick={onSearch} aria-label="Search every charge"><SearchIcon /></button>}
       {onRefresh && <button className="icon" onClick={onRefresh} aria-label="Refresh"><RefreshIcon /></button>}
       {onSettings && <button className="icon" onClick={onSettings} aria-label="Settings"><GearIcon /></button>}
     </div>
