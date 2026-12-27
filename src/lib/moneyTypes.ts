@@ -100,7 +100,6 @@ export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: st
 // `amount` is the next charge, or the 12-month average for a bill that varies.
 export interface RecurringBill { name: string; amount: number; cadence: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "yearly"; last: string; next: string; per_month: number; varies?: boolean;
   kind?: string; avg?: number; n?: number; vendor?: string }
-export interface RecurringKind { kind: string; count: number; per_month: number }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 /** The year-end priority list (12-24, desk src/deferral_list.py). `state`: do = act before `due`, optional = Wade's call, later = a later
@@ -218,7 +217,6 @@ export interface MoneyFile {
   current?: { month: string; income_net: number; spend: number; lump_net?: number };
   recurring?: RecurringBill[];   // absent in an older file
   recurring_stopped?: RecurringBill[];   // steady bills that missed their date (recently stopped or moved); absent before 12-09
-  recurring_kinds?: RecurringKind[];   // the monthly cost of each kind, biggest first; absent in a file from before 12-09
   monthly?: MonthRow[];      // the last 12 full months, oldest first. Absent in an older file.
 }
 
