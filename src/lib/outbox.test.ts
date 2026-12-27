@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { overlay, outState, settle, type OutItem } from "./outbox.ts";
 import { moneyBill, moneyGroup, moneyLink, moneyTxnNote } from "./inbox.ts";
 
-const rows: Record<string, { date: string; merchant: string; amount: number }> = { a: { date: "2026-12-20", merchant: "Lumber Yard", amount: -90 }, b: { date: "2026-12-21", merchant: "Paint Shop", amount: -10 } };
+const rows: Record<string, { date: string; merchant: string; amount: number }> = { a: { date: "2026-12-20", merchant: "Lumber Yard", amount: 90 }, b: { date: "2026-12-21", merchant: "Paint Shop", amount: 10 } };
 const find = (id: string) => rows[id];
 const data = { available: true, links: { targets: [{ key: "deck", label: "Deck" }], suggested: {}, linked: {}, spent: [], notes: {} } } as never;
 const item = (p: OutItem["p"], extra: Partial<OutItem> = {}): OutItem => ({ p, at: 1000, ...extra });

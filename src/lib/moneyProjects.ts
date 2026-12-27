@@ -42,3 +42,18 @@ export function ruleGroups(rules: SheetRule[], q: string): [string, SheetRule[]]
   }
   return [...by].sort((a, b) => a[0].localeCompare(b[0]));
 }
+
+export interface ProjectBudget { budget: number; paid: number; planned: number; left: number; extra: number; next?: { label: string; date: string; amount: number; late: boolean } }
+
+/** A project's money on one bar: its likely estimate (else what is spent plus still planned), what is paid, what is still planned,
+ *  what is left (below zero: over), and the next payment. `paid` is what the desk counted against the plan; `extra` is tagged but not
+ *  counted (the desk nets counted charges out of the planned lines, so the two never add up twice). Null when it has no plan. */
+export function projectBudget(r: ProjectRow): ProjectBudget | null {
+  if (!r.plan) return null;
+  const paid = r.plan.paid, planned = r.toPay, budget = r.plan.estimate?.likely ?? paid + planned;
+  if (budget <= 0 && paid <= 0) return null;
+  const extra = Math.max(0, Math.round((r.spent - paid) * 100) / 100);
+  const due = r.plan.lines.filter((x) => !x.in && x.remaining > 0).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return { budget, paid, planned, extra, left: Math.round((budget - paid - planned) * 100) / 100,
+    next: due && { label: due.label, date: due.date, amount: due.remaining, late: due.late } };
+}

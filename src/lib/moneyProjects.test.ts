@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { projectRows, ruleGroups, ruleText } from "./moneyProjects.ts";
+import { projectBudget, projectRows, ruleGroups, ruleText } from "./moneyProjects.ts";
 import type { ProjectPlan } from "./moneyTypes.ts";
 
 const plan = (id: string, spend_key: string | undefined, paid: number, to: number): ProjectPlan => ({ id, project: "p", name: `Plan ${id}`, class: "travel", status: "active",
@@ -20,4 +20,11 @@ test("sheet rules are searched by every word and grouped by category", () => {
   assert.deepEqual(ruleGroups(rules, "").map(([c, r]) => [c, r.length]), [["Food", 1], ["Travel", 2]]);
   assert.deepEqual(ruleGroups(rules, "travel card").map(([c, r]) => [c, r.length]), [["Travel", 1]]);
   assert.equal(ruleText(rules[1]), '"Cafe" · amount at least 5');
+});
+
+test("a project's budget: estimate or spent plus planned, what is left, the next payment", () => {
+  const p = { ...plan("a", undefined, 40, 60), estimate: { likely: 120 } };
+  const [row] = projectRows(undefined, [p]);
+  assert.deepEqual(projectBudget(row), { budget: 120, paid: 40, planned: 60, extra: 0, left: 20, next: { label: "x", date: "2027-01", amount: 60, late: false } });
+  assert.equal(projectBudget(projectRows(undefined, [plan("b", undefined, 40, 60)])[0])!.left, 0);
 });

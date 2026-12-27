@@ -35,9 +35,9 @@ export function overlay(data: Money, items: OutItem[], find: (txn: string) => Ro
   let targets = [...lk.targets], spent = lk.spent.map((s) => ({ ...s, rows: [...(s.rows ?? [])] }));
   const linked = { ...lk.linked }, notes = { ...(lk.notes ?? {}) }, bills = { ...(data.bill_flags ?? {}) };
   let normal = data.normal_merchants ?? [];
-  /** Move a charge in or out of a project's total: money out adds to what was spent. */
+  /** Move a charge in or out of a project's total (money out is positive, as in the desk's project rows). */
   const count = (key: string, txn: string, dir: 1 | -1) => {
-    const row = find(txn), cost = -(row?.amount ?? 0) * dir;
+    const row = find(txn), cost = (row?.amount ?? 0) * dir;
     let s = spent.find((t) => t.key === key);
     if (!s) { s = { key, label: targets.find((t) => t.key === key)?.label ?? key, amount: 0, n: 0, rows: [] }; spent.push(s); }
     s.n = Math.max(0, s.n + dir);

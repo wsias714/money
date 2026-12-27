@@ -47,7 +47,7 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   const data = useMemo(() => {
     if (!snapshot) return snapshot;
     const known = chargeIndex(d.file, snapshot);
-    const row = (id: string) => { const c = known.byId.get(id); return c ? { date: c.d, merchant: c.v, amount: -c.a } : undefined; };
+    const row = (id: string) => { const c = known.byId.get(id); return c ? { date: c.d, merchant: c.v, amount: c.a } : undefined; };
     return withAwtCategories(overlay(snapshot, outbox, row), d.file);   // edits still on their way show now
   }, [snapshot, d.file, outbox]);
   const [sub, setSub] = useState<Tab>(savedSub);
