@@ -1,4 +1,4 @@
-/* Plan: Outlook (MoneyOutlook.tsx), Spend, Tax and Budgets. All maths is in lib/moneyEngine.ts; this file only draws and
+/* Plan: Outlook (MoneyOutlook.tsx), To do (dated tax jobs, the tax detail and papers), Projects and Budgets. All maths is in lib/moneyEngine.ts; this file only draws and
    edits the plan state (held by the Money shell until sent). Net worth and the mix are under Assets. */
 import { useEffect, useState } from "react";
 import "./MoneyPlan.css";
@@ -16,11 +16,14 @@ import { Fold } from "./Fold.tsx";
 import { NO_WHATIF } from "./lib/whatIf.ts";
 import { planView, type PlanView } from "./lib/goTo.ts";
 import type { Sender } from "./Answer.tsx";
+import MoneyProjectsTab from "./MoneyProjectsTab.tsx";
+import { MoneyTaxDocs, type DocSender } from "./MoneyTaxDocs.tsx";
+import type { Money } from "./lib/snapshot.ts";
 import { fmtFull, localDay, monthYear, shortDate } from "./lib/moneyFormat.ts";
 import { bonusCaveat, taxStatus } from "./lib/taxCaveat.ts";
 import { moneyTaxPayment, moneyTaxRemove, moneyTaxStub } from "./lib/inbox.ts";
 
-const VIEWS: [PlanView, string][] = [["out", "Outlook"], ["spend", "Spend"], ["tax", "Tax"], ["bal", "Budgets"]];
+const VIEWS: [PlanView, string][] = [["out", "Outlook"], ["tax", "To do"], ["proj", "Projects"], ["bal", "Budgets"]];
 import type { Go } from "./Chrome.tsx";
 type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void; send?: Sender; can?: boolean; canTick?: boolean };   // canTick: this desk takes the Sent tick on a tax to-do
 
@@ -91,7 +94,7 @@ function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
       <div className="mp-line"><span>{m.year.label} saved of total compensation{m.year.parts ? "" : ", regular pay only"}</span><b>{fmtPct(y.rate_base)}</b></div>
       <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
-      <div className="meta">{plan.use ? "Your budgets are in use." : "Usual spending is in use. Set everyday budgets in Budgets."}</div>
+      <div className="meta">{plan.use ? "Your budgets are in use." : "Usual spending is in use. Set everyday budgets below."}</div>
     </div>
     {how && <HowSheet m={all} shown={m} plan={plan} go={go} onClose={() => setHow(false)} />}
     <button className="card mo-card-tap" onClick={() => go?.({ tab: "plan", sub: "out" })}><span className="mo-split"><span>Projects and your plans<small className="meta block">{y.planned > 0 ? `${fmtK(y.planned)} in ${m.year.label}` : `none in ${m.year.label}`}; see and change them in Outlook</small></span><span>›</span></span></button>
@@ -294,7 +297,7 @@ function Tax({ m, plan, setPlan, go, send, can, canTick }: P) {
 const LAST = "bm-money-plan-view";
 const lastView = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
 
-export default function MoneyPlan(props: P & { initial?: string }) {
+export default function MoneyPlan(props: P & { initial?: string; sendDoc: DocSender; links?: Money["links"] }) {
   const [view, setView] = useState<PlanView>(() => planView(props.initial, lastView()));
   const [year, setYear] = useState(() => defaultPlanYear(props.m)), [w, setW] = useState(NO_WHATIF);
   const planned = planFor(props.m, year);
@@ -302,10 +305,14 @@ export default function MoneyPlan(props: P & { initial?: string }) {
   const pick = (v: PlanView) => { setView(v); window.scrollTo(0, 0); };
   return <div className="mp">
     <Seg label="Plan views" value={view} opts={VIEWS} set={pick} />
-    {props.m.next_year && (view === "spend" || view === "bal") && <Seg label="Plan year" value={year} opts={[["this", props.m.year.label], ["next", props.m.next_year.label]]} set={setYear} />}
+    {props.m.next_year && view === "bal" && <Seg label="Plan year" value={year} opts={[["this", props.m.year.label], ["next", props.m.next_year.label]]} set={setYear} />}
     {view === "out" && <Outlook {...props} w={w} setW={setW} />}
-    {view === "spend" && <Spend {...props} m={planned} all={props.m} />}
-    {view === "tax" && <Tax {...props} />}
-    {view === "bal" && <Balance {...props} m={planned} />}
+    {view === "tax" && <>
+      <Tax {...props} />
+      {props.m.tax_docs && <MoneyTaxDocs docs={props.m.tax_docs} send={props.sendDoc} can={props.can ?? false} />}
+    </>}
+    {view === "proj" && (!props.links || !props.send ? <div className="empty">Projects are not available yet.</div>
+      : <MoneyProjectsTab links={props.links} plans={props.m.project_plans ?? []} send={props.send} can={props.can ?? false} />)}
+    {view === "bal" && <><Spend {...props} m={planned} all={props.m} /><Balance {...props} m={planned} /></>}
   </div>;
 }

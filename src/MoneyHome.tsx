@@ -205,7 +205,7 @@ function NextUp({ m, onGo, send, can }: { m: MoneyFile; onGo: (g: Go) => void; s
   const [all, setAll] = useState(false);
   const today = localDay(), items = nextUp(m, today), shown = all ? items : items.slice(0, 3);
   const open = (x: Next) => onGo(x.k === "bill"
-    ? (m.spend.charges ?? []).some((c) => c.v === x.vendor) ? { tab: "spending", vendor: x.vendor } : { tab: "activity", seg: "bills" }
+    ? (m.spend.charges ?? []).some((c) => c.v === x.vendor) ? { tab: "spending", vendor: x.vendor } : { tab: "spending", bills: true }
     : { tab: "plan", sub: x.k === "plan" ? "out" : "tax" });
   const when = (x: Next) => `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
   const row = (x: Next) => <button className="mo-row tap" key={x.key} onClick={() => open(x)}><span className="mo-split">

@@ -5,8 +5,6 @@ import { moneyNote } from "./lib/inbox.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { fmtFull, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { shrinkPhoto } from "./lib/photo.ts";
-import { MoneyTaxDocs } from "./MoneyTaxDocs.tsx";
-import type { DocSender } from "./MoneyTaxDocs.tsx";
 
 export type NoteSender = (p: Payload, photos: Blob[]) => Promise<string>;
 
@@ -29,7 +27,7 @@ const download = (text: string, name: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; send: NoteSender; sendDoc: DocSender; can: boolean }) {
+export function MoneyNotes({ file, send, can }: { file?: MoneyFile; send: NoteSender; can: boolean }) {
   const [kind, setKind] = useState<NoteKind>("donation");
   const [bucket, setBucket] = useState<"Personal" | "AWT">("Personal");
   const [date, setDate] = useState(() => localDay());
@@ -105,8 +103,6 @@ export function MoneyNotes({ file, send, sendDoc, can }: { file?: MoneyFile; sen
       </div>
     </>}
     {noteYears(items).map((y) => <button key={y} className="btn" onClick={() => download(notesCsv(items, y), `money-notes-${y}.csv`)}>Download {y} notes (CSV)</button>)}
-
-    {file?.tax_docs && <MoneyTaxDocs docs={file.tax_docs} send={sendDoc} can={can} />}
 
     <h2>Filed notes</h2>
     {items.length ? <div className="card flush">{items.map((n) => <div className="mo-ins" key={n.id}>

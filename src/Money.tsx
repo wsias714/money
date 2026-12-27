@@ -27,7 +27,7 @@ import MoneyPlan from "./MoneyPlan.tsx";
 import { MoneyAssets } from "./MoneyAssets.tsx";
 import MoneyActivity, { type ActivityView } from "./MoneyActivity.tsx";
 
-type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; n: number };
+type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; bills?: boolean; n: number };
 
 const savedSub = (): Tab => {
   try {
@@ -57,7 +57,7 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
       window.history.pushState({ moRet: trail.current.length }, "");
       setDepth(trail.current.length);
     }
-    pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, n: Date.now() });
+    pick(g.tab); setFocus({ sub: g.sub, cat: g.cat, vendor: g.vendor, flow: g.flow, month: g.month, view: g.view, seg: g.seg, bills: g.bills, n: Date.now() });
   };
   useEffect(() => {
     const pop = (e: PopStateEvent) => {
@@ -85,8 +85,8 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   const mins = file ? Math.max(0, Math.round((Date.now() - Date.parse(file.built_at)) / 60000)) : null;
   const updated = file && mins != null && !Number.isNaN(mins) ? `Desk updated ${mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`}` : undefined;
   const warnings = moneyWarnings({ fileProblem: data?.file_problem, builtAt: file?.built_at, dataThrough: file?.data_through });
-  const label = (t: Tab) => t === "overview" ? "Home" : TABS.find(([k]) => k === t)![1];
-  const title = TABS.find(([k]) => k === sub)![1];
+  const label = (t: Tab) => TABS.find(([k]) => k === t)![1];
+  const title = label(sub);
   const from = depth > 0 && trail.current[depth - 1] ? label(trail.current[depth - 1].tab) : undefined;
   const drilled = sub === "spending" && !!(focus?.cat || focus?.vendor || focus?.flow);   // Spending's own page header carries the link then
 
@@ -100,14 +100,14 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
       {warnings.map((warning, i) => <div className="status err" role="status" key={`${i}:${warning}`}>{warning}</div>)}
       {offline && sub !== "overview" && <div className="status">Offline copy: showing what was saved on this phone.</div>}
       {error && <div className="status err">{error}</div>}
-      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} bills={view?.bills} file={file ?? undefined} sendNote={sendNote} sendDoc={sendDoc} go={go} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} from={from} go={go} data={data} send={send} can={can} />}
+      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} from={from} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <>
           <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} setPlan={d.setPlan} go={go} send={send} can={can} initial={focus?.view} />
           {(draft || status) && planSend}
         </>}
         {sub === "plan" && plan && <>
-          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} />
+          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} sendDoc={sendDoc} links={data?.links} />
           {planSend}
         </>}
         {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} send={canTick ? send : undefined} can={can} />}

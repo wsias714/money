@@ -1,11 +1,9 @@
-import type { Go } from "./Chrome.tsx";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import { ASK, followNote, loadFollow, saveFollow } from "./lib/ask.ts";
-import type { Bill } from "./lib/moneyTypes.ts";
-import { fmtK, shortDate } from "./lib/moneyFormat.ts";
+import { shortDate } from "./lib/moneyFormat.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
 import { isWarning, reviewCategory, reviewWhy } from "./lib/review.ts";
 import type { ReviewCard } from "./lib/review.ts";
@@ -16,10 +14,8 @@ import { BillMark } from "./MoneyBill.tsx";
 import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
-import MoneyProjectsTab from "./MoneyProjectsTab.tsx";
 import MoneySheetRules from "./MoneySheetRules.tsx";
 import type { NoteSender } from "./MoneyNotes.tsx";
-import type { DocSender } from "./MoneyTaxDocs.tsx";
 
 const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
@@ -203,18 +199,17 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
   </div>;
 }
 
-export type ActivityView = "review" | "all" | "bills" | "projects" | "notes" | "rules";
+export type ActivityView = "review" | "all" | "notes" | "rules";
 type Seg = ActivityView;
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-export default function MoneyActivity({ data, send, can, bills, file, sendNote, sendDoc, go, initial, onSeg }: {
-  data?: Money; send: Sender; can: boolean; bills?: Bill[]; file?: MoneyFile; sendNote: NoteSender; sendDoc: DocSender; go?: (g: Go) => void; initial?: ActivityView; onSeg?: (s: ActivityView) => void;
+export default function MoneyActivity({ data, send, can, file, sendNote, initial, onSeg }: {
+  data?: Money; send: Sender; can: boolean; file?: MoneyFile; sendNote: NoteSender; initial?: ActivityView; onSeg?: (s: ActivityView) => void;
 }) {
   const [seg, setSeg] = useState<Seg>(initial ?? "review");
   useEffect(() => { onSeg?.(seg); }, [seg, onSeg]);
   const desk = useDesk(), cards = desk?.review.cards ?? [];
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState<string | null>(null);   // the Bills tab's kind filter (null: all)
   /** "Looks fine" on one card or on all of them: off the list at once, one Undo for the lot. */
   const fine = (which: ReviewCard[], said: string) => {
     const did = desk!.review.clear(which.flatMap((c) => c.items));
@@ -241,23 +236,25 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
   const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"]];
   const more = [filter.min.trim(), filter.max.trim(), filter.bucket, filter.category].filter(Boolean).length;   // what the folded Filters hold
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
-  const tabs: [Seg, string][] = [["review", `Review${cards.length ? ` (${cards.length})` : ""}`], ["all", "All charges"], ["bills", "Bills"], ["projects", "Projects"], ["notes", "Notes"], ["rules", `Rules${ruleCount ? ` (${ruleCount})` : ""}`]];
+  const list = seg !== "notes" && seg !== "rules";   // Review on top of every charge; notes and rules are pages off it
+  const find = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (initial === "all") find.current?.scrollIntoView({ block: "start" }); }, [initial]);   // "All charges and search" lands on the search
   return <>
-    <div className="mo-seg ac-tabs" role="group" aria-label="Activity view">
-      {tabs.map(([k, label]) => <button key={k} aria-pressed={seg === k} onClick={() => setSeg(k)}>{label}</button>)}
-    </div>
+    {list ? <div className="ac-add"><button className="btn" onClick={() => { setSeg("notes"); window.scrollTo(0, 0); }}>+ Note, receipt or mileage</button></div>
+      : <button className="backlink" onClick={() => setSeg("review")}>‹ Activity</button>}
 
-    {seg === "review" && (!data?.available ? <div className="empty">Activity is not available yet.</div> : cards.length ? <>
+    {list && !!data?.available && cards.length > 0 && <>
       {[cards.filter((c) => c.warning), cards.filter((c) => !c.warning)].map((group, i) => group.length > 0 && <Fragment key={i}>
         <h2>{i === 0 ? "Needs an answer" : "New or large"}<small>{group.length}</small></h2>
         {i === 1 && group.length > 1 && <button className="btn rv-all" onClick={() => fine(group, `${group.length} charges marked fine.`)}>These {group.length} look fine</button>}
         {group.map((c) => <ReviewRow key={c.key} card={c} data={data} send={send} can={can} onFine={() => fine([c], `Looks fine: ${c.items[0].merchant}.`)} />)}
       </Fragment>)}
       <p className="note">Looks fine means this merchant is not flagged as new or large again. A possible duplicate, a price rise or a fee is always asked, one at a time.</p>
-    </> : <div className="empty">Nothing to review. New merchants, large charges and repeats show up here.</div>)}
+    </>}
 
-    {seg === "all" && <>
-      <div className="mo-find">
+    {list && <>
+      <h2>All charges</h2>
+      <div className="mo-find" ref={find}>
         <input className="search" type="search" placeholder="Search merchant, category or amount" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
         <button className="btn" aria-expanded={filtersOpen} aria-controls="ac-filters" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{more ? ` (${more})` : ""}</button>
       </div>
@@ -297,9 +294,6 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
       </>}
     </>}
 
-    {seg === "projects" && (!data?.links ? <div className="empty">Projects are not available yet.</div>
-      : <MoneyProjectsTab links={data.links} plans={file?.project_plans ?? []} send={send} can={can} />)}
-
     {seg === "rules" && <>
       <h2>Made on this phone</h2>
       <p className="note">Rules you made with "Also use this for this merchant". Removing one stops it sorting future charges and puts back the charges it changed. Charges you changed by hand stay as you set them.</p>
@@ -313,48 +307,8 @@ export default function MoneyActivity({ data, send, can, bills, file, sendNote, 
       <MoneySheetRules rules={file?.sheet_rules} held={file?.sheet_rules_held ?? 0} />
     </>}
 
-    {seg === "notes" && <MoneyNotes file={file} send={sendNote} sendDoc={sendDoc} can={can} />}
+    {list && ruleCount > 0 && <button className="btn ac-rules" onClick={() => { setSeg("rules"); window.scrollTo(0, 0); }}>Category rules ({ruleCount}) ›</button>}
 
-    {seg === "bills" && <>
-      {(file?.recurring?.length ?? 0) > 0 && (() => {
-        const all = file!.recurring!, kinds = file!.recurring_kinds ?? [];
-        const shown = kind ? all.filter((b) => (b.kind ?? "Other") === kind) : all;
-        const month = shown.reduce((s, b) => s + b.per_month, 0);
-        const cadence: Record<string, string> = { weekly: "weekly", biweekly: "every 2 weeks", monthly: "monthly", quarterly: "quarterly", semiannual: "twice a year", yearly: "yearly" };
-        const hasPage = (b: { name: string; vendor?: string }) => go && (file!.spend.charges ?? []).some((c) => c.v === (b.vendor ?? b.name));   // the vendor page exists when the charges list has this name
-        return <>
-          {kinds.length > 1 && <>
-            <h2>By kind<small>tap one to filter</small></h2>
-            <div className="card flush">{kinds.map((k) => <button className="mo-row tap" key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}><span className="mo-split">
-              <span><span className="t">{kind === k.kind ? "✓ " : ""}{k.kind}</span><span className="meta"> · {k.count} {k.count === 1 ? "bill" : "bills"}</span></span>
-              <span className="mo-num">{fmtK(k.per_month)}<small> /mo</small></span></span></button>)}</div>
-          </>}
-          <h2>{kind ?? "Recurring"}<small>{shown.length} {shown.length === 1 ? "bill" : "bills"} · about {fmtK(month)} a month, {fmtK(month * 12)} a year</small></h2>
-          <div className="card flush">{shown.map((b) => {
-            const body = <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence}{b.varies ? `, averages ${fmtK(b.avg ?? b.amount)}` : ""} · next {shortDate(b.next)}</span>
-              {b.kind && kind == null && <span className="chip info">{b.kind}</span>}</span>
-              <span className="mo-num">{fmtK(b.amount)}{b.cadence !== "monthly" && <small> {fmtK(b.per_month)}/mo</small>}</span></span>;
-            return hasPage(b) ? <button className="mo-row tap" key={`${b.name}-${b.cadence}`} onClick={() => go!({ tab: "spending", vendor: b.vendor ?? b.name })} aria-label={`${b.name}: every charge`}>{body}</button>
-              : <div className="mo-row" key={`${b.name}-${b.cadence}`}>{body}</div>;
-          })}</div>
-          {(file!.recurring_stopped?.length ?? 0) > 0 && <>
-            <h2>Recently stopped<small>{file!.recurring_stopped!.length} {file!.recurring_stopped!.length === 1 ? "bill" : "bills"} that missed {file!.recurring_stopped!.length === 1 ? "its" : "their"} date</small></h2>
-            <div className="card flush">{file!.recurring_stopped!.map((b) => {
-              const key = `stopped-${b.name}-${b.cadence}`;
-              const body = <span className="mo-split"><span><span className="t">{b.name}</span><span className="meta"> · {cadence[b.cadence] ?? b.cadence} · last charged {shortDate(b.last)}</span>
-                {b.kind && <span className="chip info">{b.kind}</span>}</span>
-                <span className="mo-num">{fmtK(b.amount)}</span></span>;
-              return hasPage(b) ? <button className="mo-row tap" key={key} onClick={() => go!({ tab: "spending", vendor: b.vendor ?? b.name })} aria-label={`${b.name}: every charge`}>{body}</button> : <div className="mo-row" key={key}>{body}</div>;
-            })}</div>
-            <p className="note">Not counted in the monthly total above. If one ended on purpose there is nothing to do; if it should still be billing, check the account or policy.</p>
-          </>}
-          <p className="note">Found from your bank history: bills, subscriptions, insurance, utilities and memberships that repeat. These are autopay, so nothing here tracks payment. A bill that varies (a utility, the phone, a pay-per-mile policy) shows its 12-month average.</p>
-        </>;
-      })()}
-      {bills?.length ? <><h2>Coming up</h2><div className="card flush">{bills.map((b, i) => <div className="mo-row" key={`${b.date}-${b.name}-${i}`}>
-        <span><span className="t">{b.name}</span><span className="meta"> · {shortDate(b.date)} · {b.kind}</span></span>
-        <span className="mo-num">{fmtK(b.amount)}</span>
-      </div>)}</div></> : !file?.recurring?.length ? <div className="empty">No bills found yet.</div> : null}
-    </>}
+    {seg === "notes" && <MoneyNotes file={file} send={sendNote} can={can} />}
   </>;
 }

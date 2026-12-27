@@ -1,4 +1,4 @@
-/* Activity > Projects: every project and group on one screen with its running total; open one for its charges, rename it,
+/* Plan > Projects: every project and group on one screen with its running total; open one for its charges, rename it,
    or change its plan. */
 import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
@@ -45,7 +45,7 @@ export default function MoneyProjectsTab({ links, plans, send, can }: { links: M
       {r.plan ? r.plan.token && <div className="row"><button onClick={() => setEditing(r.plan!.id)}>Edit name and plan</button></div>
         : r.own && <GroupTools key={r.name} row={r} send={send} can={can} />}
     </details>)}</div>
-    <p className="note">To add a charge, open it under All charges or Review and tap the project. A plan is also in Plan, Outlook.</p>
+    <p className="note">To add a charge, open it in Activity and tap the project. A plan is also in Outlook.</p>
     {plan && <Sheet title={`Edit ${plan.name}`} onClose={() => setEditing(null)}><MoneyProjectEdit key={plan.token} p={plan} send={send} can={can} close={() => setEditing(null)} /></Sheet>}
   </>;
 }
