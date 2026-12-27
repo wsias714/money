@@ -49,21 +49,22 @@ export function matchSteps(m: MoneyFile): { byLine: Map<string, DeferralRow[]>; 
 }
 
 // ---- the cash path ----
-/** A month end: `cash` is everything (checking and what has been invested since today), split into the two. `moved` is that month's move to the brokerage. */
-export interface PathRow { month: string; cash: number; checking: number; invested: number; moved: number }
+/** A month end: `cash` is everything (checking and what has been invested since today), split into the two. `moved` is that month's move to the brokerage.
+    `free` is the most that could leave by then without this or a later month falling under the floor. */
+export interface PathRow { month: string; cash: number; checking: number; invested: number; moved: number; free: number }
 
 /** Month ends from the month in progress on. Money is invested only when no later month needs it: what stays under the ceiling, and
-    anything above it that a coming bill will use, stays in checking. */
-export function cashPath(m: MoneyFile, plan: PlanState): PathRow[] {
+    anything above it that a coming bill will use, stays in checking. `projects`: another set of plans than the active ones, to see cash with or without one. */
+export function cashPath(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): PathRow[] {
   const cur = restOfMonth(m), loose = total(matchSteps(m).loose.map((r) => ({ amount: r.move ?? 0 })));
   const mine = total((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => ({ amount: x.amt })));
-  const due = total(activePlans(m).flatMap((p) => p.lines.filter((x) => !x.in && x.remaining > 0 && lineIndex(m, x) === -1).map((x) => ({ amount: x.remaining }))));
+  const due = total(projects.flatMap((p) => p.lines.filter((x) => !x.in && x.remaining > 0 && lineIndex(m, x) === -1).map((x) => ({ amount: x.remaining }))));
   const ends = [{ month: cur.month, cash: m.cash_now + cur.income - cur.spend - mine - due - loose },
-    ...simulate(m, plan).map((r) => ({ month: r.month, cash: r.cash - loose }))];
-  const invested = ends.map(() => 0);
+    ...simulate(m, plan, projects).map((r) => ({ month: r.month, cash: r.cash - loose }))];
+  const invested = ends.map(() => 0), free = ends.map(() => 0);
   let low = Infinity;
-  for (let i = ends.length - 1; i >= 0; i--) { low = Math.min(low, ends[i].cash); invested[i] = Math.max(0, low - m.ceiling); }
-  return ends.map((r, i) => ({ ...r, invested: invested[i], checking: r.cash - invested[i], moved: invested[i] - (invested[i - 1] ?? 0) }));
+  for (let i = ends.length - 1; i >= 0; i--) { low = Math.min(low, ends[i].cash); invested[i] = Math.max(0, low - m.ceiling); free[i] = Math.max(0, low - m.floor); }
+  return ends.map((r, i) => ({ ...r, invested: invested[i], checking: r.cash - invested[i], moved: invested[i] - (invested[i - 1] ?? 0), free: free[i] }));
 }
 /** The lowest month end, the first of equals. */
 export const lowest = (rows: PathRow[]): PathRow => rows.reduce((a, b) => (b.cash < a.cash - 0.005 ? b : a));

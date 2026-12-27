@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { simulate } from "./moneyEngine.ts";
-import { arrivalPicks, cashPath, matchSteps, whereItGoes } from "./whereItGoes.ts";
+import { arrivalPicks, cashPath, lowest, matchSteps, whereItGoes } from "./whereItGoes.ts";
 import type { DeferralRow, MoneyFile, PlanState, ProjectLine, ProjectPlan } from "./moneyTypes.ts";
 
 // Every figure below is made up. December in progress: 10,000 in hand, a 50,000 bonus and 2,000 of regular pay still to come.
@@ -96,4 +96,17 @@ test("your own plans count, and a month invests only what no later month needs",
   assert.ok(path.every((r) => r.moved >= 0 && Math.abs(r.checking + r.invested - r.cash) < 1e-6));
   assert.equal(path.reduce((s, r) => s + r.moved, 0), path[path.length - 1].invested);
   assert.equal(whereItGoes(m, p).safe, path[0].moved);
+});
+
+test("the lowest point, what is free, and a project's own what-if all read the one path, a loose to-do and this month included", () => {
+  const roof = project("Roof", [line("Balance", "2030-02", 20000)]), rows = [row("ira", "IRA", 7000)];
+  for (const [month, through] of [["2029-12", "2029-12-31"], ["2030-01", "2030-01-01"], ["2030-01", "2030-01-15"], ["2030-02", "2030-02-01"]]) {
+    const base = file([roof], rows), m = { ...base, data_through: through, current: { ...base.current, month }, forecast: { months: base.forecast.months.filter((r) => r.month > month) } } as MoneyFile;
+    const path = cashPath(m, plan());
+    assert.equal(path[0].free, Math.max(0, lowest(path).cash - m.floor));
+    path.forEach((r, i) => assert.equal(r.free, Math.max(0, Math.min(...path.slice(i).map((x) => x.cash)) - m.floor)));
+    assert.deepEqual(cashPath(m, plan(), [roof]), path);                                    // the project sheet's "at likely costs" is the Outlook's own
+    assert.ok(lowest(cashPath(m, plan(), [])).cash > lowest(path).cash);
+    assert.equal(lowest(cashPath(m, plan(), [])).cash, lowest(cashPath({ ...m, project_plans: [] }, plan())).cash);
+  }
 });

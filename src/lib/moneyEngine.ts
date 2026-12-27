@@ -214,6 +214,8 @@ export function recentPlansWithin(m: MoneyFile, now: Date, hours = 48): ProjectP
   return (m.project_plans ?? []).filter((p) => Date.parse(p.updated_at) >= since).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
+/** The forecast less the plans. For what cash does on screen use cashPath (whereItGoes.ts): it adds the month in progress and the tax
+    to-dos no plan carries. */
 export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] = activePlans(m)): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
@@ -233,20 +235,13 @@ export function simulate(m: MoneyFile, plan: PlanState, projects: ProjectPlan[] 
       if (x.keep) keptSoFar += x.remaining;
     }
   }
-  const rows: SimRow[] = months.map((r, k) => {
+  return months.map((r, k) => {
     const plans = sum((plan.plans ?? []).filter((x) => x.on && itemMonth(m, x) === r.month).map((x) => num(x.amt)));
     cum += plans + extra + out[k];
     inSoFar += into[k];
     keptSoFar += kept[k];
-    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum + keptSoFar, plans, extra_spend: extra, free: 0, projects: out[k], money_in: inSoFar };
+    return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum + keptSoFar, plans, extra_spend: extra, projects: out[k], money_in: inSoFar };
   });
-  // most that could leave cash in a month without any later month falling below the floor
-  let low = Infinity;
-  for (let i = rows.length - 1; i >= 0; i--) {
-    low = Math.min(low, rows[i].cash);
-    rows[i].free = Math.max(0, low - num(m.floor));
-  }
-  return rows;
 }
 
 // ---- cash forecast uncertainty ----

@@ -88,8 +88,6 @@ test("plans reduce cash and net worth by exactly their amount from their month",
     assert.equal(r.cash, i < 4 ? 50000 : 45000);
     assert.equal(r.net_worth, i < 4 ? 200000 : 195000);
   });
-  assert.equal(rows[0].free, 25000);
-  assert.equal(rows[23].free, 25000);
 });
 
 test("year summary: budget, left and rates", () => {

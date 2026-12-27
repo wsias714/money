@@ -255,7 +255,7 @@ export interface PlanState {
 }
 
 // ---- engine (src/lib/moneyEngine.ts, pure functions, no DOM) ----
-export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number; free: number;
+export interface SimRow { month: string; cash: number; net_worth: number; plans: number; extra_spend: number;
   projects: number;   // project payments in the month
   money_in: number }  // expected project money in up to this month: never in cash
 export interface YearSummary { income: number; usual: number; budget: number; planned: number; left: number; rate_base: number; rate_plans: number;

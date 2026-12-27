@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
 import type { Sender } from "./Answer.tsx";
-import { activePlans, atCase, itemMonth, lineIndex, simulate, type Case } from "./lib/moneyEngine.ts";
+import { activePlans, atCase, itemMonth, lineIndex, type Case } from "./lib/moneyEngine.ts";
+import { cashPath, lowest as lowestOf } from "./lib/whereItGoes.ts";
 import type { MoneyFile, PlanItem, PlanState, ProjectLine, ProjectPlan } from "./lib/moneyTypes.ts";
 import { fmtFull, fmtK, monthYear, shortDate } from "./lib/moneyFormat.ts";
 
@@ -47,7 +48,7 @@ function Lane({ m, p, months, open }: { m: MoneyFile; p: ProjectPlan; months: nu
 function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanState; p: ProjectPlan; close: () => void; send?: Sender; can?: boolean }) {
   const [editing, setEditing] = useState(false);
   const others = activePlans(m).filter((x) => x.id !== p.id);
-  const lowest = (list: ProjectPlan[]) => Math.min(...simulate(m, plan, list).map((r) => r.cash));
+  const lowest = (list: ProjectPlan[]) => lowestOf(cashPath(m, plan, list)).cash;
   const open = p.lines.filter((x) => !x.in && x.remaining > 0);
   const quoted = sum(open.filter((x) => x.state === "quoted")), guess = sum(open.filter((x) => x.state !== "quoted"));
   const e = p.estimate;

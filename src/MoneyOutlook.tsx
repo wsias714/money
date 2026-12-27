@@ -4,8 +4,8 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanItem, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
-import { activePlans, cashBand, defaultPlanYear, itemIndex, itemMonth, isThisMonth, lineIndex, planFor, simulate, yearSummary } from "./lib/moneyEngine.ts";
-import { arrivalPicks, cashPath, lowest, type PathRow } from "./lib/whereItGoes.ts";
+import { activePlans, cashBand, defaultPlanYear, itemIndex, itemMonth, isThisMonth, lineIndex, planFor, yearSummary } from "./lib/moneyEngine.ts";
+import { arrivalPicks, cashPath, lowest, matchSteps, type PathRow } from "./lib/whereItGoes.ts";
 import { applyWhatIf, isWhatIf, NO_WHATIF, spendStep, stepBuy, toggle, type WhatIf } from "./lib/whatIf.ts";
 import { Sheet } from "./Chrome.tsx";
 import type { Go } from "./Chrome.tsx";
@@ -73,9 +73,10 @@ function PlanSheet({ m, plan, setPlan, item, start, close }: { m: MoneyFile; pla
 /** One month: what came in, what went out, what is left in checking. The rows add up. */
 function MonthSheet({ m, x, path, walk, band, go, close }: { m: MoneyFile; x: { m: MoneyFile; plan: PlanState }; path: PathRow[]; walk: number; band: number[] | undefined; go?: (g: Go) => void; close: () => void }) {
   const r = path[walk], from = walk > 0 ? path[walk - 1] : null, arr = walk > 0 ? m.income.arrivals.filter((a) => a.month === r.month) : [];
-  const mine = x.plan.plans.filter((p) => p.on && itemMonth(m, p) === r.month), free = simulate(x.m, x.plan)[walk - 1]?.free;
+  const mine = x.plan.plans.filter((p) => p.on && itemMonth(m, p) === r.month);
   const lines = activePlans(x.m).flatMap((p) => p.lines.filter((l) => !l.in && l.remaining > 0 && lineIndex(m, l) === walk - 1).map((l) => ({ name: p.name, label: l.label, amt: l.remaining })));
-  const out = mine.reduce((s, p) => s + p.amt, 0) + lines.reduce((s, l) => s + l.amt, 0), into = walk === 0 ? m.current?.lump_net ?? 0 : arr.reduce((s, a) => s + a.net, 0);
+  const steps = walk === 0 ? matchSteps(x.m).loose : [];   // tax to-dos no plan carries: taken off in the month in progress
+  const out = mine.reduce((s, p) => s + p.amt, 0) + lines.reduce((s, l) => s + l.amt, 0) + steps.reduce((s, r) => s + (r.move ?? 0), 0), into = walk === 0 ? m.current?.lump_net ?? 0 : arr.reduce((s, a) => s + a.net, 0);
   const start = from ? from.checking : m.cash_now, regular = r.checking + r.moved - start - into + out, match = walk > 0 && r.month.endsWith("-01") && m.income.match_january > 0;
   return <Sheet title={monthYear(r.month)} onClose={close}>
     <div className="card flush">
@@ -84,14 +85,15 @@ function MonthSheet({ m, x, path, walk, band, go, close }: { m: MoneyFile; x: { 
       <div className="mo-row"><span className="t">Regular pay less spending<span className="meta"> bills and estimated tax included</span></span><span className="mo-num">{regular >= 0 ? "+" : ""}{fmtFull(regular)}</span></div>
       {mine.map((p) => <div className="mo-row" key={p.id}><span className="t">{p.name}<span className="meta"> {p.id === -1 ? "this what-if" : "your plan"}</span></span><span className="mo-num">−{fmtFull(p.amt)}</span></div>)}
       {lines.map((l, i) => <div className="mo-row" key={i}><span className="t">{l.name}<span className="meta"> {l.label}</span></span><span className="mo-num">−{fmtFull(l.amt)}</span></div>)}
+      {steps.map((s) => <div className="mo-row" key={s.id}><span className="t">{s.account}<span className="meta"> tax to-do</span></span><span className="mo-num">−{fmtFull(s.move ?? 0)}</span></div>)}
       {r.moved > 0.5 && <div className="mo-row"><span className="t">To the brokerage</span><span className="mo-num">−{fmtFull(r.moved)}</span></div>}
       <div className="mo-row"><span className="t">Checking at the end of {monthYear(r.month)}</span><b className={`mo-num ${r.checking < m.floor ? "down" : ""}`}>{fmtFull(r.checking)}</b></div>
     </div>
-    {(free != null || match) && <div className="card flush">
-      {free != null && <div className="mo-row"><span className="t">Could spend more by then<span className="meta"> and stay above the floor</span></span><span className="mo-num">{fmtFull(free)}</span></div>}
+    <div className="card flush">
+      <div className="mo-row"><span className="t">Could spend more by then<span className="meta"> and stay above the floor</span></span><span className="mo-num">{fmtFull(r.free)}</span></div>
       {walk > 0 && band?.[walk - 1] != null && <div className="mo-row"><span className="t">In a bad stretch<span className="meta"> 1 in 10; cash and newly invested together</span></span><span className="mo-num">{fmtFull(band[walk - 1])}</span></div>}
       {match && <div className="mo-row"><span className="t">401(k) match invested<span className="meta"> not cash</span></span><span className="mo-num">{fmtFull(m.income.match_january)}</span></div>}
-    </div>}
+    </div>
     <div className="row"><button onClick={() => { close(); go?.({ tab: "spending", flow: "flow" }); }}>Income and outflows behind it ›</button></div>
   </Sheet>;
 }
@@ -100,7 +102,7 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
   const [hz, setHz] = useState<12 | 24>(12), [walk, setWalk] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ item?: PlanItem; start?: { amt: number; at: number } } | null>(null);
   const trying = isWhatIf(w), x = applyWhatIf(m, plan, w), path = cashPath(x.m, x.plan), rows = path.slice(0, hz + 1);
-  const min = lowest(rows), spare = Math.max(0, lowest(path).cash - m.floor), safe = path[0].moved, under = m.floor - min.cash;
+  const min = lowest(rows), spare = path[0].free, safe = path[0].moved, under = m.floor - min.cash;
   const band = cashBand(m, rows.slice(1).map((r) => r.cash))?.low;
   const which = defaultPlanYear(m), y = yearSummary(planFor(x.m, which), x.plan), yearLabel = planFor(m, which).year.label;
   const projects = (m.project_plans ?? []).filter((p) => p.status === "active" || p.status === "idea").map((p) => ({ key: `p:${p.id}`, name: p.name, on: p.status === "active", amt: p.lines.reduce((s, l) => s + (l.in ? 0 : l.remaining), 0) }));
