@@ -53,10 +53,11 @@ function Seg<T extends string>({ value, opts, set, label }: { value: T; opts: [T
 const R = 46, C = 2 * Math.PI * R;
 
 function Donut({ slices, total }: { slices: Slice[]; total: number }) {
+  const drawn = slices.filter((s) => s.value > 0), whole = drawn.reduce((t, s) => t + s.value, 0);   // money back has no slice; the total in the middle has it taken off
   let before = 0;
   return <svg className="mo-donut" viewBox="0 0 120 120" role="img" aria-label={`Spending ${fmtFull(total)}`}>
-    {slices.map((s) => {
-      const len = total > 0 ? (s.value / total) * C : 0, at = before;
+    {drawn.map((s) => {
+      const len = (s.value / whole) * C, at = before;
       before += len;
       return <circle key={s.name} className={`sl ${catClass(s.name)}`} cx="60" cy="60" r={R} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
     })}

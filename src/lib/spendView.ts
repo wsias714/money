@@ -14,10 +14,13 @@ const median = (v: number[]) => {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 };
 
-/** Last year's months with one-off spikes (over 3 times the median month, and over 5,000 above it) swapped for the median. */
+/** Last year's months with one-off spikes (over 3 times the median month, and over 5,000 above it) swapped for the median. A month with
+ *  more money back than spent first gives it to the months before it, where it was spent: nobody plans to be refunded again. */
 export function typicalMonths(values: number[]): number[] {
-  const mid = median(values);
-  return values.map((v) => (v > mid * 3 && v - mid > 5000 ? mid : v));
+  const net = [...values];
+  for (let i = net.length - 1; i >= 0; i--) if (net[i] < 0) { if (i > 0) net[i - 1] += net[i]; net[i] = 0; }
+  const mid = median(net);
+  return net.map((v) => (v > mid * 3 && v - mid > 5000 ? mid : v));
 }
 
 /** Every category against its target for the year in the file. A budget set in Plan is the target; else last year without
@@ -50,7 +53,7 @@ export function yearView(m: MoneyFile, budgets: Record<string, number> = {}) {
     return { name, spent, target, expected, month, diff: spent - expected, last30: amountIn(d30, name),
       source: budget != null ? "budget" as const : level != null ? "usual payment" as const : "last year" as const,
       oneOff: budget != null || level != null ? 0 : sum(prior) - sum(typical) };
-  }).filter((c) => c.spent >= 1 || c.target >= 1).sort((a, b) => b.spent - a.spent);
+  }).filter((c) => Math.abs(c.spent) >= 1 || Math.abs(c.month.spent) >= 1 || c.target >= 1).sort((a, b) => b.spent - a.spent);
   const total = (k: "spent" | "target" | "expected") => categories.reduce((t, c) => t + c[k], 0);
   return { year: data.year, through: last.to, categories, spent: total("spent"), target: total("target"), expected: total("expected") };
 }

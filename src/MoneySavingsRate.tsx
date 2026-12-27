@@ -193,11 +193,11 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
   const val = (r: SrPart) => (per === "3m" ? (typical ? r.t3 : r.m3) : typical ? r.t12 : r.m12) * k;
   const side = (title: string, all: SrPart[]) => {
     const rows = all.filter((r) => Math.abs(val(r)) >= 1);   // no "−$0" lines
-    const tot = rows.reduce((s, r) => s + val(r), 0);
+    const tot = rows.reduce((s, r) => s + val(r), 0), drawn = rows.reduce((s, r) => s + Math.max(0, val(r)), 0);   // a row below zero has no piece of the bar
     return <div className="card" key={title}>
       <div className="mo-split"><span><b>{title}</b></span><span className="mo-num">{fmtK(tot)}</span></div>
       <svg className="cp-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={`${title}: ${rows.map((r) => `${r.name} ${tot ? Math.round((val(r) / tot) * 100) : 0} percent`).join(", ")}`}>
-        {(() => { let x = 0; return rows.map((r) => { const w = tot ? (val(r) / tot) * 100 : 0, e = w > 0 ? <rect key={r.name} className={`cp-seg ${catClass(r.name)}`} x={x} y={0} width={Math.max(0.6, w - 0.6)} height={6} /> : null; x += w; return e; }); })()}
+        {(() => { let x = 0; return rows.map((r) => { const w = val(r) > 0 ? (val(r) / drawn) * 100 : 0, e = w > 0 ? <rect key={r.name} className={`cp-seg ${catClass(r.name)}`} x={x} y={0} width={Math.max(0.6, w - 0.6)} height={6} /> : null; x += w; return e; }); })()}
       </svg>
       {rows.map((r) => { const inside = <><span><i className={`fl-sw cp-sw ${catClass(r.name)}`} />{r.name}</span><span className="mo-num">{fmtK(val(r))} <small>{tot ? Math.round((val(r) / tot) * 100) : 0}%</small>{r.name !== "Other" && c.rows && " ›"}</span></>;
         return r.name !== "Other" && c.rows

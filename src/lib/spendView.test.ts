@@ -77,3 +77,23 @@ test("monthCategories: a month against the same month last year, or a budget, an
   assert.equal(monthCategories(m, 0)!.target, null);
   assert.equal(monthCategories(m, 99), null);
 });
+
+test("a category below zero counts in the year, the month and the month's list alike", () => {
+  const file = (current: ReturnType<typeof win>[]) => ({ spend: { lines: [] }, savings_review: { composition: { months: { year: 2030, prior, current } } } }) as unknown as MoneyFile;
+  const sum = (ws: ReturnType<typeof win>[]) => ws.flatMap((w) => w.rows).reduce((t, r) => t + r.a, 0);
+  // Gifts were bought last year and returned this January; Toys came in January and went back in February
+  const ws = [win("2030-01", "2030-01-31", [["House", 1000], ["Gifts", -900], ["Toys", 80]]), win("2030-02", "2030-02-14", [["House", 500], ["Toys", -80]])], m = file(ws);
+  assert.equal(yearView(m)!.spent, sum(ws));
+  assert.equal(yearView(m)!.categories.at(-1)!.name, "Gifts");
+  assert.equal(monthView(m)!.spent, sum(ws.slice(1)));
+  assert.equal(monthCategories(m, 13)!.spent, sum(ws.slice(1)));
+  assert.equal(monthCategories(m, 12)!.spent, sum(ws.slice(0, 1)));
+  const jan1 = file([win("2030-01", "2030-01-01", [["Gifts", -900]])]);
+  assert.deepEqual([yearView(jan1)!.spent, monthView(jan1)!.spent], [-900, -900]);
+});
+
+test("a refund last year comes off the month it was spent in, so no month is planned below zero", () => {
+  assert.deepEqual(typicalMonths([100, 1000, -900, 100]), [100, 100, 0, 100]);
+  assert.deepEqual(typicalMonths([100, 9000, -200, -8800, 100]), [100, 0, 0, 0, 100]);   // bought and sent back: no one-off, and no plan to be paid again
+  assert.deepEqual(typicalMonths([-50, 100, 100]), [0, 100, 100]);                       // its purchase is before the data
+});

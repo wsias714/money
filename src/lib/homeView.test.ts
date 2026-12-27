@@ -52,3 +52,15 @@ test("3 and 12 months are the desk's averages, refunds taken off, with the charg
   assert.equal(Math.round(year.total), 1100);
   assert.deepEqual([three.slices[0].charges.length, year.slices[0].charges.length], [2, 11]);
 });
+
+test("a category with more money back than spent comes off the total and is named, never drawn as a slice", () => {
+  const charge = [{ d: "2030-01-09", a: -60, v: "x" }];
+  const file = { savings_review: { composition: { needs: [part("House", 100, 100)], disc: [part("Gifts", -20, 5)],
+    d30: { from: "2030-01-01", to: "2030-01-30", rows: [{ name: "House", a: 100, rows: [] }, { name: "Gifts", a: -60, rows: charge }] } } } } as unknown as MoneyFile;
+  const month = donutSlices(file, "30", false)!;
+  assert.equal(month.total, 40);                                                            // the desk's rows added up
+  assert.deepEqual(month.slices.map((s) => [s.name, s.value]), [["House", 100], ["Money back", -60]]);
+  assert.deepEqual(month.slices[1].parts, [{ name: "Gifts", value: -60, charges: charge }]);
+  assert.equal(donutSlices(file, "90", false)!.total, 240);
+  assert.deepEqual(donutSlices(file, "365", false)!.slices.map((s) => s.name), ["House", "Gifts"]);
+});

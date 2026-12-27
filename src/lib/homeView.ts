@@ -6,6 +6,7 @@ export interface Slice { name: string; value: number; charges: WindowRow[]; part
 
 /** The fixed payments the "without mortgage and childcare" view leaves out (the desk's sub-category names). */
 export const FIXED = ["Mortgage", "Nanny Payment"];
+export const MONEY_BACK = "Money back";
 const OTHER = ["Other", "Other adjustments"];
 
 /** The last `n` full months, oldest first: this year's before the month in progress, filled from last year. Null without them. */
@@ -15,8 +16,8 @@ export function fullMonths(m: MoneyFile, n: number): SpendWindow[] | null {
 }
 
 /** Spending by category for a window: the biggest `top` named, the rest as Other. Null when the file has nothing for it.
- *  3 and 12 months are the desk's own averages times the months, the figure the category page shows; the monthly windows only bring the
- *  charges, because a month with more money back than spent counts as nothing there. */
+ *  3 and 12 months are the desk's own averages times the months, the figure the category page shows; the monthly windows bring the charges.
+ *  The total is the desk's: categories with more money back than spent come off it, in one last slice below zero that the ring leaves out. */
 export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top = 5): { total: number; slices: Slice[] } | null {
   const c = m.savings_review?.composition;
   let rows: { name: string; value: number; charges: Slice["charges"] }[];
@@ -39,12 +40,14 @@ export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top
     s.charges.push(...r.charges);
     byName.set(name, s);
   }
-  const all = [...byName.values()].filter((s) => s.value >= 1).sort((a, b) => b.value - a.value);
+  const kept = [...byName.values()], all = kept.filter((s) => s.value >= 1).sort((a, b) => b.value - a.value);
   const named = all.filter((s) => s.name !== "Other"), head = named.slice(0, top);
   const rest = [...named.slice(top), ...all.filter((s) => s.name === "Other")];
-  if (rest.length) head.push({ name: "Other", value: rest.reduce((t, s) => t + s.value, 0), charges: rest.flatMap((s) => s.charges),
-    parts: rest.map((s) => ({ name: s.name, value: s.value, charges: s.charges })) });
-  return { total: head.reduce((t, s) => t + s.value, 0), slices: head };
+  const fold = (name: string, xs: Slice[]) => { if (xs.length) head.push({ name, value: xs.reduce((t, s) => t + s.value, 0), charges: xs.flatMap((s) => s.charges),
+    parts: xs.map((s) => ({ name: s.name, value: s.value, charges: s.charges })) }); };
+  fold("Other", rest);
+  fold(MONEY_BACK, kept.filter((s) => s.value <= -1).sort((a, b) => a.value - b.value));
+  return { total: kept.reduce((t, s) => t + s.value, 0), slices: head };
 }
 
 type Month = NonNullable<MoneyFile["savings_review"]>["monthly"][number];
