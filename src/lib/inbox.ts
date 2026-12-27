@@ -11,6 +11,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_bill"; created: string; txn: string; cadence: BillCadence | "" }   // "" takes the mark off
+  | { v: 1; id: string; kind: "money_owed"; created: string; txn: string; what: "refund" | "reimbursement" | "insurance" | "received" | ""; amount?: number; by?: string }
   | { v: 1; id: string; kind: "money_ok"; created: string; merchant: string; normal: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; label: string }     // a new group, made and linked
@@ -46,6 +47,10 @@ export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =
 /** Mark one charge as a bill that repeats, or ("") take the mark off. The desk lists it under Bills. */
 export const moneyBill = (txn: string, cadence: BillCadence | "", now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_bill", txn, cadence });
+
+/** Wait for money back on a charge (with amount and date), close it by hand ("received"), or stop waiting (""). */
+export const moneyOwed = (txn: string, what: "refund" | "reimbursement" | "insurance" | "received" | "", amount?: number, by?: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_owed", txn, what, ...(amount == null ? {} : { amount: Math.round(amount * 100) / 100, by }) });
 
 /** Remember that a merchant is ordinary, or undo that choice. */
 export const moneyOk = (merchant: string, normal = true, now = new Date(), id = uuid()): Payload =>

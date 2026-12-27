@@ -1,10 +1,14 @@
 /* The snapshot Bench writes (src/mirror.py, schema 1): this app reads only its `money` section.
    Kept free of browser imports so it runs under `node --test`. */
+import type { Owed } from "./owed.ts";
+
 export interface Money {
   available: boolean; data_through?: string; file_problem?: string;
   today?: { kind: string; label: string; date: string; merchant: string; amount: number | null; bucket: string; category?: string; sub_category?: string; usual: number | null; first_seen: string; id?: string }[];
   /** Row ids Wade marked as a bill, with how often it repeats. */
   bill_flags?: Record<string, string>;
+  /** Money owed back on a charge; absent until the desk can track it. */
+  owed?: Owed[];
   normal_merchants?: string[];
   week?: { bucket: string; category: string; this_week: number | null; usual: number | null; ratio: number | null }[];
   recent?: { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string }[];

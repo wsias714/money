@@ -19,6 +19,8 @@ import { nextUp, type Next } from "./lib/nextUp.ts";
 import { shopName } from "./lib/shopName.ts";
 import { daysLeft, dueWords } from "./lib/deferrals.ts";
 import { StepTick } from "./WhereItGoes.tsx";
+import { isLate, owedList, type Owed } from "./lib/owed.ts";
+import { owedLine } from "./MoneyOwed.tsx";
 import type { Sender } from "./Answer.tsx";
 
 const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }> = {
@@ -255,12 +257,27 @@ function NeedsLook({ data, watch, onGo }: { data?: Money; watch?: Insight; onGo:
   </>;
 }
 
+/** Money owed back: the late ones first; tap one for its charge. */
+function OwedCard({ data }: { data?: Money }) {
+  const desk = useDesk(), today = localDay(), list = owedList(data?.owed ?? [], today);
+  if (!list.length) return null;
+  const open = (o: Owed) => { const c = desk?.find({ d: o.date, a: o.amount, v: o.merchant, i: o.id }); if (c) desk!.openCharge(c); };
+  return <>
+    <h2>Owed back<small>{fmtFull(list.filter((o) => !o.got).reduce((s, o) => s + o.amount, 0))} expected</small></h2>
+    <div className="card flush">{list.map((o) => <button className="mo-row tap" key={o.id} onClick={() => open(o)}><span className="mo-split">
+      <span className="mo-who"><span className="t">{shopName(o.merchant).name}</span><span className={`meta${isLate(o, today) ? " soon" : ""}`}>{owedLine(o, today)}</span></span>
+      {o.got ? <span className="chip ok">Arrived</span> : isLate(o, today) ? <span className="chip bad">Late</span> : <span aria-hidden="true">›</span>}
+    </span></button>)}</div>
+  </>;
+}
+
 export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo, send, can }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void; send?: Sender; can?: boolean }) {
   const insights = weekly(m.insights, new Date(), 1);   // the week's one; a Watch goes up with what needs a look, the others stay below
   return <>
     <NextUp m={m} onGo={onGo} send={send} can={can} />
     <ThisMonth m={m} onGo={onGo} />
     <NeedsLook data={data} watch={insights.find((x) => x.tone === "watch")} onGo={onGo} />
+    <OwedCard data={data} />
     <Where m={m} />
     <SavingsCard m={m} target={plan?.target ?? m.plan.target} onGo={onGo} />
     <RecentCard m={m} data={data} reviewCount={reviewCount} onGo={onGo} />

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
+import { merchantKey, moneyBill, moneyGroup, moneyLink, moneyOwed, moneyRecat, moneyTxnNote, moneyUndo, moneyUnrule, selectedLinkTarget } from "./lib/inbox.ts";
 import { ASK, followNote, loadFollow, saveFollow } from "./lib/ask.ts";
 import { shortDate } from "./lib/moneyFormat.ts";
 import { shopName } from "./lib/shopName.ts";
@@ -13,6 +13,7 @@ import { toast } from "./Toast.tsx";
 import { useDesk } from "./useDesk.ts";
 import { byLatest, likely } from "./lib/recatPicker.ts";
 import { BillMark } from "./MoneyBill.tsx";
+import { OwedMark } from "./MoneyOwed.tsx";
 import { forgetRecat, rememberRecat, usePendingRecat } from "./usePendingRecat.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { MoneyNotes } from "./MoneyNotes.tsx";
@@ -56,6 +57,7 @@ function useChargeSend(row: ChargeRow, send: Sender, onSaved?: () => void) {
       toast(`Saved: ${shopName(row.merchant).name} is in ${project}.`, async () => await send(moneyLink(row.id, target, true)) || (settled ? settled.undo() : ""));
     }
     if (p.kind === "money_link" && "label" in p) toast(`Saved: ${shopName(row.merchant).name} is in ${p.label}.`);   // a new group has no key until the desk makes it, so no Undo here
+    if (p.kind === "money_owed" && p.what && p.what !== "received") toast(`Saved: watching for ${p.what === "insurance" ? "insurance money" : `the ${p.what}`} from ${shopName(row.merchant).name}.`, async () => await send(moneyOwed(row.id, "")));
     if (p.kind === "money_bill" && p.cadence) toast(`Saved: ${shopName(row.merchant).name} is a bill.`, async () => await send(moneyBill(row.id, "")) || (settled ? settled.undo() : ""));
     return "";
   };
@@ -133,6 +135,8 @@ export function ChargeEditor({ row, data, send, can, onSaved }: { row: ChargeRow
       <CategoryPicker row={row} data={data} can={can} go={go} />
       <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
         <ProjectPicker row={row} data={data} can={can} go={go} /></div>
+      {(row.amount ?? 0) < 0 && data.owed && <div className="hs-link"><div className="meta">Money coming back</div>
+        <OwedMark key={row.id} id={row.id} spent={-(row.amount ?? 0)} owed={data.owed.find((o) => o.id === row.id)} send={go} can={can} /></div>}
       {(row.amount ?? 0) < 0 && <div className="hs-link"><div className="meta">Bill</div>
         <BillMark id={row.id} marked={data.bill_flags?.[row.id]} send={go} can={can} /></div>}
       <div className="hs-link"><label className="field">Note<textarea className="ans" rows={2} value={note} onChange={(e) => { setTouched(true); setNote(e.target.value); }} maxLength={200} placeholder="What was this for?" aria-label="Note on this charge" /></label>

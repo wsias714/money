@@ -34,7 +34,7 @@ export function overlay(data: Money, items: OutItem[], find: (txn: string) => Ro
   const lk = data.links ?? { targets: [], suggested: {}, linked: {}, spent: [], notes: {} };
   let targets = [...lk.targets], spent = lk.spent.map((s) => ({ ...s, rows: [...(s.rows ?? [])] }));
   const linked = { ...lk.linked }, notes = { ...(lk.notes ?? {}) }, bills = { ...(data.bill_flags ?? {}) };
-  let normal = data.normal_merchants ?? [];
+  let normal = data.normal_merchants ?? [], owed = data.owed;
   /** Move a charge in or out of a project's total (money out is positive, as in the desk's project rows). */
   const count = (key: string, txn: string, dir: 1 | -1) => {
     const row = find(txn), cost = (row?.amount ?? 0) * dir;
@@ -66,9 +66,14 @@ export function overlay(data: Money, items: OutItem[], find: (txn: string) => Ro
         for (const [txn, key] of Object.entries(linked)) if (key === p.group) delete linked[txn];
       } else targets = targets.map((t) => (t.key === p.group ? { ...t, label: p.label } : t));
     } else if (p.kind === "money_bill") { if (p.cadence) bills[p.txn] = p.cadence; else delete bills[p.txn]; }
-    else if (p.kind === "money_ok") normal = p.normal ? [...new Set([...normal, p.merchant])] : normal.filter((m) => m !== p.merchant);
+    else if (p.kind === "money_owed") {
+      const old = owed?.find((o) => o.id === p.txn), row = find(p.txn), rest = (owed ?? []).filter((o) => o.id !== p.txn);
+      if (p.what === "received") owed = old ? [...rest, { ...old, got: p.created.slice(0, 10), from: "" }] : owed;
+      else if (!p.what) owed = rest;
+      else owed = [...rest, { id: p.txn, what: p.what, amount: p.amount!, by: p.by!, date: row?.date ?? old?.date ?? "", merchant: row?.merchant ?? old?.merchant ?? "", got: "", from: "" }];
+    } else if (p.kind === "money_ok") normal = p.normal ? [...new Set([...normal, p.merchant])] : normal.filter((m) => m !== p.merchant);
   }
-  return { ...data, links: { ...lk, targets, spent, linked, notes }, bill_flags: bills, normal_merchants: normal };
+  return { ...data, links: { ...lk, targets, spent, linked, notes }, bill_flags: bills, normal_merchants: normal, owed };
 }
 
 /** An edit in words. `name` is the store of the charge it is about. */
@@ -78,6 +83,7 @@ export function describe(p: Payload, name: (txn: string) => string, project: (ke
     case "money_recat": return "undo" in p ? `Undid the category of ${who}` : `${who} is ${p.category}`;
     case "money_link": return "note" in p ? `Note on ${who}` : "label" in p ? `${who} is in ${p.label}` : p.undo ? `${who} is not in ${project(p.target)}` : `${who} is in ${project(p.target)}`;
     case "money_bill": return p.cadence ? `${who} is a ${p.cadence} bill` : `${who} is not a bill`;
+    case "money_owed": return !p.what ? `Stopped waiting for money on ${who}` : p.what === "received" ? `${who}: the money arrived` : `${who}: waiting for ${p.what === "insurance" ? "insurance money" : `a ${p.what}`}`;
     case "money_ok": return `${p.merchant} is ${p.normal ? "ordinary" : "flagged again"}`;
     case "money_group": return "delete" in p ? `Deleted the project ${project(p.group)}` : `Renamed a project to ${p.label}`;
     case "money_project_plan": return `Changed the plan for ${p.plan}`;
