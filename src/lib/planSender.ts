@@ -23,6 +23,7 @@ export interface SenderDeps {
 
 export const WAITING = "Waiting for the desk to apply your last change; the next one is sent right after it.";
 export const REFUSED = "The desk did not apply your last plan change. The plan may have been changed elsewhere first; your edits are kept here. Send now tries again.";
+export const clashNote = (what: string[]) => `Also changed on the desk since: ${what.join(", ")}. Send now uses yours; Discard keeps the desk's.`;
 export const BUSY = "Already sending; that cannot be called back. Once it is sent you can discard any later edits.";
 
 export function createPlanSender(deps: SenderDeps) {
@@ -35,8 +36,9 @@ export function createPlanSender(deps: SenderDeps) {
     if (step.action === "idle") return;
     if (step.action === "wait") { deps.setStatus(WAITING); deps.setWaiting(true); return; }
     if (step.action === "refused") { deps.setStatus(REFUSED); return; }
+    if (step.action === "clash") { deps.setStatus(clashNote(step.what)); return; }
+    deps.setDraft(step.draft);                               // held on its new base before the mark that explains it goes
     if (step.clearMark) deps.clearSent();
-    if (step.draft !== deps.loadDraft()) deps.setDraft(step.draft);
     inFlight = true;
     deps.setSending(true);
     deps.setStatus("Sending…");
@@ -53,7 +55,7 @@ export function createPlanSender(deps: SenderDeps) {
   /** Drop the edits held on this phone. Returns false, keeping them, while an upload of them is under way. */
   function discard(): boolean {
     if (inFlight) { deps.setStatus(BUSY); return false; }
-    if (sendStatus(deps.lastSent(), deps.file()) === "refused") { deps.clearSent(); deps.setWaiting(false); }   // nothing is coming: stop saying so
+    if (["refused", "applied"].includes(sendStatus(deps.lastSent(), deps.file()))) { deps.clearSent(); deps.setWaiting(false); }   // nothing is coming: stop saying so
     deps.setDraft(null);
     deps.setStatus("");
     return true;

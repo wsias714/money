@@ -23,16 +23,18 @@ test("a second edit waits behind the first instead of sending with the same base
 test("once the first edit shows in the file, the next goes out rebuilt on the new version", () => {
   const mark = { base: 4, at: NOW - min(16), sig: JSON.stringify(state(20)) };
   const s = nextSendStep({ base: 4, state: state(25) }, mark, file(5, state(20)), false, NOW);
-  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25) }, clearMark: true });
+  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25), from: file(5, state(20)).plan }, clearMark: true });
   assert.equal(afterApplied({ base: 4, state: state(25) }, mark), "resend");
   assert.equal(afterApplied({ base: 4, state: state(20) }, mark), "drop");
   assert.equal(afterApplied(null, mark), "none");
 });
 
 test("a waiting edit is rebuilt on the saved plan even after the sent mark is gone", () => {
-  // reload clears the mark when the first edit appears in the file, then sends the draft that waited behind it
-  const s = nextSendStep({ base: 4, state: state(25) }, null, file(5), false, NOW);
-  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25) }, clearMark: false });
+  const from = file(4, state(20)).plan;
+  const s = nextSendStep({ base: 4, state: state(25), from }, null, file(5, state(20)), false, NOW);
+  assert.deepEqual(s, { action: "send", draft: { base: 5, state: { target: 25, version: 5, updated_at: undefined }, from: file(5, state(20)).plan }, clearMark: false });
+  // a draft held by an older build does not say what it began on: ask, never overwrite unseen
+  assert.deepEqual(nextSendStep({ base: 4, state: state(25) }, null, file(5), false, NOW), { action: "clash", what: ["plan"] });
 });
 
 test("an edit that never lands is refused only after 30 minutes, and Send now tries again", () => {
@@ -54,7 +56,7 @@ test("an edit the desk turned down because someone else saved first is refused, 
   const mark = { base: 4, at: NOW - min(5), sig: JSON.stringify(state(20)) };
   assert.equal(sendStatus(mark, file(5, state(35)), NOW), "refused");
   assert.equal(nextSendStep({ base: 4, state: state(20) }, mark, file(5, state(35)), false, NOW).action, "refused");
-  assert.deepEqual(nextSendStep({ base: 4, state: state(20) }, mark, file(5, state(35)), true, NOW), { action: "send", draft: { base: 5, state: state(20) }, clearMark: true });
+  assert.deepEqual(nextSendStep({ base: 4, state: state(20) }, mark, file(5, state(35)), true, NOW), { action: "send", draft: { base: 5, state: state(20), from: file(5, state(35)).plan }, clearMark: true });
 });
 
 test("the desk's own tidying (key order, spaces, defaults, version and date) still counts as applied", () => {

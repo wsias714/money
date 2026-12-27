@@ -3,7 +3,8 @@
 
    Sends go one at a time. Bench applies a plan edit only if its base_version is the current plan version, and it
    applies on a 15-minute tick, so a second edit sent before the first lands would carry the same base and be
-   refused. The second edit waits; when the first shows up in the file, the draft is rebased onto it and sent. */
+   refused. The second edit waits; when the first shows up in the file, the draft is rebased onto it and sent. What the phone changed
+   is merged onto a plan saved elsewhere (planMerge.ts); the same thing changed in both places is asked about. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { afterApplied, cachedMoney, clearSent, lastSent, loadDraft, loadMoney, saveDraft, savePlan, sendStatus, SENT_NOTE } from "./money.ts";
 import type { Draft } from "./money.ts";
@@ -70,10 +71,10 @@ export function useMoneyData(can: boolean): MoneyData {
     const mark = lastSent();
     const st = sendStatus(mark, r.file);
     if (st === "applied") {
-      clearSent();
       setWaiting(false);
       const next = afterApplied(loadDraft(), mark);
       setStatus("");
+      if (next !== "resend") clearSent();                                                         // a newer edit still needs the mark, to know what in the file is ours
       if (next === "drop") setDraft(null);                                                        // exactly what was sent: done
       else if (next === "resend" && canRef.current) void trySend();                               // newer edits waited: send them now
     } else if (st === "refused") {
@@ -101,7 +102,7 @@ export function useMoneyData(can: boolean): MoneyData {
     const f = fileRef.current;
     if (!f) return;
     const cur = loadDraft();
-    const d = { base: cur?.base ?? f.plan.version, state: next };
+    const d: Draft = { base: cur?.base ?? f.plan.version, state: next, from: cur && cur.base !== f.plan.version ? cur.from : cur?.from ?? f.plan };
     setDraft(d);
     clearTimer();
     if (canRef.current) { setStatus("Edited here, sending shortly…"); timer.current = setTimeout(() => void trySend(), AUTO_SEND_MS); }
