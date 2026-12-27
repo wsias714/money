@@ -15,7 +15,8 @@ export function fullMonths(m: MoneyFile, n: number): SpendWindow[] | null {
 }
 
 /** Spending by category for a window: the biggest `top` named, the rest as Other. Null when the file has nothing for it.
- *  30 days comes with its charges; Every window carries its charges, so each slice opens to them. */
+ *  3 and 12 months are the desk's own averages times the months, the figure the category page shows; the monthly windows only bring the
+ *  charges, because a month with more money back than spent counts as nothing there. */
 export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top = 5): { total: number; slices: Slice[] } | null {
   const c = m.savings_review?.composition;
   let rows: { name: string; value: number; charges: Slice["charges"] }[];
@@ -25,9 +26,9 @@ export function donutSlices(m: MoneyFile, window: Window, flexOnly: boolean, top
   } else {
     if (!c) return null;
     const months = window === "90" ? 3 : 12;
-    const full = fullMonths(m, months);
-    if (full) rows = full.flatMap((w) => w.rows.map((r) => ({ name: r.name, value: r.a, charges: r.rows })));
-    else rows = [...c.needs, ...c.disc].map((r) => ({ name: r.name, value: r[window === "90" ? "m3" : "m12"] * months, charges: [] }));
+    const full = fullMonths(m, months) ?? [];
+    rows = [...c.needs, ...c.disc].map((r) => ({ name: r.name, value: r[window === "90" ? "m3" : "m12"] * months,
+      charges: full.flatMap((w) => w.rows.find((x) => x.name === r.name)?.rows ?? []) }));
   }
   const byName = new Map<string, Slice>();
   for (const r of rows) {

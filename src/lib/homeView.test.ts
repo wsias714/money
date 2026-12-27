@@ -42,10 +42,13 @@ test("plan changes last by the hour, newest first", () => {
   assert.deepEqual(recentPlansWithin({} as MoneyFile, new Date()), []);
 });
 
-test("3 and 12 months come from the monthly windows, charges and all, when the file has them", () => {
-  const w = (from: string, a: number) => ({ from, to: from, rows: [{ name: "House", a, rows: [{ d: from, a, v: "x" }] }] });
-  const file = { savings_review: { composition: { needs: [], disc: [], months: { year: 2030, prior: [w("2029-11-01", 1), w("2029-12-01", 2)], current: [w("2030-01-01", 4), w("2030-02-01", 100)] } } } } as unknown as MoneyFile;
-  const got = donutSlices(file, "90", false)!;
-  assert.equal(got.total, 7);
-  assert.equal(got.slices[0].charges.length, 3);
+test("3 and 12 months are the desk's averages, refunds taken off, with the charges of the monthly windows", () => {
+  // a 1,000 gift bought in November and returned in December: the desk's December window holds nothing for it, its average holds the refund
+  const w = (from: string, a: number) => ({ from, to: from, rows: a > 0 ? [{ name: "Gifts", a, rows: [{ d: from, a, v: "x" }] }] : [] });
+  const prior = Array.from({ length: 12 }, (_, i) => w(`2029-${String(i + 1).padStart(2, "0")}-01`, i === 10 ? 1000 : i === 11 ? 0 : 100));
+  const file = { savings_review: { composition: { needs: [], disc: [part("Gifts", 200 / 3, 1100 / 12)], months: { year: 2030, prior, current: [w("2030-01-01", 5)] } } } } as unknown as MoneyFile;
+  const three = donutSlices(file, "90", false)!, year = donutSlices(file, "365", false)!;
+  assert.equal(Math.round(three.total), 200);
+  assert.equal(Math.round(year.total), 1100);
+  assert.deepEqual([three.slices[0].charges.length, year.slices[0].charges.length], [2, 11]);
 });
