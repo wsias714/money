@@ -11,6 +11,11 @@ export const stillWaiting = (e: Sent, now: number): boolean => (e.ok != null ? n
 export const keepWaiting = <T extends Sent>(map: Record<string, T>, now: number): Record<string, T> =>
   Object.fromEntries(Object.entries(map).filter(([, e]) => stillWaiting(e, now)));
 
+/** The desk reads the inbox every 15 minutes, so a file built this long after an edit reached Dropbox should have it. Time passing on the
+    phone says nothing: the desk may be asleep, or the file on screen an old copy. */
+export const CHANCE_MS = 45 * 60_000;
+export const hadItsChance = (builtAt: string, up: number): boolean => Date.parse(builtAt) - up > CHANCE_MS;
+
 /** What the outbox learned about an edit: it reached Dropbox, the desk took it, or it will not be applied. */
 export type Word = "up" | "ok" | "no";
 /** `mine`: is the entry still about that edit, not a later one? The same map back when nothing changes. */

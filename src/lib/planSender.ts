@@ -24,6 +24,7 @@ export interface SenderDeps {
 export const WAITING = "Waiting for the desk to apply your last change; the next one is sent right after it.";
 export const REFUSED = "The desk did not apply your last plan change. The plan may have been changed elsewhere first; your edits are kept here. Send now tries again.";
 export const clashNote = (what: string[]) => `Also changed on the desk since: ${what.join(", ")}. Send now uses yours; Discard keeps the desk's.`;
+export const STILL_COMING = "An earlier change was already sent, so the desk may still apply it.";
 export const BUSY = "Already sending; that cannot be called back. Once it is sent you can discard any later edits.";
 
 export function createPlanSender(deps: SenderDeps) {
@@ -55,9 +56,10 @@ export function createPlanSender(deps: SenderDeps) {
   /** Drop the edits held on this phone. Returns false, keeping them, while an upload of them is under way. */
   function discard(): boolean {
     if (inFlight) { deps.setStatus(BUSY); return false; }
-    if (["refused", "applied"].includes(sendStatus(deps.lastSent(), deps.file()))) { deps.clearSent(); deps.setWaiting(false); }   // nothing is coming: stop saying so
+    const coming = sendStatus(deps.lastSent(), deps.file()) === "waiting";
+    if (!coming) { deps.clearSent(); deps.setWaiting(false); }   // nothing is coming: stop saying so
     deps.setDraft(null);
-    deps.setStatus("");
+    deps.setStatus(coming ? STILL_COMING : "");
     return true;
   }
 

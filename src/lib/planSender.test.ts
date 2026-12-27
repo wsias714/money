@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUSY, createPlanSender } from "./planSender.ts";
+import { BUSY, STILL_COMING, createPlanSender } from "./planSender.ts";
 import type { Draft, SentMark } from "./moneySend.ts";
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
 
 // Every figure here is invented. Only the plan version matters to the send rules.
-const file = (version: number) => ({ plan: { version } }) as unknown as MoneyFile;
+const file = (version: number, built = 0) => ({ built_at: new Date(built).toISOString(), plan: { version } }) as unknown as MoneyFile;
 const state = (target: number) => ({ target }) as unknown as PlanState;
 
 /** A sender over in-memory stand-ins, with a save the test finishes by hand. */
@@ -73,9 +73,19 @@ test("a second send while one is under way does not start a second upload", asyn
 
 test("discarding a refused edit also forgets it was sent, so the refusal is not shown again", () => {
   let draft: Draft | null = { base: 4, state: state(20) }, mark: SentMark | null = { base: 4, at: Date.now() - 40 * 60_000, sig: "x" };
-  const s = createPlanSender({ loadDraft: () => draft, setDraft: (d) => { draft = d; }, lastSent: () => mark, clearSent: () => { mark = null; }, file: () => file(4),
+  const s = createPlanSender({ loadDraft: () => draft, setDraft: (d) => { draft = d; }, lastSent: () => mark, clearSent: () => { mark = null; }, file: () => file(4, Date.now() + 10 * 60_000),
     save: async () => "", setStatus: () => {}, setWaiting: () => {}, setSending: () => {}, sentNote: "sent" });
   assert.equal(s.discard(), true);
   assert.equal(draft, null);
   assert.equal(mark, null);
+});
+
+test("Discard with an edit already sent to a sleeping desk says it may still be applied, and keeps the mark", () => {
+  let draft: Draft | null = { base: 4, state: state(20) }, mark: SentMark | null = { base: 4, at: Date.now() - 31 * 60_000, sig: "x" }, status = "";
+  const s = createPlanSender({ loadDraft: () => draft, setDraft: (d) => { draft = d; }, lastSent: () => mark, clearSent: () => { mark = null; }, file: () => file(4, Date.now() - 180 * 60_000),
+    save: async () => "", setStatus: (x) => { status = x; }, setWaiting: () => {}, setSending: () => {}, sentNote: "sent" });
+  assert.equal(s.discard(), true);
+  assert.equal(draft, null);
+  assert.ok(mark);
+  assert.equal(status, STILL_COMING);
 });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NO_WORD_MS } from "./waiting.ts";
-import { REFUSED_MS, rememberStep, stepsWaiting, withPendingSteps } from "./stepPending.ts";
+import { CHANCE_MS, NO_WORD_MS, hear } from "./waiting.ts";
+import { rememberStep, stepsWaiting, withPendingSteps } from "./stepPending.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 const T = 1_000_000, DAY = "2030-12-20";
@@ -28,10 +28,12 @@ test("unticking works before and after the file has the tick, and gives up after
 });
 
 test("a file built well after the tick and still without it: the tick comes off and the row says so", () => {
-  const map = rememberStep({}, 2030, "a", undefined, true, DAY, T);
+  const queued = rememberStep({}, 2030, "a", undefined, true, DAY, T), map = hear(queued, "2030:a", "up", () => true, T);
   const at = (ms: number) => ({ ...file(), built_at: new Date(T + ms).toISOString() });
-  assert.equal(withPendingSteps(at(REFUSED_MS - 60_000), map, T + REFUSED_MS).tax.priorities!.rows[0].sent, DAY);
-  const row = withPendingSteps(at(REFUSED_MS + 1), map, T + REFUSED_MS + 2).tax.priorities!.rows[0];
+  assert.equal(withPendingSteps(at(CHANCE_MS - 60_000), map, T + CHANCE_MS).tax.priorities!.rows[0].sent, DAY);
+  const row = withPendingSteps(at(CHANCE_MS + 1), map, T + CHANCE_MS + 2).tax.priorities!.rows[0];
   assert.deepEqual([row.sent, row.refused], [undefined, true]);
-  assert.equal(stepsWaiting(at(REFUSED_MS + 1), map, T + REFUSED_MS + 2), false);
+  assert.equal(stepsWaiting(at(CHANCE_MS + 1), map, T + CHANCE_MS + 2), false);
+  // ticked without signal: still on the phone, so no file can have refused it
+  assert.equal(withPendingSteps(at(9 * CHANCE_MS), queued, T + 9 * CHANCE_MS).tax.priorities!.rows[0].sent, DAY);
 });

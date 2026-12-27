@@ -5,6 +5,7 @@
    moved the draft is rebuilt on that version, never on the old one: what the phone changed goes onto the plan as it is now, and what
    someone else saved meanwhile stays. */
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
+import { hadItsChance } from "./waiting.ts";
 import { mergePlan, same } from "./planMerge.ts";
 
 /** from: the saved plan the edit began on, so a save made elsewhere meanwhile can be told from the phone's own change. Drafts held by a
@@ -21,14 +22,14 @@ function holds(plan: PlanState, sig: string): boolean {
   return Object.keys(sent).every((k) => k === "version" || k === "updated_at" || same(sent[k], saved[k]));
 }
 
-/** After a send: applied once the file's plan version moved past the base; refused if it has not after 30 minutes
-    (Bench applies on a 15-minute tick and the file follows on the next one). One version on but holding another plan: an edit from
+/** After a send: applied once the file's plan version moved past the base; refused if a file built well after the
+    send still does not have it. Until such a file comes it is waiting, however long that takes: the desk may be asleep. One version on but holding another plan: an edit from
     elsewhere got there first and the desk turned this one down, so it is refused, not applied. */
-export function sendStatus(sent: SentMark | null, file: MoneyFile | null, now = Date.now()): "none" | "waiting" | "applied" | "refused" {
+export function sendStatus(sent: SentMark | null, file: MoneyFile | null): "none" | "waiting" | "applied" | "refused" {
   if (!sent || !file) return "none";
   if (file.plan.version === sent.base + 1 && sent.sig && !holds(file.plan, sent.sig)) return "refused";
   if (file.plan.version > sent.base) return "applied";
-  return now - sent.at > 30 * 60000 ? "refused" : "waiting";
+  return hadItsChance(file.built_at, sent.at) ? "refused" : "waiting";
 }
 
 export type SendStep =
@@ -50,9 +51,9 @@ export function rebase(draft: Draft, plan: PlanState, mark: SentMark | null): { 
 }
 
 /** What to do with a held draft. `force` is the person's own Send now, which also goes after a refusal or a clash (the phone's value wins). */
-export function nextSendStep(draft: Draft | null, mark: SentMark | null, file: MoneyFile | null, force: boolean, now = Date.now()): SendStep {
+export function nextSendStep(draft: Draft | null, mark: SentMark | null, file: MoneyFile | null, force: boolean): SendStep {
   if (!draft || !file) return { action: "idle" };
-  const st = sendStatus(mark, file, now);
+  const st = sendStatus(mark, file);
   if (st === "waiting" && !force) return { action: "wait" };
   if (st === "refused" && !force) return { action: "refused" };
   const { draft: next, clash } = rebase(draft, file.plan, st === "refused" ? null : mark);
