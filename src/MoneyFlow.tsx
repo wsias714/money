@@ -100,7 +100,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
   const lines = lineTotals(m, rows, idx);
   const period = only ? monthName(only) : `the last ${n} months`;
   const per = unit === "avg" && !only ? " a month" : "";
-  const kept = t.left, afterTax = t.gross - t.taxes;
+  const kept = t.left;
   const pct = (x: number) => (t.gross > 0 ? `${Math.round((x / t.gross) * 100)}%` : "–");
   const outlook = incomeOutlook(m);
   const ii = m.investment_income;
@@ -108,7 +108,7 @@ export function FlowPage({ m, month, openCat, openMonth, openInvest, go }: Props
   return <>
     <div className="mo-tiles t2">
       <div className="mo-tile"><span>Income before tax</span><b>{fmtK(v(t.gross))}</b><em>{period}{per}</em></div>
-      <div className="mo-tile"><span>Kept after tax and spending</span><b className={kept < 0 ? "down" : ""}>{fmtK(v(kept))}</b><em>{afterTax > 0 ? `${Math.round((kept / afterTax) * 100)}% of after-tax income` : period}</em></div>
+      <div className="mo-tile"><span>Kept after tax and spending</span><b className={kept < 0 ? "down" : ""}>{fmtK(v(kept))}</b><em>{period}</em></div>
     </div>
     {only ? <div className="fl-pick"><span><b>{monthName(only)}</b> <span className="meta">only</span></span>
       <span className="row"><button onClick={() => openMonth(only)}>Month detail ›</button><button onClick={() => setOnly(null)} aria-label="Show all months again">All months ✕</button></span></div>

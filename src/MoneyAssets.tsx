@@ -17,6 +17,8 @@ import { Books } from "./MoneyAssetsBooks.tsx";
 import { ProjectView } from "./MoneyAssetsProject.tsx";
 import { axisMoney } from "./lib/moneyFormat.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import { Fold } from "./Fold.tsx";
+import { catClass } from "./lib/catColor.ts";
 import { Chg, Row, Seg, ShareBar, Spark, fmtFull, fmtK, pc, sf, sk, spc, tone } from "./MoneyAssetsParts.tsx";
 
 type View = "bs" | "inv" | "proj";
@@ -54,6 +56,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
   const maxBridge = Math.max(...br.items.map((b) => Math.abs(b.amt)), 1);
   const shown = ladder.slice(0, 8);
   const cardsDebt = debts.filter((x) => x.l.group === "Credit cards");
+  const debtGroups = [...new Set(debts.map((x) => x.l.group))].map((name) => ({ name, value: debts.filter((x) => x.l.group === name).reduce((t, x) => t + x.l.value, 0) })).sort((a, b) => b.value - a.value);
 
   return <div className="as">
     <div className="as-hero">
@@ -74,7 +77,25 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
     </div>
 
     {view === "bs" && <>
-      <h2>What you own<small>value · 1-year change · yield</small></h2>
+      <h2>What you own<small>{fmtK(tot.owns)}</small></h2>
+      <div className="card flush">{groups.map((g) => <button key={g.name} className="mo-step tap" onClick={() => open(`group:${g.name}`)} aria-label={`${g.name}: ${fmtFull(g.value)}. Open`}>
+        <div className="mo-split"><span>{g.name}</span><span className="mo-num">{fmtK(g.value)} ›</span></div>
+        <Bar value={Math.max(0, g.value)} max={Math.max(1, tot.owns)} label={`${g.name}: ${fmtK(g.value)} of ${fmtK(tot.owns)}`} />
+      </button>)}
+        {owed.length > 0 && <button className="mo-step tap" onClick={() => open(`group:${OWED}`)} aria-label={`Pay owed to you: ${fmtFull(tot.owedToYou)}. Open`}>
+          <div className="mo-split"><span>Pay owed to you <small>not in net worth</small></span><span className="mo-num">{fmtK(tot.owedToYou)} ›</span></div></button>}
+      </div>
+
+      <h2>What you owe<small>{fmtK(tot.owed)}</small></h2>
+      <div className="card flush">{debtGroups.map((g) => <button key={g.name} className="mo-step tap" onClick={() => open(`group:${g.name}`)} aria-label={`${g.name}: ${fmtFull(g.value)}. Open`}>
+        <div className="mo-split"><span>{g.name}</span><span className="mo-num">{fmtK(g.value)} ›</span></div>
+        <Bar value={Math.max(0, g.value)} max={Math.max(1, tot.owed)} tone="muted" label={`${g.name}: ${fmtK(g.value)} of ${fmtK(tot.owed)}`} />
+      </button>)}
+        <button className="as-sum" onClick={() => open("nw")}><b>Net worth</b><b>{fmtFull(tot.nw)} ›</b></button>
+      </div>
+
+      <Fold title="Line by line" sub="yearly change, yields and loan rates">
+      <h3>Owned: value · 1-year change · yield</h3>
       <div className="card flush">
         <div className="as-pad"><Seg value={basis} options={[["value", "Yield on value"], ["equity", "Yield on equity"]]} onPick={setBasis} label="Yield basis" /></div>
         <div className="as-grid three head"><span>Asset</span><span>Value</span><span>1-yr change</span><span>Yield</span></div>
@@ -89,7 +110,7 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
         {owed.length > 0 && <button className="as-grid three" onClick={() => open(`group:${OWED}`)} aria-label={`Pay owed to you: ${fmtFull(tot.owedToYou)}. Open`}><span>Pay owed to you<small>not yet paid, after estimated tax</small></span><span>{fmtK(tot.owedToYou)}</span><span className="meta">not tracked a year ago</span><span>–</span></button>}
       </div>
 
-      <h2>What you owe<small>balance · 1-year change · rate</small></h2>
+      <h3>Owed: balance · 1-year change · rate</h3>
       <div className="card flush">
         <div className="as-grid three head"><span>Loan</span><span>Balance</span><span>1-yr change</span><span>Rate</span></div>
         {debts.map(({ l, i }) => <button key={i} className="as-grid three" onClick={() => open(`line:${i}`)} aria-label={`${l.line}: ${fmtFull(l.value)}. Open`}>
@@ -99,16 +120,18 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
       </div>
       {cardsDebt.length > 0 && <p className="note">Credit cards are paid in full each month, so they carry no interest.</p>}
       {lines.some((l) => l.method) && <div className="card flush"><Row title="Check every line" sub="where each figure comes from and what it assumes" value="" onClick={() => open("sources")} /></div>}
+      </Fold>
 
-      <h2>What moved net worth<small>12 months</small></h2>
+      <Fold title="What moved net worth" sub={`${sf(br.change)} in 12 months`}>
       <div className="card flush">
         {br.items.map((b) => <button key={b.key} className="mo-step tap" onClick={() => open(b.go)} aria-label={`${b.label}: ${sf(b.amt)}. Open`}>
           <div className="mo-split"><span>{b.label}</span><span className={`mo-num ${tone(b.amt)}`}>{sf(b.amt)} ›</span></div>
           <Bar value={Math.abs(b.amt)} max={maxBridge} tone={b.amt >= 0 ? "ok" : "bad"} label={`${b.label} ${sf(b.amt)}`} /></button>)}
         <button className="as-sum" onClick={() => open("nw")}><b>Total change</b><b className={tone(br.change)}>{sf(br.change)} ›</b></button>
       </div>
+      </Fold>
 
-      <h2>Earns against costs<small>last 12 months</small></h2>
+      <Fold title="Earns against costs" sub="last 12 months">
       <div className="card flush">
         <Row title="Assets paid" sub="rent, dividends, interest" value={fmtFull(ev.paid)} onClick={() => open("paid")} />
         <Row title="Of which can reach your bank" sub="not inside a 401(k), IRA or HSA" value={fmtFull(ev.usable)} onClick={() => open("paid")} />
@@ -116,8 +139,9 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
         <Row title={<b>Paid less charged</b>} value={<b>{sf(ev.gap)}</b>} valueTone={tone(ev.gap)} onClick={() => open("gap")} />
       </div>
       {ev.unknown > 0 && <p className="note">{ev.unknown} account{ev.unknown === 1 ? " has" : "s have"} no figure for what {ev.unknown === 1 ? "it" : "they"} paid, so the total is a floor.</p>}
+      </Fold>
 
-      <h2>Rates side by side<small>what money earns and costs</small></h2>
+      <Fold title="Rates side by side" sub="what money earns and costs">
       <div className="card flush">
         <div className="as-pad"><Seg value={afterTax ? "after" : "before"} options={[["before", "Before tax"], ["after", "After tax"]]} onPick={(v) => setAfterTax(v === "after")} label="Tax basis" /></div>
         {shown.map((r) => <Row key={r.key} title={r.name} sub={r.cost ? "costs" : "earns"} value={pc(r.rate, 2)} valueTone={r.cost ? "as-cost" : "as-earn"} onClick={() => open(r.go)} />)}
@@ -125,13 +149,15 @@ export function MoneyAssets({ m, plan, setPlan, go, send, can, initial }: { m: M
         <Row title={`A spare $10,000, a year ${afterTax ? "after" : "before"} tax`} sub="the best use at today's rates" value={spare[0] ? fmtFull(spare[0].value) : "–"} onClick={() => open("spare")} />
       </div>
       {afterTax && <p className="note">After tax uses your marginal rate and treats mortgage interest as deductible, which the $750,000 loan limit can cut back. An estimate.</p>}
+      </Fold>
 
-      <h2>Value against cash<small>where the money sits and what it pays</small></h2>
+      <Fold title="Value against cash" sub="where the money sits and what it pays">
       <div className="card flush">
-        <button className="as-sum" onClick={() => open("owns")} aria-label="Share of value by group. Open"><span className="as-stack"><span className="meta">Share of value</span><ShareBar shares={sh.map((x) => x.value)} aria="Share of value by group" /></span><span>›</span></button>
-        <button className="as-sum" onClick={() => open("paid")} aria-label="Share of cash paid by group. Open"><span className="as-stack"><span className="meta">Share of cash paid</span><ShareBar shares={sh.map((x) => x.cash)} aria="Share of cash paid by group" /></span><span>›</span></button>
-        <div className="as-key">{sh.map((x, i) => <span key={x.name}><i className={`as-g${i % 5}`} />{x.name} {Math.round(x.value * 100)}% of value, {Math.round(x.cash * 100)}% of cash</span>)}</div>
+        <button className="as-sum" onClick={() => open("owns")} aria-label="Share of value by group. Open"><span className="as-stack"><span className="meta">Share of value</span><ShareBar shares={sh.map((x) => x.value)} names={sh.map((x) => x.name)} aria="Share of value by group" /></span><span>›</span></button>
+        <button className="as-sum" onClick={() => open("paid")} aria-label="Share of cash paid by group. Open"><span className="as-stack"><span className="meta">Share of cash paid</span><ShareBar shares={sh.map((x) => x.cash)} names={sh.map((x) => x.name)} aria="Share of cash paid by group" /></span><span>›</span></button>
+        <div className="as-key">{sh.map((x) => <span key={x.name}><i className={catClass(x.name)} />{x.name} {Math.round(x.value * 100)}% of value, {Math.round(x.cash * 100)}% of cash</span>)}</div>
       </div>
+      </Fold>
 
       <Books m={m} go={go} />
       <p className="note">Same balances as the desk's balance sheet. A year-ago figure is the balance on the same date last year; a mark means the desk had to estimate it. Property values are as last updated. Tap any value to see what is behind it.</p>

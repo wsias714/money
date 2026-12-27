@@ -64,11 +64,11 @@ export function Books({ m, go }: { m: MoneyFile; go?: (g: Go) => void }) {
           <div className="card flush">
             {[...m.rental_books!.years].reverse().map((yr) => <section key={yr.year}>
               <h3>{yr.year}</h3>
-              <button className="mo-row tap" onClick={() => open(`${yr.year} · Income`, Object.entries(yr.categories).filter(([k]) => k === "Rents" || k === "Other income").flatMap(([, c]) => c.rows))}><span className="t">Income</span><b className="mo-num">{fmtFull(yr.income)}</b></button>
-              <button className="mo-row tap" onClick={() => open(`${yr.year} · Expenses`, Object.entries(yr.categories).filter(([k]) => k !== "Rents" && k !== "Other income").flatMap(([, c]) => c.rows))}><span className="t">Expenses</span><b className="mo-num">{fmtFull(yr.expenses)}</b></button>
-              <button className="mo-row tap" onClick={() => open(`${yr.year} · Net`, yr.months.flatMap((mo) => mo.net_rows))}><span className="t">Net</span><b className="mo-num">{fmtFull(yr.net)}</b></button>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Income`, Object.entries(yr.categories).filter(([k]) => k === "Rents" || k === "Other income").flatMap(([, c]) => c.rows))}><span className="mo-split"><span className="t">Income</span><b className="mo-num">{fmtFull(yr.income)}</b></span></button>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Expenses`, Object.entries(yr.categories).filter(([k]) => k !== "Rents" && k !== "Other income").flatMap(([, c]) => c.rows))}><span className="mo-split"><span className="t">Expenses</span><b className="mo-num">{fmtFull(yr.expenses)}</b></span></button>
+              <button className="mo-row tap" onClick={() => open(`${yr.year} · Net`, yr.months.flatMap((mo) => mo.net_rows))}><span className="mo-split"><span className="t">Net</span><b className="mo-num">{fmtFull(yr.net)}</b></span></button>
               {Object.entries(yr.categories).map(([name, c]) => <button key={name} className="mo-row tap" onClick={() => open(`${yr.year} · ${name}`, c.rows)}>
-                <span className="t">{name}</span><span className="mo-num">{fmtFull(c.amount)} ›</span></button>)}
+                <span className="mo-split"><span className="t">{name}</span><span className="mo-num">{fmtFull(c.amount)} ›</span></span></button>)}
               <h3>By month</h3>
               {yr.months.map((mo) => <div key={mo.month} className="mo-step">
                 <div className="mo-split"><b>{monthName(mo.month)}</b><button className="lnk" onClick={() => open(`${mo.month} · Net`, mo.net_rows)}>Net {fmtFull(mo.net)} ›</button></div>

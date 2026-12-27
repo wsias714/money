@@ -81,7 +81,7 @@ button.primary { background: var(--navy); color: #fff; border-color: var(--navy)
 .money-app button { border-radius: 12px; }
 
 /* bars use the mock's series colours */
-.mo-bar .fill { fill: var(--s1); } .mo-bar .fill.warn { fill: var(--s2); } .mo-bar .fill.ok { fill: var(--s3); } .mo-bar .fill.bad { fill: var(--bad); } .mo-bar .fill.muted { fill: var(--s2); }
+.mo-bar .fill { fill: var(--s1); } .mo-bar .fill.warn { fill: var(--s2); } .mo-bar .fill.ok { fill: var(--s3); } .mo-bar .fill.bad { fill: var(--bad); } .mo-bar .fill.muted { fill: var(--muted); }
 .mo-bar .track { fill: var(--grid); }
 .mo-chart .all, .mo-chart .pt { stroke: var(--s1); } .mo-chart .pt { fill: var(--s1); }
 
@@ -155,7 +155,7 @@ button.mo-tile:active, button.tap:active { opacity: .7; }
 .go { color: var(--s1); font-weight: 600; font-size: 13px; }
 .mo-bars { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin: 6px 0 2px; }
 .mo-bars i { flex: 1; background: var(--s1); border-radius: 3px 3px 0 0; min-height: 2px; display: block; }
-.mo-bars i.cur { background: var(--s2); }
+.mo-bars i.cur { background: var(--soft); }
 table.mo-table td button.tap, table.mo-table th button.tap { padding: 0; min-height: 0; }
 .mo-bars i[data-h="0"], .mo-colbar i[data-h="0"] { height: 0%; }
 .mo-bars i[data-h="1"], .mo-colbar i[data-h="1"] { height: 1%; }
@@ -470,3 +470,8 @@ tr.tapr { cursor: pointer; } tr.tapr:active { opacity: .7; }
 .money-app .toast .x { font-size: 20px; font-weight: 400; padding: 0; }
 .ac-add { display: flex; margin-top: 10px; }
 .ac-rules { display: block; width: 100%; margin: 12px 0; }
+/* One colour per category (lib/catColor.ts). */
+.k0 { --k: #2a78d6; } .k1 { --k: #1f9d8a; } .k2 { --k: #8a63c9; } .k3 { --k: #4f9a3a; } .k4 { --k: #c2549b; } .k5 { --k: #2f9fc0; } .k6 { --k: #5b62c9; } .k7 { --k: #8c7355; } .k8 { --k: #8a8f2a; } .k9 { --k: #6ea8e0; } .k10 { --k: #a04f86; } .k11 { --k: #64748b; } .kx { --k: #9aa4b6; }
+.mo-donut .sl { stroke: var(--k); }
+.mo-key, .cp-sw, .as-key i { background: var(--k); }
+svg .cp-seg, .as-share rect, .mo-stack rect { fill: var(--k); }

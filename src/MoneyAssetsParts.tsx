@@ -1,4 +1,5 @@
 /* Small pieces the Assets screen shares: signed figures, a change cell, a row that opens a page, a switch, a line chart and a share bar. No inline styles (CSP). */
+import { catClass } from "./lib/catColor.ts";
 import type { ReactNode } from "react";
 import { axisMoney, fmtFull, fmtK, niceTicks } from "./lib/moneyFormat.ts";
 
@@ -62,10 +63,10 @@ export function Spark({ vals, aria }: { vals: number[]; aria: string }) {
 }
 
 /** A stacked share bar, one slice per entry (shares add to 1). */
-export function ShareBar({ shares, aria }: { shares: number[]; aria: string }) {
+export function ShareBar({ shares, names, aria }: { shares: number[]; names: string[]; aria: string }) {
   let at = 0;
   return <svg className="as-share" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={aria}>
-    {shares.map((s, i) => { const x = at; at += s * 100; return s > 0 ? <rect key={i} className={`as-g${i % 5}`} x={x} y="0" width={s * 100} height="10" /> : null; })}
+    {shares.map((s, i) => { const x = at; at += s * 100; return s > 0 ? <rect key={i} className={catClass(names[i] ?? "Other")} x={x} y="0" width={s * 100} height="10" /> : null; })}
   </svg>;
 }
 

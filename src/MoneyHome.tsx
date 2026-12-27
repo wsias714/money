@@ -1,4 +1,5 @@
 /** The Home screen under the net worth hero: what was spent, the savings rate, and what happened lately. */
+import { catClass } from "./lib/catColor.ts";
 import { useState } from "react";
 import "./moneyScreens.css";
 import { Sheet } from "./Chrome.tsx";
@@ -51,10 +52,10 @@ const R = 46, C = 2 * Math.PI * R;
 function Donut({ slices, total }: { slices: Slice[]; total: number }) {
   let before = 0;
   return <svg className="mo-donut" viewBox="0 0 120 120" role="img" aria-label={`Spending ${fmtFull(total)}`}>
-    {slices.map((s, i) => {
+    {slices.map((s) => {
       const len = total > 0 ? (s.value / total) * C : 0, at = before;
       before += len;
-      return <circle key={s.name} className={`sl sl${i % 6}`} cx="60" cy="60" r={R} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
+      return <circle key={s.name} className={`sl ${catClass(s.name)}`} cx="60" cy="60" r={R} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
     })}
     <text x="60" y="65" textAnchor="middle">{fmtK(total)}</text>
   </svg>;
@@ -74,8 +75,8 @@ function Where({ m }: { m: MoneyFile }) {
       <Seg label="Period" value={win} set={setWin} opts={opts} />
       <div className="mo-where">
         <Donut slices={got.slices} total={got.total} />
-        <div className="mo-legend">{got.slices.map((s, i) => <button key={s.name} onClick={() => setOpen(s.name)} aria-label={`${s.name}: ${fmtFull(s.value)}. Open`}>
-          <span><i className={`mo-key sl${i % 6}`} />{s.name}</span><b>{fmtK(s.value)}</b></button>)}</div>
+        <div className="mo-legend">{got.slices.map((s) => <button key={s.name} onClick={() => setOpen(s.name)} aria-label={`${s.name}: ${fmtFull(s.value)}. Open`}>
+          <span><i className={`mo-key ${catClass(s.name)}`} />{s.name}</span><b>{fmtK(s.value)}</b></button>)}</div>
       </div>
       <Seg label="What is counted" value={flex} set={setFlex} opts={[["all", "Everything"], ["flex", "Without mortgage and childcare"]]} />
     </div>
@@ -114,11 +115,10 @@ function RateBars({ months, rate12, target }: { months: NonNullable<ReturnType<t
 function SavingsCard({ m, target, onGo }: { m: MoneyFile; target: number; onGo: (g: Go) => void }) {
   const s = savingsWindow(m.savings_review?.monthly ?? []);
   if (!s) return null;
-  const diff = Math.round(s.rate3 * 100) - Math.round(s.rate12 * 100);
   return <>
     <h2>Savings rate<small>last 3 full months</small></h2>
     <button className="card mo-card-tap" onClick={() => onGo({ tab: "spending", flow: "rate" })}>
-      <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b><span className={`chip ${diff >= 0 ? "ok" : "warn"}`}>{diff >= 0 ? "▲" : "▼"} {Math.abs(diff)} pts vs 12-month {Math.round(s.rate12 * 100)}%</span></span>
+      <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b><span className="meta">12 months {Math.round(s.rate12 * 100)}%</span></span>
       <RateBars months={s.months} rate12={s.rate12} target={target / 100} />
       <span className="meta">Dashed: your {target}% target. Solid: 12 months. A dot marks a bonus or third-paycheck month.</span>
     </button>
@@ -161,10 +161,10 @@ function MoneyIn({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
     <h2>Money in<small>pay deposited, last 30 days</small></h2>
     <div className="card">
       <button className="mo-row tap" onClick={() => setOpen("")}><span className="mo-split"><b>{fmtFull(total)}</b><span aria-hidden="true">›</span></span></button>
-      {paid > 0 && <svg className="mo-stack" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">{x.deposits.map((r, i) => {
+      {paid > 0 && <svg className="mo-stack" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">{x.deposits.map((r) => {
         const w = (Math.max(0, r.a) / paid) * 100, at = before;
         before += w;
-        return <rect key={r.name} className={`sl${i % 6}`} x={at} y="0" width={w} height="6" />;
+        return <rect key={r.name} className={catClass(r.name)} x={at} y="0" width={w} height="6" />;
       })}</svg>}
       {x.deposits.map((r) => <button className="mo-row tap" key={r.name} onClick={() => setOpen(r.name)}><span className="mo-split"><span className="t">{r.name}</span><span className="mo-num">{fmtFull(r.a)} ›</span></span></button>)}
       {x.deposits.length === 0 && <div className="meta">No pay deposits in these 30 days.</div>}

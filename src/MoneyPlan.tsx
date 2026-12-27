@@ -15,6 +15,7 @@ import Outlook from "./MoneyOutlook.tsx";
 import { Fold } from "./Fold.tsx";
 import { NO_WHATIF } from "./lib/whatIf.ts";
 import { planView, type PlanView } from "./lib/goTo.ts";
+import { savingsWindow } from "./lib/homeView.ts";
 import type { Sender } from "./Answer.tsx";
 import MoneyProjectsTab from "./MoneyProjectsTab.tsx";
 import { MoneyTaxDocs, type DocSender } from "./MoneyTaxDocs.tsx";
@@ -76,12 +77,12 @@ function HowSheet({ m, shown, plan, onClose, go }: { m: MoneyFile; shown: MoneyF
 
 function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
   const [how, setHow] = useState(false);
-  const y = yearSummary(m, plan), oneOff = oneOffPay(m), cur = restOfMonth(m);
+  const y = yearSummary(m, plan), oneOff = oneOffPay(m), cur = restOfMonth(m), now = savingsWindow(all.savings_review?.monthly ?? []);
   return <>
     <div className="card">
       <div className="meta">{y.left < 0 ? `${m.year.parts ? "All pay" : "Regular pay"} is short of your ${plan.target}% savings target in ${m.year.label} by` : `Room in ${m.year.label} after your ${plan.target}% savings target${m.year.parts ? "" : ", regular pay only"}`}</div>
       <button className={`mp-big mp-open${y.left < 0 ? " bad" : ""}`} onClick={() => setHow(true)}>{fmtK(Math.abs(y.left))} ›</button>
-      <div className="meta">{m.year.parts ? `Saves ${fmtPct(y.rate_base)} of total pay; target ${plan.target}%.` : `Regular pay saves ${fmtPct(y.rate_base)}; target ${plan.target}%. Bonus and LTIP are not counted.`}</div>
+      {now && <div className="meta">Saving {Math.round(now.rate3 * 100)}% of total pay now (last 3 months); target {plan.target}%.{!m.year.parts && " This forecast leaves out bonus and LTIP."}</div>}
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}{y.projects > 0 && (y.items ? `, ${fmtK(y.projects)} of it project payments` : " in project payments")}</small><small>budget {fmtK(y.budget)}</small></div>
       {!m.year.parts && (cur.income - cur.lump > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income - cur.lump)} of regular pay in and {fmtK(cur.spend)} out, {cur.month.startsWith(m.year.label) ? "in the year and in cash" : "in cash"}.</div>}
@@ -92,8 +93,10 @@ function Spend({ m, all, plan, setPlan, go }: P & { all: MoneyFile }) {
         <button aria-label="Lower savings target" onClick={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })}>−</button>
         <b>{plan.target}%</b>
         <button aria-label="Raise savings target" onClick={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })}>+</button></span></div>
-      <div className="mp-line"><span>{m.year.label} saved of total compensation{m.year.parts ? "" : ", regular pay only"}</span><b>{fmtPct(y.rate_base)}</b></div>
-      <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
+      <Fold title="Other ways to count it" sub={`${m.year.label} as forecast`}>
+        <div className="mp-line"><span>{m.year.label} saved of total compensation{m.year.parts ? "" : ", regular pay only"}</span><b>{fmtPct(y.rate_base)}</b></div>
+        <div className="mp-line"><span>With your plans</span><b className={y.rate_plans < plan.target / 100 ? "bad" : "ok"}>{fmtPct(y.rate_plans)}</b></div>
+      </Fold>
       <div className="meta">{plan.use ? "Your budgets are in use." : "Usual spending is in use. Set everyday budgets below."}</div>
     </div>
     {how && <HowSheet m={all} shown={m} plan={plan} go={go} onClose={() => setHow(false)} />}
@@ -126,8 +129,8 @@ function Balance({ m, plan, setPlan, go }: P) {
   return <>
     <div className="card">
       <div className="meta">Saved with these budgets</div>
-      <div className="mp-big">{r.income > 0 ? fmtPct(saved / r.income) : "–"}</div>
-      <div className="meta">{fmtK(saved)} a year, {Math.abs(diff) < 500 ? "about the same as now" : `${fmtK(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than now`}. In the fair middle {A} gets {Math.round(r.share[0] * 100)}% and {B} {Math.round(r.share[1] * 100)}% of what each would choose alone.</div>
+      <div className="mp-big">{fmtK(saved)} <small>a year</small></div>
+      <div className="meta">{Math.abs(diff) < 500 ? "about the same as now" : `${fmtK(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than now`}. In the fair middle {A} gets {Math.round(r.share[0] * 100)}% and {B} {Math.round(r.share[1] * 100)}% of what each would choose alone.</div>
       {r.short && <p className="note bad">Income does not cover needs, minimums and the savings floor.</p>}
     </div>
     <h2>What each of you values (tap, 0 to 5)</h2>

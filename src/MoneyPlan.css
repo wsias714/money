@@ -164,3 +164,4 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 /* typing belongs to a wide screen; the phone says who does it instead */
 .mp-wide { display: none; }
 @media (min-width: 900px) { .mp-wide { display: block; } .mp-phone { display: none; } }
+.mp-line > span > small { display: block; }

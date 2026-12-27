@@ -42,9 +42,7 @@ button.as-grid { cursor: pointer; } button.as-grid:active { opacity: .7; }
 .as-lad .mo-bar .fill.cost { fill: var(--bad); }
 .as-share { display: block; width: 100%; height: 16px; margin: 4px 0 8px; }
 .as-share rect { stroke: var(--card); stroke-width: .8; }
-.as-g0 { fill: var(--s1); } .as-g1 { fill: var(--s3); } .as-g2 { fill: var(--s2); } .as-g3 { fill: #8a63c9; } .as-g4 { fill: var(--muted); }
 .as-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
-.as-key i.as-g0 { background: var(--s1); } .as-key i.as-g1 { background: var(--s3); } .as-key i.as-g2 { background: var(--s2); } .as-key i.as-g3 { background: #8a63c9; } .as-key i.as-g4 { background: var(--muted); }
 .as-chart { display: block; width: 100%; height: 150px; }
 .as-chart polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2.5; stroke: var(--accent); }
 .as-chart polyline.b { stroke: var(--muted); stroke-dasharray: 5 4; stroke-width: 2; }
@@ -56,7 +54,7 @@ button.as-grid { cursor: pointer; } button.as-grid:active { opacity: .7; }
 .as-legend i { display: inline-block; width: 16px; border-top: 3px solid var(--accent); margin-right: 6px; vertical-align: middle; }
 .as-legend i.b { border-top: 2px dashed var(--muted); }
 .as-big { font: 700 28px var(--head); display: block; }
-.as-stack { display: block; }
+.as-stack { display: block; flex: 1; min-width: 0; }
 .as-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 14px; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); min-height: 48px; border-radius: 0; }
 .as-row:first-child { border-top: 0; }
 button.as-row { cursor: pointer; } button.as-row:active { opacity: .7; }

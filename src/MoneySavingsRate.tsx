@@ -2,11 +2,14 @@
    year, purchases are depreciated, mortgage principal and escrow are taken out of spending, 401(k) and HSA saving is taken from pay before it is
    deposited. This page states the rate three ways with each numerator and denominator, lists the statement behind it, and walks the statement back
    to cash flow line by line. The desk builds it (tiller-cashflow src/savings_review.py); nothing is computed here but percentages. */
+import { catClass } from "./lib/catColor.ts";
 import { choicesAreSpendingLines, splitDetail } from "./lib/moneySplit.ts";
 import { useState } from "react";
 import "./MoneyFlow.css";
 import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes.ts";
 import type { Go } from "./Chrome.tsx";
+import { Fold } from "./Fold.tsx";
+import { savingsWindow } from "./lib/homeView.ts";
 import { Sheet } from "./Chrome.tsx";
 import { ChargeLine } from "./SpendDrill.tsx";
 import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
@@ -68,8 +71,21 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
   if (!sr) return <div className="empty">The savings figures are not in this file yet. They come with the next desk export.</div>;
   const r = sr.measures[basis], statementGross = sr.statement.find((s) => s.k === "gross")?.amt ?? 1;
   const month = sel ? sr.monthly.find((x) => x.month === sel) : null;
-  const k = sr.cash;
+  const k = sr.cash, s = savingsWindow(sr.monthly);
   return <>
+    {s && <div className="card">
+      <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b></span>
+      <span className="meta block">Saved of total pay, last 3 full months.</span>
+      <span className="meta block">{Math.round(s.rate12 * 100)}% over 12 months · target {m.plan.target}%</span>
+    </div>}
+    <h2 id="sr-months">Month by month<small>saved of total compensation · tap a month</small></h2>
+    <div className="card flush">
+      <RateChart sr={sr} sel={sel} pick={(mo) => setSel(sel === mo ? null : mo)} />
+      {month && <div className="mo-split fl-read"><span>{monthLabel(month.month)}{month.lump ? " · one-off pay" : ""}</span><span className="mo-num">{pct(month.rate, 1)} <small>{fmtK(month.saved)} of {fmtK(month.den)}</small></span></div>}
+      <p className="note fl-cap">Dashed bars are months with a bonus, LTIP or third paycheck. Negative months are a tax payment or a large bill landing, not a change in habit.</p>
+    </div>
+
+    <Fold title="Other ways to count it" sub="typical months, after tax, spendable pay">
     <Seg label="Months counted" value={basis} set={setBasis} opts={[["t12", "All 12 months"], ["typical", `Typical months (${sr.measures.typical_months})`]]} />
     <div className="mo-tiles t2">
       <button className={`mo-tile tap${open === "total" ? " on" : ""}`} onClick={() => setOpen("total")} aria-pressed={open === "total"} aria-label={`Saved of total compensation: ${pct(r.total.rate)}. Show how`}>
@@ -84,50 +100,48 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
       <p className="note">{x.short}. {x.how(r, sr)}</p></div>)}
     <p className="note">{basis === "typical" ? `Typical months leave out the ${12 - sr.measures.typical_months} months with a bonus, an LTIP payment or a third paycheck, so this is the habit.` : "All 12 months include every bonus, LTIP payment and third paycheck, so one-off pay lifts it."} The 12-month rate is the year as it happened: see the one-offs below before reading it as a habit.</p>
 
-    <h2 id="sr-months">Month by month<small>saved of total compensation · tap a month</small></h2>
-    <div className="card flush">
-      <RateChart sr={sr} sel={sel} pick={(mo) => setSel(sel === mo ? null : mo)} />
-      {month && <div className="mo-split fl-read"><span>{monthLabel(month.month)}{month.lump ? " · one-off pay" : ""}</span><span className="mo-num">{pct(month.rate, 1)} <small>{fmtK(month.saved)} of {fmtK(month.den)}</small></span></div>}
-      <p className="note fl-cap">Dashed bars are months with a bonus, LTIP or third paycheck. Negative months are a tax payment or a large bill landing, not a change in habit.</p>
-    </div>
-
-    <h2>The statement behind it<small>last 12 months · tap a line</small></h2>
+    </Fold>
+      <Fold title="The statement behind it" sub="last 12 months, line by line">
     <div className="card flush">{sr.statement.map((s) => {
       const body = <div className={`mo-split${s.kind === "sum" ? " sum" : ""}`}><span>{s.kind === "sum" ? <b>{s.label}</b> : s.label}</span><span className="mo-num">{s.kind === "out" ? "−" : s.kind === "saved" ? "↳ " : ""}{fmtFull(s.amt)} <small>{pct(s.amt / statementGross)}</small></span></div>;
       return <button key={s.k} className="mo-step tap" onClick={() => setLine(s)} aria-label={`${s.label}: what it is`}>{body}</button>;
     })}</div>
     <p className="note">Percentages are of gross income. Tap a line for what it counts and where it leads.</p>
-
+      </Fold>
     {sr.total_pay && <>
-      <h2>What the headline is measured against<small>total compensation, before tax</small></h2>
+      <Fold title="What the headline is measured against" sub="total pay, before tax">
       <div className="card flush">{sr.total_pay.map((p) => <div key={p.k} className="mo-step">
         <div className={`mo-split${p.kind === "sum" ? " sum" : ""}`}><span>{p.kind === "sum" ? <b>{p.label}</b> : p.label}{p.kind === "neutral" && <span className="chip">neutral</span>}</span>
           <span className="mo-num">{p.kind === "out" || p.kind === "neutral" ? "−" : ""}{fmtFull(p.amt)}</span></div>
         {p.note && <p className="note sm">{p.note}</p>}</div>)}</div>
+      </Fold>
     </>}
 
     {sr.saved_parts && <>
-      <h2>What the saved money is<small>last 12 months · retirement tracked from the documents</small></h2>
+      <Fold title="What the saved money is" sub="retirement, taxable, employer">
       <div className="card flush">{sr.saved_parts.map((p, i) => <div key={i} className="mo-step">
         <div className={`mo-split${p.kind === "sum" ? " sum" : ""}`}><span>{p.kind === "sum" ? <b>{p.label}</b> : p.label}{p.kind === "retirement" && <span className="chip">retirement</span>}{p.kind === "equity" && <span className="chip">neutral</span>}{p.kind === "accrued" && <span className="chip">employer</span>}</span>
           <span className="mo-num">{fmtFull(p.amt)}</span></div>
         {p.note && <p className="note sm">{p.note}</p>}</div>)}</div>
+      </Fold>
     </>}
 
     {sr.tie_out && <>
-      <h2>Does it tie to the accounts?<small>saved, walked to the real net worth change · {monthLabel(sr.tie_out.from)} to {monthLabel(sr.tie_out.to)}</small></h2>
+      <Fold title="Does it tie to the accounts?" sub="saved, walked to the change in net worth">
       <div className="card flush">{sr.tie_out.walk.map((w, i) => <div key={i} className="mo-step">
         <div className={`mo-split${w.kind === "sum" || w.kind === "start" ? " sum" : ""}`}>
           <span>{w.kind === "sum" || w.kind === "start" ? <b>{w.label}</b> : w.label}{w.kind === "neutral" && <span className="chip">neutral</span>}{w.kind === "feed" && <span className="chip warn">stale balance</span>}{w.kind === "check" && <span className="chip warn">check</span>}{w.kind === "gap" && <span className="chip warn">to explain</span>}</span>
           <span className="mo-num">{w.amt < 0 ? "−" : i > 0 && w.kind !== "sum" ? "+" : ""}{fmtFull(Math.abs(w.amt))}</span></div>
         {w.note && <p className="note sm">{w.note}</p>}</div>)}</div>
       <p className="note">Every line but the last is a measured figure, and the last is whatever is left, so the walk always ties. "Stale balance" lines are accounts whose balance feed stopped moving: fix the balance and they go away. "Check" lines are things the bank data and the books disagree on. Home values are your registry estimates, so they move net worth without being saving.</p>
-      <h2>Net worth by account<small>the real side, same months</small></h2>
+      </Fold>
+      <Fold title="Net worth by account" sub="the same months">
       <div className="card flush">{sr.tie_out.groups.map((g) => <div key={g.name} className="mo-step">
         <div className="mo-split"><span>{g.name}<span className="meta"> · {fmtK(g.open)} to {fmtK(g.close)}</span></span><span className="mo-num">{g.change < 0 ? "−" : "+"}{fmtFull(Math.abs(g.change))}</span></div></div>)}</div>
+      </Fold>
     </>}
 
-    <h2>From cash flow to the statement<small>why the two differ</small></h2>
+      <Fold title="From cash flow to the statement" sub="why the two differ">
     <div className="card flush">{sr.bridge.map((b, i) => <div key={i} className="mo-step">
       <div className={`mo-split${b.kind === "sum" || b.kind === "start" ? " sum" : ""}`}>
         <span>{b.kind === "sum" || b.kind === "start" ? <b>{b.label}</b> : b.label}{KIND_CHIP[b.kind] && <span className="chip">{KIND_CHIP[b.kind]}</span>}</span>
@@ -142,21 +156,23 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
       <p className="note">Mortgage principal, escrow, property tax timing and depreciation from the table above.{Math.abs(k.other) >= 1 ? ` Less ${fmtFull(k.other)} of netting.` : ""}</p>
       <div className="mo-split"><span><b>= Kept in the statement</b></span><span className="mo-num"><b>{fmtFull(k.kept)}</b></span></div>
     </div>
-
+      </Fold>
     {sr.oneoffs.length > 0 && <>
-      <h2>One-offs in these months<small>read these before the 12-month rate</small></h2>
+      <Fold title="One-offs in these months" sub="read before the 12-month rate">
       <div className="card flush">{sr.oneoffs.map((o, i) => <button key={i} className="mo-step tap" onClick={() => { if (/^\d{4}-\d\d$/.test(o.month)) setSel(o.month); }} aria-label={`${o.label}, ${o.month}: ${o.note}`}>
         <div className="mo-split"><span>{o.label}<span className="chip">{/^\d{4}-\d\d$/.test(o.month) ? monthLabel(o.month).replace(/ \d{4}$/, "") : o.month}</span></span><span className="mo-num">{fmtFull(o.amt)}</span></div>
         <p className="note">{o.note}</p></button>)}</div>
+      </Fold>
     </>}
 
-    <h2>What is and is not in it</h2>
+      <Fold title="What is and is not in it" sub="what counts as saved">
     <div className="card"><ul className="note">
       <li><b>In:</b> pay before tax, the NCPT pay-out (including Julie's solo 401(k) money), AWT rental net, taxable investment income, and the employer's 401(k) and HSA deposits (total compensation). Deferred LTIP pay is not income until it is paid: it is an asset owed to you on the net worth, and it counts here as cash in the March it pays out; taxes are a use of it, shown beside spent and saved. Every 401(k) and HSA dollar is saved, never spent. Health premiums count as a need.</li>
       <li><b>Mortgage principal</b> is neutral: paying it moves money from a liability to an asset with no new money, so it is out of saved and out of the total (about {fmtK(sr.principal)} a year, still named in the bridge). The interest is a housing need and counts as spending.</li>
       <li><b>Property tax and purchases</b> are smoothed: a tax bill month or a large purchase does not move the rate; the cash view above shows when the cash left.</li>
       <li><b>Not in it:</b> growth and reinvested dividends inside the 401(k)s, IRAs and the HSA (the money going in is counted). Income from the taxable accounts is in.</li>
     </ul></div>
+      </Fold>
     {line && <Sheet title={line.label} onClose={() => setLine(null)}>
       <p className="note">{line.note ?? "A total of the lines around it."}</p>
       <div className="mo-split"><span>Last 12 months</span><span className="mo-num">{fmtFull(line.amt)}</span></div>
@@ -181,9 +197,9 @@ export function SplitBars({ m, per, k, typical, openFlow }: { m: MoneyFile; per:
     return <div className="card" key={title}>
       <div className="mo-split"><span><b>{title}</b></span><span className="mo-num">{fmtK(tot)}</span></div>
       <svg className="cp-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={`${title}: ${rows.map((r) => `${r.name} ${tot ? Math.round((val(r) / tot) * 100) : 0} percent`).join(", ")}`}>
-        {(() => { let x = 0; return rows.map((r, i) => { const w = tot ? (val(r) / tot) * 100 : 0, e = w > 0 ? <rect key={r.name} className={`cp-seg c${i % 8}`} x={x} y={0} width={Math.max(0.6, w - 0.6)} height={6} /> : null; x += w; return e; }); })()}
+        {(() => { let x = 0; return rows.map((r) => { const w = tot ? (val(r) / tot) * 100 : 0, e = w > 0 ? <rect key={r.name} className={`cp-seg ${catClass(r.name)}`} x={x} y={0} width={Math.max(0.6, w - 0.6)} height={6} /> : null; x += w; return e; }); })()}
       </svg>
-      {rows.map((r, i) => { const inside = <><span><i className={`fl-sw cp-sw c${i % 8}`} />{r.name}</span><span className="mo-num">{fmtK(val(r))} <small>{tot ? Math.round((val(r) / tot) * 100) : 0}%</small>{r.name !== "Other" && c.rows && " ›"}</span></>;
+      {rows.map((r) => { const inside = <><span><i className={`fl-sw cp-sw ${catClass(r.name)}`} />{r.name}</span><span className="mo-num">{fmtK(val(r))} <small>{tot ? Math.round((val(r) / tot) * 100) : 0}%</small>{r.name !== "Other" && c.rows && " ›"}</span></>;
         return r.name !== "Other" && c.rows
           ? <button type="button" className="mo-split cp-row" key={r.name} onClick={() => setOpen(r.name)} aria-label={`${r.name}: its payments`}>{inside}</button>
           : <div className="mo-split" key={r.name}>{inside}</div>; })}

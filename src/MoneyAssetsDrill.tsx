@@ -100,6 +100,11 @@ export function pageFor(key: string, ctx: AssetsCtx): { title: string; body: Rea
   if (type === "group") {
     const g = groups.find((x) => x.name === arg);
     const owed = arg === OWED;
+    const loans = debtLines(lines).filter((x) => x.l.group === arg);
+    if (loans.length) return { title: arg, body: <>
+      <Card title="12 months"><YearChart vals={sumSeries(loans.map((x) => x.l))} ctx={ctx} aria={`${arg}, 12 months`} /></Card>
+      <Card title="In this group">{lineRows(loans, ctx, true)}<Row title={<b>Total</b>} value={<b>{fmtFull(loans.reduce((a, x) => a + x.l.value, 0))}</b>} /></Card>
+    </> };
     const xs = owed ? owedLines(lines) : g?.lines ?? [];
     if (!xs.length) return null;
     const value = xs.reduce((a, x) => a + x.l.value, 0);

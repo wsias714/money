@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanItem, PlanState } from "./lib/moneyTypes.ts";
 import MoneyProjects from "./MoneyProjects.tsx";
-import { activePlans, cashBand, defaultPlanYear, fmtPct, itemIndex, itemMonth, isThisMonth, lineIndex, planFor, simulate, yearSummary } from "./lib/moneyEngine.ts";
+import { activePlans, cashBand, defaultPlanYear, itemIndex, itemMonth, isThisMonth, lineIndex, planFor, simulate, yearSummary } from "./lib/moneyEngine.ts";
 import { arrivalPicks, cashPath, lowest, type PathRow } from "./lib/whereItGoes.ts";
 import { applyWhatIf, isWhatIf, NO_WHATIF, spendStep, stepBuy, toggle, type WhatIf } from "./lib/whatIf.ts";
 import { Sheet } from "./Chrome.tsx";
@@ -143,7 +143,7 @@ export default function Outlook({ m, plan, setPlan, go, send, can, canTick, w, s
       </details>}
       <div className="mp-dial mp-dialrow"><span><b>Savings target</b><small className="meta block">saves to your plan</small></span>
         <Step label="Savings target" value={`${plan.target}%`} canLess={plan.target > 0} canMore={plan.target < 90} less={() => setPlan({ ...plan, target: Math.max(0, plan.target - 5) })} more={() => setPlan({ ...plan, target: Math.min(90, plan.target + 5) })} /></div>
-      <div className="meta">{yearLabel} saves {fmtPct(y.rate_plans)} of pay this way, <span className={y.left >= 0 ? "ok" : "bad"}>{y.left >= 0 ? `${fmtK(y.left)} over` : `${fmtK(-y.left)} short of`}</span> the target.</div>
+      <div className="meta">{yearLabel} this way is <span className={y.left >= 0 ? "ok" : "bad"}>{y.left >= 0 ? `${fmtK(y.left)} over` : `${fmtK(-y.left)} short of`}</span> the target.</div>
     </div>
     </div>
 

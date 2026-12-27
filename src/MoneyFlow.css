@@ -1,14 +1,14 @@
 /* Income and outflows, and investment income. Colors are the dataviz skill's validated categorical slots in a fixed order
    (blue, orange, aqua, yellow, magenta, green, violet), checked light and dark; every color also has a name in the rows beside it. */
 :root {
-  --fl-pay: #257de0; --fl-extra: #84b9f3; --fl-ncpt: #00b894; --fl-awt: #f2a600;
-  --fl-tax: #9a9a9a; --fl-needs: #f47230; --fl-up: #6a4ce2; --fl-rich: #ee7fac; --fl-fun: #008a17;
-  --fl-t: #f47230; --fl-d: #6a4ce2; --fl-f: #008a17; --fl-k: #ee7fac; --fl-grid: #e7e7e7;
+  --fl-pay: #257de0; --fl-extra: #84b9f3; --fl-ncpt: #00b894; --fl-awt: #8c7355;
+  --fl-tax: #9a9a9a; --fl-needs: #46618c; --fl-up: #6a4ce2; --fl-rich: #ee7fac; --fl-fun: #008a17;
+  --fl-t: #46618c; --fl-d: #6a4ce2; --fl-f: #008a17; --fl-k: #ee7fac; --fl-grid: #e7e7e7;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --fl-pay: #338ced; --fl-extra: #a7cdf8; --fl-ncpt: #00a888; --fl-awt: #d28e05;
-    --fl-tax: #7d7d7d; --fl-needs: #e76624; --fl-up: #9887ef; --fl-rich: #e24d8b; --fl-fun: #0aac23;
-    --fl-t: #e76624; --fl-d: #9887ef; --fl-f: #0aac23; --fl-k: #e24d8b; --fl-grid: #303030; }
+  :root { --fl-pay: #338ced; --fl-extra: #a7cdf8; --fl-ncpt: #00a888; --fl-awt: #a88f6c;
+    --fl-tax: #7d7d7d; --fl-needs: #7f9bc9; --fl-up: #9887ef; --fl-rich: #e24d8b; --fl-fun: #0aac23;
+    --fl-t: #7f9bc9; --fl-d: #9887ef; --fl-f: #0aac23; --fl-k: #e24d8b; --fl-grid: #303030; }
 }
 
 .fl-chart { display: block; width: 100%; height: auto; padding: 8px 14px 0; box-sizing: border-box; }
@@ -65,8 +65,6 @@ button.mo-tile.tap { text-align: left; font: inherit; color: inherit; }
 .mo-split .chip { margin-left: 6px; }
 .note.sm { font-size: 12px; margin: 0 0 4px; }
 .cp-bar { display: block; width: calc(100% - 28px); height: 14px; margin: 8px 14px; }
-.cp-sw.c0 { background: var(--fl-needs); } svg .cp-seg.c0 { fill: var(--fl-needs); } .cp-sw.c1 { background: var(--fl-up); } svg .cp-seg.c1 { fill: var(--fl-up); } .cp-sw.c2 { background: var(--fl-ncpt); } svg .cp-seg.c2 { fill: var(--fl-ncpt); } .cp-sw.c3 { background: var(--fl-rich); } svg .cp-seg.c3 { fill: var(--fl-rich); }
-.cp-sw.c4 { background: var(--fl-pay); } svg .cp-seg.c4 { fill: var(--fl-pay); } .cp-sw.c5 { background: var(--fl-awt); } svg .cp-seg.c5 { fill: var(--fl-awt); } .cp-sw.c6 { background: var(--fl-fun); } svg .cp-seg.c6 { fill: var(--fl-fun); } .cp-sw.c7 { background: var(--fl-tax); } svg .cp-seg.c7 { fill: var(--fl-tax); }
 .chip.warn { border-color: var(--warn); color: var(--warn); }
 .money-app button.cp-row { width: 100%; background: none; border: 0; padding-inline: 0; text-align: left; font: inherit; color: inherit; min-height: 40px; align-items: center; }
 .money-app .cp-list > .mo-split { padding: 9px 14px; gap: 10px; }

@@ -9,7 +9,7 @@ import MoneyBills from "./MoneyBills.tsx";
 import { spendMonths } from "./lib/spendView.ts";
 import { Sheet } from "./Chrome.tsx";
 import { monthLabel } from "./lib/moneyEngine.ts";
-import { centsSaved, fmtFull, fmtK, LAYER_LABEL, shortDate, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, LAYER_LABEL, shortDate, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
 import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 import type { Go } from "./Chrome.tsx";
@@ -39,22 +39,23 @@ function HorizonChart({ lines }: { lines: SpendLine[] }) {
   const all = [pick((l) => l.n12 / 12), pick((l) => l.n3), pick((l) => l.n30)];
   const need = [pick((l) => l.n12 / 12, isNeed), pick((l) => l.n3, isNeed), pick((l) => l.n30, isNeed)];
   const usual = pick((l) => l.usual30);
+  const hasNeed = lines.some(isNeed);   // a file with only choice lines has no needs to draw, not needs of $0
   const names = ["12 mo avg", "3 mo avg", "Last 30 days"];
   const top = Math.max(1, ...all, usual) * 1.1;
   const W = 340, H = 150, L = 20, R = 250, T = 14, B = 120;
   const x = (i: number) => L + ((R - L) * i) / 2, y = (v: number) => B - ((B - T) * v) / top;
   const path = (vs: number[]) => vs.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
-  const aria = `Spending per month: ${names.map((n, i) => `${n} ${fmtK(all[i])}, needs ${fmtK(need[i])}`).join("; ")}; usual ${fmtK(usual)}`;
+  const aria = `Spending per month: ${names.map((n, i) => `${n} ${fmtK(all[i])}${hasNeed ? `, needs ${fmtK(need[i])}` : ""}`).join("; ")}; usual ${fmtK(usual)}`;
   return <svg className="mo-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria}>
     <line className="axis" x1={L} x2={R} y1={B} y2={B} />
     <line className="usual" x1={L} x2={R} y1={y(usual)} y2={y(usual)} />
-    <path className="need" d={path(need)} />
+    {hasNeed && <path className="need" d={path(need)} />}
     <path className="all" d={path(all)} />
     {all.map((v, i) => <circle key={`a${i}`} className="pt" cx={x(i)} cy={y(v)} r="3" />)}
-    {need.map((v, i) => <circle key={`n${i}`} className="pt need" cx={x(i)} cy={y(v)} r="2.5" />)}
+    {hasNeed && need.map((v, i) => <circle key={`n${i}`} className="pt need" cx={x(i)} cy={y(v)} r="2.5" />)}
     {names.map((n, i) => <text key={n} x={x(i)} y={B + 16} textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}>{n}</text>)}
     <text x={R + 6} y={y(all[2]) + 4}>All {fmtK(all[2])}</text>
-    <text x={R + 6} y={y(need[2]) + 4}>Needs {fmtK(need[2])}</text>
+    {hasNeed && <text x={R + 6} y={y(need[2]) + 4}>Needs {fmtK(need[2])}</text>}
     <text x={R + 6} y={y(usual) - 4}>Usual {fmtK(usual)}</text>
   </svg>;
 }
@@ -88,7 +89,6 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
   const where = new Map<string, number>();
   for (const c of m.spend.charges ?? []) if (c.d.startsWith(r.month)) where.set(c.k, (where.get(c.k) ?? 0) + c.a);
   const name = (k: string) => k === "needs" ? "Needs" : m.spend.lines.find((l) => l.key === k)?.name ?? k;
-  const rate = r.gross - r.taxes > 0 ? Math.round((r.left / (r.gross - r.taxes)) * 100) : 0;
   return <Sheet title={monthLabel(r.month)} onClose={onClose}>
     <div className="card flush">
       <div className="mo-row"><span className="t">Pay<span className="meta"> grossed up from take-home</span></span><span className="mo-num">{fmtFull(r.wages)}</span></div>
@@ -102,7 +102,7 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
     {where.size > 0 && <><h2>Where it went<small>tap a line for its charges</small></h2>
       <div className="card flush">{[...where.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => <button key={k} className="mo-row tap" onClick={() => open(name(k), r.month)}><span className="mo-split"><span className="t">{name(k)}</span><span className="mo-num">{fmtFull(v)}</span></span></button>)}</div>
       <p className="note">{monthName(r.month)} charges by spending line: money out of the bank, NCPT and the nanny left out. It can add up to less than Spent above, which also spreads some costs (mortgage interest, taxes) across the year.</p></>}
-    <p className="note">{rate}% of after-tax income kept this month.{r.lump ? (r.paychecks ?? 0) >= 3 ? ` Three paychecks landed this month (pay is every other Friday, so two months a year have three). That is ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}). It is real pay and it counts in the year; the typical-month figures leave it out so one month does not flatter them.` : ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
+    <p className="note">{r.lump ? (r.paychecks ?? 0) >= 3 ? ` Three paychecks landed this month (pay is every other Friday, so two months a year have three). That is ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}). It is real pay and it counts in the year; the typical-month figures leave it out so one month does not flatter them.` : ` One-off pay: this month's pay was ${fmtFull(r.wages - regular)} above a regular month (${fmtFull(regular)}), so it is left out of "regular pay".` : ""}{r.taxes > r.gross * 0.4 ? " Taxes this month include a payment made in cash, so the month looks poorer than it was." : ""}</p>
   </Sheet>;
 }
 
@@ -196,7 +196,7 @@ export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow
             label={`${s.label} ${fmtK(s.value)}, ${Math.round((s.value / flow.gross) * 100)} percent of gross`} /></>;
         return to ? <button className="mo-step tap" key={s.key} onClick={to.go} aria-label={`${s.label}: ${to.what}`}>{body}</button> : <div className="mo-step" key={s.key}>{body}</div>;
       })}</div>
-      <p className="note">Of each dollar of total compensation, before tax (the employer's 401(k) and HSA deposits included), about {centsSaved(flow)}¢ is saved. {lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></p>
+      <p className="note">{lumps === "without" ? "A typical month: months with a third paycheck or a bonus are left out of the average." : "Every month counts, third-paycheck and bonus months included."} Every 401(k) and HSA dollar is saved, never spent; health premiums are a need; reinvested investment income is income and saved; the mortgage principal is neutral (a liability becomes an asset, so it is in neither saved nor spent) while the interest is a housing need. <button className="linkish" onClick={() => drill({ k: "rate", name: "Savings rate" })}>How this rate is built</button></p>
       <SplitBars m={m} per={per} k={k} typical={lumps === "without"} openFlow={() => drill({ k: "flow", name: "Income and outflows" })} />
     </> : <div className="empty">No income figures for this period.</div>}
 
