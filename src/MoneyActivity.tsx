@@ -217,17 +217,16 @@ export type ActivityView = "review" | "all" | "notes" | "rules";
 type Seg = ActivityView;
 
 /** Activity, as the mock draws it: Review (what changed and needs a look), All charges (search, recategorize), Bills. */
-/** The search as it was, for coming Back to it. */
-const kept = { q: "", filter: NO_FILTER, shown: 60 };
+/** The view, search and list length as they were, for coming Back to them. */
+export type ActivitySpot = { seg: Seg; q: string; filter: typeof NO_FILTER; shown: number };
 
-export default function MoneyActivity({ data, send, can, file, sendNote, initial, onSeg, keep }: {
-  keep?: boolean;
-  data?: Money; send: Sender; can: boolean; file?: MoneyFile; sendNote: NoteSender; initial?: ActivityView; onSeg?: (s: ActivityView) => void;
+export default function MoneyActivity({ data, send, can, file, sendNote, initial, spot, onSpot }: {
+  spot?: ActivitySpot; onSpot?: (s: ActivitySpot) => void;
+  data?: Money; send: Sender; can: boolean; file?: MoneyFile; sendNote: NoteSender; initial?: ActivityView;
 }) {
-  const [seg, setSeg] = useState<Seg>(initial ?? "review");
-  useEffect(() => { onSeg?.(seg); }, [seg, onSeg]);
+  const [seg, setSeg] = useState<Seg>(spot?.seg ?? initial ?? "review");
   const desk = useDesk(), cards = desk?.review.cards ?? [];
-  const [q, setQ] = useState(keep ? kept.q : "");
+  const [q, setQ] = useState(spot?.q ?? "");
   /** "Looks fine" on one card or on all of them: off the list at once, one Undo for the lot. */
   const fine = (which: ReviewCard[], said: string) => {
     const did = desk!.review.clear(which.flatMap((c) => c.items));
@@ -243,7 +242,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
     setRuleErr(message);
     if (!message) setRemoved((r) => [...r, key]);
   };
-  const [filter, setFilter] = useState(keep ? kept.filter : NO_FILTER), [filtersOpen, setFiltersOpen] = useState(false);   // the search text stays in q
+  const [filter, setFilter] = useState(spot?.filter ?? NO_FILTER), [filtersOpen, setFiltersOpen] = useState(false);   // the search text stays in q
   const active = { ...filter, q };
   const filtered = isFiltered(active);
   const all = data?.recent ?? [];
@@ -253,8 +252,8 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   // a search that also matches transfers says so, so a payment looked for is not missed
   const hidden = !moves && q.trim() ? filterCharges(every, { ...active, flow: "xfer" }).length : 0;
   const found = totals(recent);
-  const [shown, setShown] = useState(keep ? kept.shown : 60);
-  useEffect(() => { kept.q = q; kept.filter = filter; kept.shown = shown; }, [q, filter, shown]);
+  const [shown, setShown] = useState(spot?.shown ?? 60);
+  useEffect(() => { onSpot?.({ seg, q, filter, shown }); }, [seg, q, filter, shown, onSpot]);
   const ids = new Set(all.map((r) => r.id));
   const buckets = [...new Set(every.map((r) => r.bucket))].sort();
   const categories = [...new Set(every.filter((r) => isTransfer(r.category) === moves && (!filter.bucket || r.bucket === filter.bucket)).map((r) => r.category).filter(Boolean))].sort();
@@ -263,7 +262,7 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
   const list = seg !== "notes" && seg !== "rules";   // Review on top of every charge; notes and rules are pages off it
   const find = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (initial === "all" && !keep) { find.current?.scrollIntoView({ block: "start" }); find.current?.querySelector("input")?.focus({ preventScroll: true }); } }, [initial]);   // "All charges and search" lands on the search
+  useEffect(() => { if (initial === "all") { find.current?.scrollIntoView({ block: "start" }); find.current?.querySelector("input")?.focus({ preventScroll: true }); } }, [initial]);   // "All charges and search" lands on the search
   return <>
     {list ? <div className="ac-add"><button className="btn" onClick={() => { setSeg("notes"); window.scrollTo(0, 0); }}>+ Note, receipt or mileage</button></div>
       : <button className="backlink" onClick={() => setSeg("review")}>‹ Activity</button>}
