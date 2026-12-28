@@ -11,6 +11,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string; rule?: true }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_bill"; created: string; txn: string; cadence: BillCadence | "" }   // "" takes the mark off
+  | { v: 1; id: string; kind: "money_bill_stop"; created: string; name: string; amount: number; stopped: boolean }   // a bill said to be cancelled, or not
   | { v: 1; id: string; kind: "money_owed"; created: string; txn: string; what: "refund" | "reimbursement" | "insurance" | "received" | ""; amount?: number; by?: string }
   | { v: 1; id: string; kind: "money_ok"; created: string; merchant: string; normal: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
@@ -47,6 +48,10 @@ export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =
 /** Mark one charge as a bill that repeats, or ("") take the mark off. The desk lists it under Bills. */
 export const moneyBill = (txn: string, cadence: BillCadence | "", now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_bill", txn, cadence });
+
+/** Say a repeating bill is cancelled, so the desk stops expecting it, or that it is still on. */
+export const moneyBillStop = (name: string, amount: number, stopped: boolean, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_bill_stop", name: name.slice(0, 60), amount, stopped });
 
 /** Wait for money back on a charge (with amount and date), close it by hand ("received"), or stop waiting (""). */
 export const moneyOwed = (txn: string, what: "refund" | "reimbursement" | "insurance" | "received" | "", amount?: number, by?: string, now = new Date(), id = uuid()): Payload =>

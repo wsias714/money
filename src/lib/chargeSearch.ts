@@ -1,5 +1,7 @@
-/** Search and filters for Activity > All charges. Money out is negative, money in positive. */
-export type Flow = "all" | "out" | "in";
+/** Search and filters for Activity > All charges. Money out is negative, money in positive. Transfers are listed only under their own
+ *  choice, "xfer". */
+import { isTransfer } from "./transfers.ts";
+export type Flow = "all" | "out" | "in" | "xfer";
 export interface ChargeFilter { q: string; flow: Flow; min: string; max: string; bucket: string; category: string }
 export const NO_FILTER: ChargeFilter = { q: "", flow: "all", min: "", max: "", bucket: "", category: "" };
 
@@ -22,7 +24,8 @@ export function filterCharges<T extends Row>(rows: T[], f: ChargeFilter): T[] {
     const size = r.amount == null ? null : Math.abs(r.amount);
     if (needle && !`${r.merchant} ${r.category} ${r.bucket} ${r.extra ?? ""}`.toLowerCase().includes(needle)
       && !(typed != null && size != null && (cents ? Math.abs(size - typed) < 0.005 : Math.floor(size) === typed))) return false;
-    if (f.flow !== "all" && (r.amount == null || (f.flow === "out" ? r.amount >= 0 : r.amount <= 0))) return false;
+    if (isTransfer(r.category) !== (f.flow === "xfer")) return false;
+    if ((f.flow === "out" || f.flow === "in") && (r.amount == null || (f.flow === "out" ? r.amount >= 0 : r.amount <= 0))) return false;
     if (min != null && (size == null || size < min)) return false;
     if (max != null && (size == null || size > max)) return false;
     return (!f.bucket || r.bucket === f.bucket) && (!f.category || r.category === f.category);

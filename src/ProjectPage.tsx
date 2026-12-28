@@ -3,9 +3,12 @@ import { useState } from "react";
 import { ChargeLine } from "./SpendDrill.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
 import { ProjectRing } from "./ProjectViews.tsx";
-import type { Sender } from "./Answer.tsx";
-import { moneyGroupDelete, moneyGroupRename } from "./lib/inbox.ts";
-import { projectBudget, type ProjectRow } from "./lib/moneyProjects.ts";
+import { useSent, type Sender } from "./Answer.tsx";
+import { moneyGroupDelete, moneyGroupRename, moneyProjectPlan } from "./lib/inbox.ts";
+import { isPlanned, projectBudget, type ProjectRow } from "./lib/moneyProjects.ts";
+import { lineEdits } from "./lib/moneyPlanEdit.ts";
+import { rememberPlanStatus } from "./usePendingPlans.ts";
+import type { ProjectPlan } from "./lib/moneyTypes.ts";
 import { fmtFull, monthYear, shortDate } from "./lib/moneyFormat.ts";
 
 const when = (d: string) => (d.length > 7 ? shortDate(d) : monthYear(d));
@@ -27,9 +30,30 @@ function GroupTools({ row, send, can, close }: { row: ProjectRow; send: Sender; 
   </div>;
 }
 
+/** Stop forecasting a project but keep its charges together: the desk files the plan as done. Asks twice. */
+function KeepAsTag({ plan, send, can }: { plan: ProjectPlan; send: Sender; can: boolean }) {
+  const [sure, setSure] = useState(false), [msg, setMsg] = useState("");
+  const { waiting, mark } = useSent();
+  const key = `tag:${plan.id}:${plan.token}`;
+  if (waiting(key)) return <div className="meta ok" role="status">Saved. It moves to Tags and leaves the forecast.</div>;
+  const keep = async () => {
+    const lines = lineEdits(plan.lines.map((x) => ({ n: x.n, label: x.label, date: x.date, amount: String(x.amount), low: String(x.low ?? x.amount), high: String(x.high ?? x.amount), state: x.state, in: x.in })));
+    const m = await send(moneyProjectPlan(plan.id, plan.token ?? "", "done", lines));
+    setMsg(m);
+    if (!m) { mark(key); rememberPlanStatus(plan, "done"); }
+  };
+  return <>
+    {sure ? <div className="row"><button className="primary" disabled={!can} onClick={() => void keep()}>Yes, stop planning it</button><button onClick={() => setSure(false)}>Keep planning</button></div>
+      : <button className="btn" disabled={!can} onClick={() => setSure(true)}>Stop planning, keep as a tag</button>}
+    {sure && <div className="meta">Payments not yet made leave the forecast. The charges stay tagged.</div>}
+    {msg && <div className="meta err">{msg}</div>}
+  </>;
+}
+
 export default function ProjectPage({ row, send, can, close }: { row: ProjectRow; send: Sender; can: boolean; close: () => void }) {
   const [edit, setEdit] = useState(false);
-  const b = projectBudget(row), plan = row.plan;
+  // a finished plan reads as a tag: what was spent, no budget ring
+  const plan = row.plan, b = plan?.status === "done" ? null : projectBudget(row);
   if (edit && plan) return <MoneyProjectEdit key={plan.token} p={plan} send={send} can={can} close={() => setEdit(false)} />;
   return <>
     {b ? <div className="card">
@@ -46,7 +70,8 @@ export default function ProjectPage({ row, send, can, close }: { row: ProjectRow
     <div className="card flush">{row.charges.length ? row.charges.map((c, i) => <ChargeLine key={`${c.date}-${i}`} c={{ d: c.date, a: c.amount ?? 0, v: c.merchant }} />)
       : <div className="meta p">No charges tagged yet. Open a charge and tap this project.</div>}
       {row.n > row.charges.length && <div className="meta p">Showing the newest {row.charges.length} of {row.n}.</div>}</div>
-    {plan ? plan.token && <button className="btn" onClick={() => setEdit(true)}>Edit name and payments</button>
+    {plan ? plan.token && <><button className="btn" onClick={() => setEdit(true)}>Edit name and payments</button>
+        {isPlanned(row) && <KeepAsTag plan={plan} send={send} can={can} />}</>
       : row.own && !row.key.startsWith("new:") && <GroupTools key={row.name} row={row} send={send} can={can} close={close} />}
   </>;
 }

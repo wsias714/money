@@ -55,7 +55,7 @@ export function SpendMonth({ m, at, setAt }: { m: MoneyFile; at: number; setAt: 
       <h2>{nameOf(v.month)}</h2>
       <div className="card flush">{open.rows.length ? <Charges rows={open.rows} /> : <div className="meta p">No charges this month.</div>}</div>
       <h2>Month by month<small>tap one for its charges</small></h2>
-      <MonthList windows={spendMonths(m).slice(-12)} names={[open.name]} />
+      <MonthList windows={spendMonths(m).slice(-12)} names={[open.name]} total />
     </Sheet>}
   </>;
 }

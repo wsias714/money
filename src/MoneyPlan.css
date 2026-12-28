@@ -69,7 +69,8 @@ button.mp-cal.tap:first-child { border-top: 0; }
 .mp-pay-row + .mp-pay-row { border-top: 1px solid var(--line); }
 .mp-pay-row > span:not(:first-child), .mp-pay-row > b { text-align: right; white-space: nowrap; }
 .mp-pay-row small { display: block; color: var(--muted); font-size: 9px; }
-.mp-three.mp-when { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.mp-three.mp-when { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.mp-when > label:first-child { grid-column: 1 / -1; }
 .mp-when > button { grid-column: 1 / -1; justify-self: end; }
 .money-app .mp-edit select, .money-app .mp-field select { display: block; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 .tax-qhead, .tax-qrow { display: grid; grid-template-columns: .8fr 1fr 1fr 1.15fr; gap: .35rem; align-items: center; }
@@ -165,3 +166,23 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .mp-wide { display: none; }
 @media (min-width: 900px) { .mp-wide { display: block; } .mp-phone { display: none; } }
 .mp-line > span > small { display: block; }
+
+/* budget sliders */
+.bud-row { border-top: 1px solid var(--line); padding: 10px 0 8px; }
+.bud-row:first-of-type { border-top: 0; }
+.bud-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bud-head b { font-size: 16px; }
+.bud-track { position: relative; height: 40px; }
+.bud-track input[type="range"] { position: relative; z-index: 1; width: 100%; height: 40px; margin: 0; padding: 0; background: none; border: 0; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.bud-track input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+.bud-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: var(--accent); border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--accent); }
+.bud-track input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+.bud-track input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); border: 3px solid var(--card); }
+.bud-track .bud-mark { position: absolute; top: 2px; transform: translateX(-50%); }
+.bud-mark { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
+.bud-mark.mine { background: var(--ink); border-radius: 2px; }
+.bud-mark.size { background: var(--s3); }
+.bud-mark.top { border: 2px solid var(--s3); }
+.bud-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+.bud-key > span { white-space: nowrap; }
+.bud-key .bud-mark { margin-right: 4px; }

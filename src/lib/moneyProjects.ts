@@ -26,6 +26,14 @@ export function projectRows(links: Money["links"], plans: ProjectPlan[]): Projec
   return rows.sort((a, b) => done(a) - done(b) || (b.spent + b.toPay) - (a.spent + a.toPay));
 }
 
+/** A plan that is being planned for (it has payments ahead, or is an idea). Anything else is only a tag on charges: a group with no plan,
+ *  or a plan that is finished. */
+export const isPlanned = (r: ProjectRow): boolean => r.plan?.status === "active" || r.plan?.status === "idea";
+
+/** The group keys behind the planned projects, to list them apart from plain tags where a charge is filed. */
+export const plannedKeys = (plans: ProjectPlan[] | undefined): Set<string> =>
+  new Set((plans ?? []).filter((p) => (p.status === "active" || p.status === "idea") && p.spend_key).map((p) => p.spend_key!));
+
 /** A rule's conditions in words, the parts after its category. */
 export function ruleText(r: SheetRule): string {
   const amount = r.min && r.max ? `amount ${r.min} to ${r.max}` : r.min ? `amount at least ${r.min}` : r.max ? `amount at most ${r.max}` : "";

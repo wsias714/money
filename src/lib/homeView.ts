@@ -1,4 +1,5 @@
 /** What the Home screen's cards show, worked out from the desk's file. No DOM here, so node can test it. */
+import { isTransfer } from "./transfers.ts";
 import type { MoneyFile, SpendWindow, WindowRow } from "./moneyTypes.ts";
 
 export type Window = "30" | "90" | "365";
@@ -68,5 +69,5 @@ export function savingsWindow(rows: Month[]) {
 export function recentDays<T extends { date: string; category: string }>(recent: T[], through: string, days = 7): T[] {
   const end = recent.reduce((latest, r) => (r.date > latest ? r.date : latest), through.slice(0, 10));
   const start = new Date(Date.parse(`${end}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-  return recent.filter((r) => r.category !== "Transfer" && r.date >= start && r.date <= end).sort((a, b) => b.date.localeCompare(a.date));
+  return recent.filter((r) => !isTransfer(r.category) && r.date >= start && r.date <= end).sort((a, b) => b.date.localeCompare(a.date));
 }

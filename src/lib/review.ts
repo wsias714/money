@@ -1,6 +1,7 @@
 /* Review items for the Activity tab: the desk's "what changed" rows (new merchant, large charge, ...) that are still waiting for a look.
    "Looks fine" on a new or large charge is about the merchant: this phone remembers it and tells the desk. On a warning (a possible
    duplicate, a price rise, a fee) it is about that one item, remembered here only: a merchant marked fine still warns the next time. */
+import { isTransfer } from "./transfers.ts";
 import type { Money } from "./snapshot.ts";
 import { merchantKey } from "./inbox.ts";
 
@@ -40,7 +41,7 @@ export const dropCleared = (c: Cleared, less: Cleared): Cleared => ({ merchants:
 /** What still needs a look: a warning until it is cleared itself, anything else until its merchant is (on this phone or the desk). */
 export function reviewItems(data: Money | undefined, cleared: Cleared): Today[] {
   const known = new Set([...cleared.merchants, ...(data?.normal_merchants ?? [])].filter(Boolean)), items = new Set(cleared.items);
-  return (data?.today ?? []).filter((t) => !items.has(itemKey(t)) && (isWarning(t) || !known.has(reviewKey(t))));
+  return (data?.today ?? []).filter((t) => !isTransfer(t.category) && !items.has(itemKey(t)) && (isWarning(t) || !known.has(reviewKey(t))));
 }
 
 export interface ReviewCard { key: string; items: Today[]; warning: boolean }

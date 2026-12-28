@@ -7,6 +7,8 @@ import { DeskContext } from "./useDesk.ts";
 import type { Desk } from "./useDesk.ts";
 import { chargeIndex, findCharge } from "./lib/chargeIndex.ts";
 import { overlay } from "./lib/outbox.ts";
+import { withBillStops } from "./lib/billStops.ts";
+import { withIncome } from "./lib/income.ts";
 import { useOutbox } from "./outboxStore.ts";
 import { OutboxNote } from "./Outbox.tsx";
 import { shopName } from "./lib/shopName.ts";
@@ -42,8 +44,9 @@ const savedSub = (): Tab => {
 };
 
 /** The four Money screens over data the caller holds (the Money app holds them). */
-export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; canTick: boolean; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
+export function MoneyScreens({ d, data: snapshot, accepts, send, sendNote, sendDoc, can, onRefresh, onSettings }: { d: MoneyData; data?: Money; accepts?: string[]; send: Sender; sendNote: NoteSender; sendDoc: DocSender; can: boolean; onRefresh: () => void; onSettings: () => void }) {
   const outbox = useOutbox();
+  const canTick = !!accepts?.includes("money_step");
   const data = useMemo(() => {
     if (!snapshot) return snapshot;
     const known = chargeIndex(d.file, snapshot);
@@ -51,10 +54,15 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
     return withAwtCategories(overlay(snapshot, outbox, row), d.file);   // edits still on their way show now
   }, [snapshot, d.file, outbox]);
   const [sub, setSub] = useState<Tab>(savedSub);
+  const { offline, error, plan, draft, status } = d;
+  // edits on their way that change the money file's own figures show now, as the snapshot's do
+  const desked = useMemo(() => d.file && withBillStops(d.file, outbox), [d.file, outbox]);       // the desk's own figures
+  const file = useMemo(() => desked && withIncome(desked, plan), [desked, plan]);                   // with his income figures and gifts
+  const view = useMemo(() => d.view && withIncome(withBillStops(d.view, outbox), plan), [d.view, outbox, plan]);
   const review = useReview(data, send);
   const index = useMemo(() => chargeIndex(d.file, data), [d.file, data]);
   const [charge, setCharge] = useState<Charge | null>(null);   // the charge open over the screen
-  const desk: Desk = { data, file: d.file ?? undefined, send, can, review, find: (row) => findCharge(index, row), openCharge: setCharge };
+  const desk: Desk = { data, file: file ?? undefined, send, can, review, accepts, find: (row) => findCharge(index, row), openCharge: setCharge };
   const [focus, setFocus] = useState<Focus | null>(null);   // where a tap on a tile or insight asked to land
   const pick = (s: Tab) => { setSub(s); setFocus(null); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   // A tap that changes tab remembers where it came from; Back (the phone's, or the link) returns there, scrolled as it was.
@@ -83,7 +91,6 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
   /** A tab tapped in the bar opens at its first screen and at the top, the tab already open included. Plan comes back to the view last used; tapped again it goes to Outlook. */
   const tap = (s: Tab) => { trail.current = []; setDepth(0); pick(s); if (s === sub) setFocus({ sub: s === "plan" ? "out" : undefined, n: Date.now() }); sheets.unwind(); window.scrollTo(0, 0); };
   useLayoutEffect(() => { window.scrollTo(0, restore.current); restore.current = 0; }, [sub, focus?.n]);   // once the new screen is up: before that it is the old one that moves
-  const { file, view, plan, draft, status, offline, error } = d;
   const planSend = <div className="card mp-send">
     <div className="meta p" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with the desk.")}</div>
     {draft && <div className="row">
@@ -119,7 +126,7 @@ export function MoneyScreens({ d, data: snapshot, canTick, send, sendNote, sendD
           {(draft || status) && planSend}
         </>}
         {sub === "plan" && plan && <>
-          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} sendDoc={sendDoc} links={data?.links} />
+          <MoneyPlan key={`pl-${focus?.n ?? 0}`} m={file} desk={desked!} takesIncome={!!accepts?.includes("money_plan_income")} plan={plan} setPlan={d.setPlan} go={go} initial={focus?.sub} send={send} can={can} canTick={canTick} sendDoc={sendDoc} links={data?.links} />
           {planSend}
         </>}
         {sub === "overview" && <MoneyOverviewBody m={view} plan={plan} data={data} reviewCount={review.cards.length} onGo={go} send={canTick ? send : undefined} can={can} />}

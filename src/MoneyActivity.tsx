@@ -7,6 +7,8 @@ import { shortDate } from "./lib/moneyFormat.ts";
 import { shopName } from "./lib/shopName.ts";
 import { everyCharge } from "./lib/allCharges.ts";
 import { filterCharges, isFiltered, NO_FILTER, totals, type Flow } from "./lib/chargeSearch.ts";
+import { isTransfer } from "./lib/transfers.ts";
+import { plannedKeys } from "./lib/moneyProjects.ts";
 import { isWarning, reviewCategory, reviewWhy } from "./lib/review.ts";
 import type { ReviewCard } from "./lib/review.ts";
 import { toast } from "./Toast.tsx";
@@ -109,17 +111,21 @@ function ProjectPicker({ row, data, can, go }: { row: ChargeRow; data: Money; ca
   const unlink = async (key: string) => { setBusy(true); if (!(await go(moneyLink(row.id, key, true)))) setPending(null); setBusy(false); };
   // the one it is in, the one the desk suggests, then the latest used
   const order = [...new Set([shown, suggestedFor, ...byLatest(targets.map((x) => x.key), lk?.spent ?? [])])].filter((k): k is string => targets.some((x) => x.key === k));
-  const list = more ? order : order.slice(0, 3);
+  // projects being planned apart from plain tags: what a charge counts toward, and what it is only filed with
+  const planned = plannedKeys(useDesk()?.file?.project_plans);
+  const projects = order.filter((k) => planned.has(k)), tags = order.filter((k) => !planned.has(k));
+  const chips = (keys: string[], label: string, first: number) => keys.length > 0 && <><div className="meta">{label}</div><div className="pj-chips" role="group" aria-label={label}>
+    {(more ? keys : keys.slice(0, first)).map((k) => { const x = targets.find((t) => t.key === k)!; return <button key={k} aria-pressed={shown === k} disabled={!can || busy || shown === k} onClick={() => void link(k, x.label)}>{shown === k ? "✓ " : ""}{x.label}{!shown && suggestedFor === k ? " (suggested)" : ""}</button>; })}
+  </div></>;
   return <>
-    <div className="pj-chips" role="group" aria-label="Project or group">
-      {list.map((k) => { const x = targets.find((t) => t.key === k)!; return <button key={k} aria-pressed={shown === k} disabled={!can || busy || shown === k} onClick={() => void link(k, x.label)}>{shown === k ? "✓ " : ""}{x.label}{!shown && suggestedFor === k ? " (suggested)" : ""}</button>; })}
-      {!more && <button className="more-chip" onClick={() => setMore(true)}>{order.length > list.length ? "All projects" : "New"}</button>}
-    </div>
+    {chips(projects, "Planned project", 3)}
+    {chips(tags, "Tag", 3)}
+    {!more && <div className="pj-chips"><button className="more-chip" onClick={() => setMore(true)}>{projects.length > 3 || tags.length > 3 ? "All, or a new tag" : "New tag"}</button></div>}
     {(linkedTo || suggestedFor) && <div className="row">
       {linkedTo && !isNew(linkedTo) && <button disabled={!can || busy} onClick={() => void unlink(linkedTo)}>Unlink</button>}
       {!linkedTo && suggestedFor && <button disabled={!can || busy} onClick={() => void unlink(suggestedFor)}>Not this one</button>}
     </div>}
-    {more && <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New group, e.g. Disneyland trip" aria-label="Name for a new group" maxLength={40} autoCapitalize="sentences" />
+    {more && <div className="row mo-newgroup"><input className="ans" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="New tag, e.g. birthday party" aria-label="Name for a new tag" maxLength={40} autoCapitalize="sentences" />
       <button disabled={!can || busy || !group.trim()} onClick={() => void go(moneyGroup(row.id, group))}>Create and link</button></div>}
   </>;
 }
@@ -135,7 +141,7 @@ export function ChargeEditor({ row, data, send, can, onSaved }: { row: ChargeRow
   const saveNote = () => go(moneyTxnNote(row.id, note));
   return <div className="hs-rec-body">
       <CategoryPicker row={row} data={data} can={can} go={go} />
-      <div className="hs-link"><div className="meta">Group or project</div><div className="meta">Tie charges together, like a trip or a remodel.</div>
+      <div className="hs-link"><div className="meta">A tag only keeps charges together, like a trip. A planned project also counts them against its budget.</div>
         <ProjectPicker row={row} data={data} can={can} go={go} /></div>
       {(row.amount ?? 0) < 0 && data.owed && <div className="hs-link"><div className="meta">Money coming back</div>
         <OwedMark key={row.id} id={row.id} spent={-(row.amount ?? 0)} owed={data.owed.find((o) => o.id === row.id)} send={go} can={can} /></div>}
@@ -195,7 +201,7 @@ function ReviewRow({ card, data, send, can, onFine }: { card: ReviewCard; data: 
       </div></div>)}
     <div className="btns">
       {x.id && <button className="btn" aria-expanded={open === "cat"} onClick={() => flip("cat")}>Category</button>}
-      {x.id && data.links && <button className="btn" aria-expanded={open === "project"} onClick={() => flip("project")}>Project</button>}
+      {x.id && data.links && <button className="btn" aria-expanded={open === "project"} onClick={() => flip("project")}>Tag</button>}
       {x.id && (x.amount ?? 0) < 0 && <button className="btn" aria-expanded={open === "bill"} onClick={() => flip("bill")}>Bill</button>}
       {!ask && <button className="btn p" onClick={onFine}>Looks fine</button>}
     </div>
@@ -242,14 +248,17 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   const filtered = isFiltered(active);
   const all = data?.recent ?? [];
   const every = useMemo(() => everyCharge(file, data), [file, data]);
-  const recent = filtered ? filterCharges(every, active) : all;
+  const recent = filtered ? filterCharges(every, active) : all.filter((r) => !isTransfer(r.category));
+  const moves = filter.flow === "xfer";
+  // a search that also matches transfers says so, so a payment looked for is not missed
+  const hidden = !moves && q.trim() ? filterCharges(every, { ...active, flow: "xfer" }).length : 0;
   const found = totals(recent);
   const [shown, setShown] = useState(keep ? kept.shown : 60);
   useEffect(() => { kept.q = q; kept.filter = filter; kept.shown = shown; }, [q, filter, shown]);
   const ids = new Set(all.map((r) => r.id));
   const buckets = [...new Set(every.map((r) => r.bucket))].sort();
-  const categories = [...new Set(every.filter((r) => !filter.bucket || r.bucket === filter.bucket).map((r) => r.category).filter(Boolean))].sort();
-  const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"]];
+  const categories = [...new Set(every.filter((r) => isTransfer(r.category) === moves && (!filter.bucket || r.bucket === filter.bucket)).map((r) => r.category).filter(Boolean))].sort();
+  const flows: [Flow, string][] = [["all", "All"], ["out", "Charges"], ["in", "Deposits"], ["xfer", "Transfers"]];
   const more = [filter.min.trim(), filter.max.trim(), filter.bucket, filter.category].filter(Boolean).length;   // what the folded Filters hold
   const clear = () => { setQ(""); setFilter(NO_FILTER); };
   const list = seg !== "notes" && seg !== "rules";   // Review on top of every charge; notes and rules are pages off it
@@ -258,6 +267,8 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
   return <>
     {list ? <div className="ac-add"><button className="btn" onClick={() => { setSeg("notes"); window.scrollTo(0, 0); }}>+ Note, receipt or mileage</button></div>
       : <button className="backlink" onClick={() => setSeg("review")}>‹ Activity</button>}
+
+    {list && !!data?.available && cards.length === 0 && !filtered && <p className="meta mo-quiet">Nothing to check: no charge is waiting on an answer.</p>}
 
     {list && !!data?.available && cards.length > 0 && <>
       {[cards.filter((c) => c.warning), cards.filter((c) => !c.warning)].map((group, i) => group.length > 0 && <Fragment key={i}>
@@ -274,9 +285,10 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
         <input className="search" type="search" placeholder="Store, amount, category, project, month" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search charges" />
         <button className="btn" aria-expanded={filtersOpen} aria-controls="ac-filters" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{more ? ` (${more})` : ""}</button>
       </div>
-      <div className="mo-seg" role="group" aria-label="Charges or deposits">
-        {flows.map(([k, label]) => <button key={k} aria-pressed={filter.flow === k} onClick={() => setFilter({ ...filter, flow: k })}>{label}</button>)}
+      <div className="mo-seg" role="group" aria-label="Charges, deposits or transfers">
+        {flows.map(([k, label]) => <button key={k} aria-pressed={filter.flow === k} onClick={() => setFilter({ ...filter, flow: k, category: (k === "xfer") === moves ? filter.category : "" })}>{label}</button>)}
       </div>
+      {moves && <p className="meta">Card payments and moves between your own accounts, the last 30 days. They are left out of the other lists.</p>}
       {filtersOpen && <div className="mo-filters" id="ac-filters">
         <input className="ans" inputMode="decimal" placeholder="Min $" value={filter.min} onChange={(e) => setFilter({ ...filter, min: e.target.value })} aria-label="Smallest amount" />
         <input className="ans" inputMode="decimal" placeholder="Max $" value={filter.max} onChange={(e) => setFilter({ ...filter, max: e.target.value })} aria-label="Largest amount" />
@@ -290,9 +302,10 @@ export default function MoneyActivity({ data, send, can, file, sendNote, initial
         </select>
       </div>}
       {data?.available && <div className="meta mo-found" role="status">
-        <span>{filtered ? `${recent.length} found · ${money(found.out)} charges · ${money(found.in)} deposits` : "Last 30 days"}</span>
+        <span>{!filtered ? "Last 30 days" : moves ? `${recent.length} transfer${recent.length === 1 ? "" : "s"} · ${money(found.out)} out · ${money(found.in)} in` : `${recent.length} found · ${money(found.out)} charges · ${money(found.in)} deposits`}</span>
         {filtered && <button className="lnk" onClick={clear}>Clear</button>}
       </div>}
+      {hidden > 0 && <button className="lnk" onClick={() => setFilter({ ...filter, flow: "xfer", category: "" })}>{hidden} transfer{hidden === 1 ? "" : "s"} also match{hidden === 1 ? "es" : ""} ›</button>}
       {!data?.available ? <div className="empty">Activity is not available yet.</div>
         : recent.length ? <div className="card">{recent.slice(0, shown).map((row) => {
           if (ids.has(row.id)) return <RecentRow key={row.id} row={all.find((r) => r.id === row.id)!} data={data} send={send} can={can} />;

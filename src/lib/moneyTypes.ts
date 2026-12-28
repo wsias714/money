@@ -99,9 +99,10 @@ export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: st
 // A recurring bill or subscription found from the ledger. kind, avg (the 12-month average charge), n (charges seen) and vendor (the vendor-page name) came 12-09;
 // `amount` is the next charge, or the 12-month average for a bill that varies.
 export interface RecurringBill { name: string; amount: number; cadence: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "yearly"; last: string; next: string; per_month: number; varies?: boolean;
-  kind?: string; avg?: number; n?: number; vendor?: string }
+  kind?: string; avg?: number; n?: number; vendor?: string;
+  cancelled?: string; after_cancel?: boolean }   // 12-27: the day he said it was cancelled; a charge came after that day
 export interface Bill { date: string; name: string; amount: number; kind: string }
-export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
+export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other' | 'Gift'; gross: number; net: number }
 /** The year-end priority list (12-24, desk src/deferral_list.py). `state`: do = act before `due`, optional = Wade's call, later = a later
  *  deadline, done = nothing left. `already`/`remaining` against `limit`; `move` = what to put in now, `from` = where it comes from. */
 export interface DeferralRow { id: string; account: string; state: "do" | "optional" | "later" | "done"; due: string; due_note?: string;
@@ -155,6 +156,11 @@ export interface SheetRule { category: string; match?: string; from?: string; ba
 export interface MoneyFile {
   project_plans?: ProjectPlan[];         // added 12-12; absent in an older file
   project_plan_warnings?: string[];
+  // added 12-27: what other households spend (published averages, a year), for the budget sliders; `key` is a spending line, "" a group of needs
+  benchmarks?: { year: number; source: string; size_label: string; top_label: string; rows: { key: string; name: string; size: number; top: number; what?: string }[] };
+  // added 12-27: what the forecast assumes the practice and the rental bring in, totals only
+  income_basis?: { ncpt?: { year: string; source: string; revenue: number; expenses: number; wages: number; retirement: number }[];
+    awt?: { month: string; rent: number; operating: number; llc_tax: number; interest: number; property_tax: number; net: number } };
   rental_books?: { years: AwtPhoneYear[] };
   capital_items?: { items: CapitalPhoneItem[] };
   pay_growth?: { years: PayGrowthYear[] };
@@ -224,6 +230,7 @@ export interface MoneyFile {
 // forward a month, so the month a plan item sits in is `ym` whenever it has one (items from before ym only have m).
 export interface PlanItem { id: number; name: string; amt: number; m: number; on: boolean; ym?: string }
 
+export interface Gift { name: string; amt: number; ym: string; on: boolean }
 export interface PlanState {
   version: number;                     // bumped by every save; an edit based on an older one is refused
   updated_at: string;
@@ -231,6 +238,9 @@ export interface PlanState {
   plans: PlanItem[];
   next_id: number;
   names: [string, string];             // the two raters, display only
+  // added 12-27 (the Income screen), absent until used: a year's income figure replaced ("2027.ncpt": a year, before tax), and money in that is not pay
+  income_adj?: Record<string, number>;
+  gifts?: Gift[];
   ratings: Record<string, [number, number]>;   // line key -> [a, b], 0 to 5
   later: [number, number];             // security and freedom later, 0 to 5
   now: Record<string, number>;         // typed "spent now" overrides per line key; absent = from the data

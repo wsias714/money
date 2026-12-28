@@ -19,9 +19,7 @@
 .cal-key { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: 8px 2px 0; font-size: 12px; color: var(--muted); }
 .cal-key i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--s3); margin-right: 4px; }
 .cal-list { border-top: 1px solid var(--line); margin-top: 8px; padding: 2px 4px 0; }
-.cal-list .mo-split { padding: 6px 0; }
-.cal-some { border-top: 1px solid var(--line); margin-top: 8px; padding: 0 4px; }
-.cal-some summary { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+.cal-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cal-in { color: var(--ok); }
 :root { --cal1: #e3edf9; --cal2: #a9c8ee; --cal3: #2a5fa8; }
 @media (prefers-color-scheme: dark) { :root { --cal1: #1f2f47; --cal2: #2c4a73; --cal3: #3f74c4; } }

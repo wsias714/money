@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSent, type Sender } from "./Answer.tsx";
 import { moneyProjectName, moneyProjectPlan, type PlanLineEdit } from "./lib/inbox.ts";
 import { rememberPlanStatus } from "./usePendingPlans.ts";
-import { editProblem, lineEdits } from "./lib/moneyPlanEdit.ts";
+import { editProblem, joinDate, lineEdits } from "./lib/moneyPlanEdit.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
 
 type Row = { n?: number; label: string; date: string; amount: string; low: string; high: string; state: string; in?: boolean };
@@ -14,7 +14,7 @@ export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPl
   const key = `plan:${p.id}:${p.token}`;
   const [name, setName] = useState(p.name);
   const [status, setStatus] = useState<string>(p.status);
-  const [first] = useState<Row[]>(() => p.lines.map((x) => ({ n: x.n, label: x.label, date: x.date.slice(0, 7), amount: String(x.amount),
+  const [first] = useState<Row[]>(() => p.lines.map((x) => ({ n: x.n, label: x.label, date: x.date, amount: String(x.amount),
     low: String(x.low ?? x.amount), high: String(x.high ?? x.amount), state: x.state, in: x.in })));
   const [rows, setRows] = useState<Row[]>(first);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
@@ -50,12 +50,16 @@ export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPl
           <input type="number" inputMode="decimal" min="0" value={r[k]} onChange={(e) => set(i, { [k]: e.target.value })} /></label>)}
       </div>
       <div className="mp-three mp-when">
-        <label>Month<input type="month" value={r.date} onChange={(e) => set(i, { date: e.target.value })} /></label>
+        <label>Month<input type="month" value={r.date.slice(0, 7)} onChange={(e) => set(i, { date: joinDate(e.target.value, r.date.slice(8, 10)) })} /></label>
+        <label>Day<select value={r.date.slice(8, 10)} disabled={!r.date} onChange={(e) => set(i, { date: joinDate(r.date.slice(0, 7), e.target.value) })}>
+          {(r.date.length <= 7 || !p.lines.some((x) => x.n === r.n && x.date.length > 7)) && <option value="">None</option>}
+          {Array.from({ length: 31 }, (_, d) => String(d + 1).padStart(2, "0")).map((d) => <option key={d} value={d}>{Number(d)}</option>)}
+        </select></label>
         <label>How sure<select value={r.state} onChange={(e) => set(i, { state: e.target.value })}><option value="estimate">Estimate</option><option value="quoted">Quoted</option><option value="paid">Paid</option></select></label>
         <button type="button" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>Remove</button>
       </div>
     </div>)}
-    <div className="row"><button type="button" onClick={() => setRows((r) => [...r, { label: "", date: r[r.length - 1]?.date ?? "", amount: "", low: "", high: "", state: "estimate" }])}>Add a payment</button></div>
+    <div className="row"><button type="button" onClick={() => setRows((r) => [...r, { label: "", date: r[r.length - 1]?.date.slice(0, 7) ?? "", amount: "", low: "", high: "", state: "estimate" }])}>Add a payment</button></div>
     {err && <p className="note bad" role="alert">{err}</p>}
     <div className="row"><button className="primary" disabled={!can || busy || !p.token} onClick={save}>{busy ? "Sending…" : "Save"}</button><button type="button" onClick={close}>Cancel</button></div>
   </>;

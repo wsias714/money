@@ -35,9 +35,9 @@ test("a plan line's title drops its working notes", () => {
   assert.equal(shortLabel("Deposit; balance later"), "Deposit");
 });
 
-test("a payment dated by month shows from just before it until the month ends", () => {
+test("a payment dated by month counts as the 15th, then keeps a week ahead until a day is set", () => {
   const m = file({ project_plans: [{ id: "p", name: "Deck", status: "active", lines: [{ label: "balance", date: "2027-01", amount: 9, remaining: 9, in: false, late: false }] }] });
-  for (const [day, n] of [["2026-12-10", 0], ["2026-12-27", 1], ["2027-01-01", 1], ["2027-01-31", 1], ["2027-02-01", 0]] as const) assert.equal(nextUp(m, day).length, n, day);
+  for (const [day, date] of [["2026-12-10", ""], ["2027-01-01", "2027-01-15"], ["2027-01-15", "2027-01-15"], ["2027-01-16", "2027-01-23"], ["2027-03-01", "2027-03-08"]]) assert.equal(nextUp(m, day)[0]?.date ?? "", date, day);
 });
 
 test("a to-do and the plan line that pays it are one row, on the earlier date", () => {

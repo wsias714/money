@@ -7,11 +7,13 @@ import {
   balanceSolve, budgetsInForce, oneOffPay, deferral, planFor, defaultPlanYear, projectsInYear, fmtK, fmtPct, monthLabel, restOfMonth, scoredLines, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
+import BudgetSlider, { type Mark } from "./BudgetSlider.tsx";
 import { Sheet } from "./Chrome.tsx";
 import MoneyTaxLevers from "./MoneyTaxLevers.tsx";
 import MoneyDeferrals from "./MoneyDeferrals.tsx";
 import { WhereItGoesCard } from "./WhereItGoes.tsx";
 import Outlook from "./MoneyOutlook.tsx";
+import MoneyIncome from "./MoneyIncome.tsx";
 import { Fold, Why } from "./Fold.tsx";
 import { NO_WHATIF } from "./lib/whatIf.ts";
 import { planView, type PlanView } from "./lib/goTo.ts";
@@ -24,11 +26,10 @@ import { fmtFull, localDay, monthYear, shortDate } from "./lib/moneyFormat.ts";
 import { bonusCaveat, taxStatus } from "./lib/taxCaveat.ts";
 import { moneyTaxPayment, moneyTaxRemove, moneyTaxStub } from "./lib/inbox.ts";
 
-const VIEWS: [PlanView, string][] = [["out", "Outlook"], ["tax", "To do"], ["proj", "Projects"], ["bal", "Budgets"]];
+const VIEWS: [PlanView, string][] = [["out", "Outlook"], ["tax", "To do"], ["proj", "Projects"], ["bal", "Budgets"], ["inc", "Income"]];
 import type { Go } from "./Chrome.tsx";
 type P = { m: MoneyFile; plan: PlanState; setPlan: (p: PlanState) => void; go?: (g: Go) => void; send?: Sender; can?: boolean; canTick?: boolean };   // canTick: this desk takes the Sent tick on a tax to-do
 
-const numIn = (s: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
 const sumOf = (a: number[]) => a.reduce((s, v) => s + v, 0);
 
 function Seg<T extends string | number>({ value, opts, set, label }: { value: T; opts: [T, string][]; set: (v: T) => void; label: string }) {
@@ -117,11 +118,16 @@ function Balance({ m, plan, setPlan, go }: P) {
     setPlan({ ...plan, ratings: { ...plan.ratings, [key]: cur } });
   };
   const setLater = (p: 0 | 1) => { const l: [number, number] = [...plan.later]; l[p] = (l[p] + 1) % 6; setPlan({ ...plan, later: l }); };
-  const setMap = (field: "now" | "budgets", key: string, s: string) => {
-    const v = numIn(s), next = { ...plan[field] };
+  const setBudget = (key: string, v: number | null) => {
+    const next = { ...plan.budgets };
     if (v == null) delete next[key]; else next[key] = Math.max(0, v);
-    setPlan({ ...plan, [field]: next });
+    setPlan({ ...plan, budgets: next });
   };
+  const other = m.benchmarks, rowFor = (key: string) => other?.rows.find((x) => x.key === key);
+  const marksFor = (spent: number, x: NonNullable<MoneyFile["benchmarks"]>["rows"][number] | undefined): Mark[] => [{ key: "mine", label: "Your year", value: spent },
+    ...(x && other ? [{ key: "size" as const, label: other.size_label, value: x.size }, { key: "top" as const, label: other.top_label, value: x.top }] : [])];
+  // what runs the house is a need, not a budget: shown beside the same published figures
+  const running = (other?.rows ?? []).filter((x) => !x.key).map((x) => ({ x, mine: sumOf((m.savings_review?.composition?.rows ?? []).filter((r) => r.s === x.name).map((r) => r.a)) })).filter((r) => r.mine > 0);
   const gaps = lines.map((l, k) => [l.name, r.solo[1][k] - r.solo[0][k]] as [string, number])
     .concat([["Saved for later", r.solo[1][n] - r.solo[0][n]]])
     .filter((g) => Math.abs(g[1]) >= 500).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3);
@@ -143,18 +149,27 @@ function Balance({ m, plan, setPlan, go }: P) {
     </div>
     {gaps.length ? <><h2>Where you differ</h2><div className="card">{gaps.map(([nm, g]) => <div className="mp-line" key={nm}>{lines.some((l) => l.name === nm) ? <button className="lnk mp-nm" onClick={() => toCat(nm)} aria-label={`${nm}: open its spending`}>{nm}</button> : <span>{nm}</span>}<span>{g > 0 ? B : A} +{fmtK(Math.abs(g))}</span></div>)}</div></>
       : <p className="note">Your ratings match, so there is nothing to settle yet.</p>}
-    <h2>Budgets per year (type over any)</h2>
+    <h2>Budgets<small>slide to set</small></h2>
     <div className="card">
-      <div className="mp-bt mp-head"><span /><span>Spent now</span><span>Budget</span></div>
-      {lines.map((l, k) => <div className="mp-bt" key={l.key}>
-        <span><button className="lnk mp-nm" onClick={() => toCat(l.name)} aria-label={`${l.name}: open its spending`}>{l.name}</button><small className="meta"> {fmtK(b[k] / 12)} a month</small></span>
-        <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} spent now per year`} placeholder={String(Math.round(l.n12))} value={plan.now[l.key] ?? ""} onChange={(e) => setMap("now", l.key, e.target.value)} />
-        <input className="ans" type="number" inputMode="numeric" aria-label={`${l.name} budget per year`} placeholder={String(Math.round(r.mid[k] / 100) * 100)} value={plan.budgets[l.key] ?? ""} onChange={(e) => setMap("budgets", l.key, e.target.value)} />
+      {lines.map((l, k) => <div className="bud-row" key={l.key}>
+        <div className="mo-split"><button className="lnk mp-nm" onClick={() => toCat(l.name)} aria-label={`${l.name}: open its spending`}>{l.name}</button>
+          {plan.budgets[l.key] != null && <button className="lnk" onClick={() => setBudget(l.key, null)}>Use suggested {fmtK(Math.round(r.mid[k] / 100) * 100)}</button>}</div>
+        <BudgetSlider label={l.name} value={b[k]} marks={marksFor(l.n12, rowFor(l.key))} onSet={(v) => setBudget(l.key, v)} />
       </div>)}
-      <div className="mp-bt"><span>Never save less than, % of total pay</span><span />
-        <input className="ans" type="number" inputMode="numeric" aria-label="Minimum savings rate, percent" value={plan.min_save} onChange={(e) => setPlan({ ...plan, min_save: Math.max(0, Math.min(90, numIn(e.target.value) ?? 0)) })} /></div>
+      <div className="bud-row">
+        <div className="mo-split"><span>Never save less than</span><span className="mp-ctl">
+          <button aria-label="Lower the least to save" onClick={() => setPlan({ ...plan, min_save: Math.max(0, plan.min_save - 5) })}>−</button>
+          <b>{plan.min_save}%</b>
+          <button aria-label="Raise the least to save" onClick={() => setPlan({ ...plan, min_save: Math.min(90, plan.min_save + 5) })}>+</button></span></div>
+      </div>
     </div>
-    <p className="note">A grey budget is the fair middle. A number you type replaces it.</p>
+    <p className="note">A budget you have not moved is the suggested one: the fair middle of your two ratings.</p>
+    {running.length > 0 && other && <><h2>Running the home<small>for comparison</small></h2>
+      <div className="card">{running.map(({ x, mine }) => <div className="bud-row" key={x.name}>
+        <button className="lnk mp-nm" onClick={() => toCat(x.name)} aria-label={`${x.name}: open its spending`}>{x.name}</button>
+        <div className="bud-key">{marksFor(mine, x).map((k) => <span key={k.key}><i className={`bud-mark ${k.key}`} />{k.label} <b>{fmtK(k.value)}</b></span>)}</div>
+      </div>)}</div></>}
+    {other && <p className="note">Other households: {other.source}. Averages, not targets, and most live somewhere cheaper.</p>}
     <div className="card">
       <button className="mp-switch" role="switch" aria-checked={plan.lens} onClick={() => setPlan({ ...plan, lens: !plan.lens })}>
         <span className="mp-chk">{plan.lens ? "✓" : ""}</span><span><b>Long-term habit lens</b><br /><small className="meta">Health and memories count a bit more, habits a bit less</small></span></button>
@@ -300,7 +315,7 @@ function Tax({ m, plan, setPlan, go, send, can, canTick }: P) {
 const LAST = "bm-money-plan-view";
 const lastView = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
 
-export default function MoneyPlan(props: P & { initial?: string; sendDoc: DocSender; links?: Money["links"] }) {
+export default function MoneyPlan(props: P & { initial?: string; sendDoc: DocSender; links?: Money["links"]; desk: MoneyFile; takesIncome: boolean }) {
   const [view, setView] = useState<PlanView>(() => planView(props.initial, lastView()));
   const [year, setYear] = useState(() => defaultPlanYear(props.m)), [w, setW] = useState(NO_WHATIF);
   const planned = planFor(props.m, year);
@@ -316,6 +331,7 @@ export default function MoneyPlan(props: P & { initial?: string; sendDoc: DocSen
     </>}
     {view === "proj" && (!props.links || !props.send ? <div className="empty">Projects are not available yet.</div>
       : <MoneyProjectsTab links={props.links} plans={props.m.project_plans ?? []} send={props.send} can={props.can ?? false} />)}
+    {view === "inc" && <MoneyIncome desk={props.desk} plan={props.plan} setPlan={props.setPlan} takes={props.takesIncome} />}
     {view === "bal" && <><Spend {...props} m={planned} all={props.m} /><Balance {...props} m={planned} /></>}
   </div>;
 }

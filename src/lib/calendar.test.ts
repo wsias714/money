@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calendar, gridDays, level, paydays } from "./calendar.ts";
+import { dueDay } from "./nextUp.ts";
 import type { MoneyFile } from "./moneyTypes.ts";
 
 // every figure and name here is made up
@@ -19,13 +20,18 @@ test("pay every two weeks is carried forward, a bonus does not set the amount, a
   assert.deepEqual(paydays(m, "2026-12-24", "2027-01-08").map((p) => p.date), ["2027-01-08"]);
 });
 
-test("a monthly bill repeats inside the window, a weekly one each week, a month-only payment waits below", () => {
+test("a monthly bill repeats inside the window, a weekly one each week, a month-only payment sits on the 15th", () => {
   const m = file({ recurring: [bill("Rent", "2026-12-28"), bill("Cleaner", "2027-01-22", "weekly")],
     project_plans: [{ id: "p", name: "Deck", status: "active", lines: [{ label: "balance", date: "2027-01", amount: 9, remaining: 9, in: false }, { label: "refund", date: "2027-01-05", amount: 4, remaining: 4, in: true }] }] });
   const c = calendar(m, "2026-12-27");
-  assert.deepEqual([...c.byDay.keys()].sort(), ["2026-12-28", "2027-01-05", "2027-01-22", "2027-01-28", "2027-01-29"]);
-  assert.deepEqual(c.sometime.map((s) => [s.month, s.items.length]), [["2027-01", 1]]);
-  assert.deepEqual([c.out, c.in], [400, 4]);
+  assert.deepEqual([...c.byDay.keys()].sort(), ["2026-12-28", "2027-01-05", "2027-01-15", "2027-01-22", "2027-01-28", "2027-01-29"]);
+  assert.deepEqual(c.byDay.get("2027-01-15")!.map((x) => [x.undated, x.open]), [[true, { k: "plan", id: "p" }]]);
+  assert.deepEqual([c.out, c.in], [409, 4]);
+});
+
+test("past the 15th, a payment with no day sits a week ahead", () => {
+  assert.deepEqual(["2027-01-14", "2027-01-15", "2027-01-16", "2027-02-03"].map((today) => dueDay("2027-01", today)), ["2027-01-15", "2027-01-15", "2027-01-23", "2027-02-10"]);
+  assert.equal(dueDay("2027-01-02", "2027-01-20"), "2027-01-02");
 });
 
 test("a to-do and the plan line that pays it are one item, on the earlier date", () => {
@@ -38,5 +44,5 @@ test("a to-do due after the calendar ends does not take its payment off it", () 
   const m = file({ data_through: "2026-12-26", tax: { priorities: { year: 2026, as_of: "2026-12-26", rows: [{ id: "t", account: "Kid savings accounts", state: "later", due: "2027-04-15", move: 100 }] } },
     project_plans: [{ id: "p", name: "Kid savings accounts top-up", status: "active", lines: [{ label: "Send it", date: "2027-01", amount: 100, remaining: 100, in: false, keep: true }] }] });
   const c = calendar(m, "2026-12-27");
-  assert.deepEqual([c.byDay.size, c.sometime.map((s) => s.items.map((x) => x.kind))], [0, [["project"]]]);
+  assert.deepEqual([...c.byDay].map(([d, l]) => [d, l.map((x) => x.kind)]), [["2027-01-15", ["project"]]]);
 });

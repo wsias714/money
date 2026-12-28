@@ -97,6 +97,7 @@ export function describe(p: Payload, name: (txn: string) => string, project: (ke
     case "money_recat": return "undo" in p ? `Undid the category of ${who}` : `${who} is ${p.category}`;
     case "money_link": return "note" in p ? `Note on ${who}` : "label" in p ? `${who} is in ${p.label}` : p.undo ? `${who} is not in ${project(p.target)}` : `${who} is in ${project(p.target)}`;
     case "money_bill": return p.cadence ? `${who} is a ${p.cadence} bill` : `${who} is not a bill`;
+    case "money_bill_stop": return p.stopped ? `${p.name} is cancelled` : `${p.name} is still on`;
     case "money_owed": return !p.what ? `Stopped waiting for money on ${who}` : p.what === "received" ? `${who}: the money arrived` : `${who}: waiting for ${p.what === "insurance" ? "insurance money" : `a ${p.what}`}`;
     case "money_ok": return `${p.merchant} is ${p.normal ? "ordinary" : "flagged again"}`;
     case "money_group": return "delete" in p ? `Deleted the project ${project(p.group)}` : `Renamed a project to ${p.label}`;

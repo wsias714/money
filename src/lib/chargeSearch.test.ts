@@ -30,3 +30,9 @@ test("totals, and knowing when anything is filtered", () => {
   assert.equal(isFiltered({ ...NO_FILTER, flow: "out" }), true);
   assert.equal(asAmount("7-11"), null);
 });
+
+test("transfers are listed only under their own choice", () => {
+  const rows = [{ merchant: "Card payment", category: "Transfer", bucket: "Personal", amount: -5 }, { merchant: "Shop", category: "Groceries", bucket: "Personal", amount: -4 }];
+  assert.deepEqual(filterCharges(rows, NO_FILTER).map((r) => r.merchant), ["Shop"]);
+  assert.deepEqual(filterCharges(rows, { ...NO_FILTER, flow: "xfer" }).map((r) => r.merchant), ["Card payment"]);
+});

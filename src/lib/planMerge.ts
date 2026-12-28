@@ -9,8 +9,8 @@ export const canon = (v: unknown): unknown => (typeof v === "string" ? v.trim().
 export const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 type Fields = Record<string, unknown>;
-const BY_LINE = ["budgets", "now", "ratings", "mix_targets"], OWN = new Set(["version", "updated_at", "plans", "next_id", ...BY_LINE]);
-const WORDS: Record<string, string> = { target: "savings target", min_save: "least to save", budgets: "budgets", now: "spending now", ratings: "ratings", later: "ratings", mix_targets: "investment mix", names: "names" };
+const BY_LINE = ["budgets", "now", "ratings", "mix_targets", "income_adj"], OWN = new Set(["version", "updated_at", "plans", "next_id", ...BY_LINE]);
+const WORDS: Record<string, string> = { target: "savings target", min_save: "least to save", budgets: "budgets", now: "spending now", ratings: "ratings", later: "ratings", mix_targets: "investment mix", names: "names", income_adj: "income figures", gifts: "gifts" };
 
 /** `from`: the saved plan the edit began on. `theirs`: the saved plan now. `sent`: an edit of ours that may be in it already, so what it
     holds of that is not someone else's. `clash`: what was changed in both places; there the phone's value is used. */

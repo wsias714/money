@@ -13,7 +13,7 @@ import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
 import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
 import { monthView } from "./lib/spendView.ts";
-import { fmtFull, fmtK, localDay, monthYear, shortDate } from "./lib/moneyFormat.ts";
+import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { nextUp, type Next } from "./lib/nextUp.ts";
 import { shopName } from "./lib/shopName.ts";
 import { daysLeft, dueWords } from "./lib/deferrals.ts";
@@ -88,7 +88,7 @@ function Where({ m }: { m: MoneyFile }) {
     {sel && (win !== "30" && !sel.parts.length
       ? <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
         <h2>Last {win === "90" ? 3 : 12} full months<small>tap a month for its charges</small></h2>
-        <MonthList windows={fullMonths(m, win === "90" ? 3 : 12) ?? []} names={[sel.name]} />
+        <MonthList windows={fullMonths(m, win === "90" ? 3 : 12) ?? []} names={[sel.name]} total />
       </Sheet>
       : <Sheet title={`${sel.name}, ${fmtFull(sel.value)}`} onClose={() => setOpen(null)}>
         {sel.parts.length > 0
@@ -213,9 +213,9 @@ function NextUp({ m, onGo, send, can }: { m: MoneyFile; onGo: (g: Go) => void; s
   const open = (x: Next) => onGo(x.k === "bill"
     ? (m.spend.charges ?? []).some((c) => c.v === x.vendor) ? { tab: "spending", vendor: x.vendor } : { tab: "spending", bills: true }
     : { tab: "plan", sub: x.k === "plan" ? "out" : "tax" });
-  const when = (x: Next) => x.date.length === 7 ? `${monthYear(x.date)}${x.k === "plan" && x.late ? " · late" : ""}` : `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
+  const when = (x: Next) => `${new Date(`${x.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${shortDate(x.date)} · ${x.k === "plan" && x.undated ? "no day set" : x.k === "plan" && x.late ? "late" : dueWords(x.date, today)}`;
   const row = (x: Next) => <button className="mo-row tap" key={x.key} onClick={() => open(x)}><span className="mo-split">
-    <span className="mo-who"><span className="t mo-wrap">{x.title}</span><span className={`meta${(x.date.length > 7 && daysLeft(x.date, today) <= 7) || (x.k === "plan" && x.late) ? " soon" : ""}`}>{when(x)}</span></span>
+    <span className="mo-who"><span className="t mo-wrap">{x.title}</span><span className={`meta${(!(x.k === "plan" && x.undated) && daysLeft(x.date, today) <= 7) || (x.k === "plan" && x.late) ? " soon" : ""}`}>{when(x)}</span></span>
     {x.amount != null && <span className="mo-num">{fmtFull(x.amount)}</span>}</span></button>;
   return <>
     <h2>Next up</h2>
@@ -276,7 +276,7 @@ export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo, send, can 
   return <>
     <ThisMonth m={m} onGo={onGo} />
     <h2>Coming up<small>five weeks</small></h2>
-    <Calendar m={m} owed={data?.owed} />
+    <Calendar m={m} owed={data?.owed} go={onGo} />
     <NextUp m={m} onGo={onGo} send={send} can={can} />
     <NeedsLook data={data} watch={insights.find((x) => x.tone === "watch")} onGo={onGo} />
     <OwedCard data={data} />

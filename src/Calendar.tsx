@@ -4,6 +4,11 @@ import "./pictures.css";
 import { calendar, level, type CalItem } from "./lib/calendar.ts";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import type { Owed } from "./lib/owed.ts";
+import { Sheet, type Go } from "./Chrome.tsx";
+import BillSheet from "./BillSheet.tsx";
+import ProjectPage from "./ProjectPage.tsx";
+import { projectRows } from "./lib/moneyProjects.ts";
+import { useDesk } from "./useDesk.ts";
 import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
 import { shopName } from "./lib/shopName.ts";
 
@@ -11,17 +16,29 @@ const KIND: Record<CalItem["kind"], string> = { bill: "bill", project: "project"
 const short = (v: number) => (v >= 9950 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);
 const month = (ym: string, style: "long" | "short" = "long") => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-US", { month: style });
 
-function Row({ x }: { x: CalItem }) {
+function Row({ x, open }: { x: CalItem; open: (x: CalItem) => void }) {
   const name = x.kind === "due-in" && !x.name.includes(":") ? shopName(x.name).name : x.name;
-  return <div className="mo-split">
-    <span className="mo-who"><span className="t mo-wrap">{x.kind === "payday" ? `${x.name}, usual` : name}</span><span className="meta">{x.paid ? "paid" : KIND[x.kind]}</span></span>
-    <span className={`mo-num${x.in ? " cal-in" : ""}`}>{x.in ? "+" : ""}{fmtFull(x.amount)}</span>
-  </div>;
+  return <button className="cal-row" onClick={() => open(x)}>
+    <span className="mo-who"><span className="t mo-wrap">{x.kind === "payday" ? `${x.name}, usual` : name}</span><span className="meta">{x.paid ? "paid" : KIND[x.kind]}{x.undated ? " · no day set" : ""}</span></span>
+    <span className={`mo-num${x.in ? " cal-in" : ""}`}>{x.in ? "+" : ""}{fmtFull(x.amount)} ›</span>
+  </button>;
 }
 
-export default function Calendar({ m, owed }: { m: MoneyFile; owed?: Owed[] }) {
+export default function Calendar({ m, owed, go }: { m: MoneyFile; owed?: Owed[]; go?: (g: Go) => void }) {
   const today = localDay(), c = calendar(m, today, owed), [on, setOn] = useState<string | null>(null);
   const picked = on ? c.byDay.get(on) ?? [] : [];
+  const desk = useDesk();
+  const [bill, setBill] = useState<{ name: string; cadence: string } | null>(null), [plan, setPlan] = useState<string | null>(null);
+  const row = plan && desk?.data?.links ? projectRows(desk.data.links, m.project_plans ?? []).find((r) => r.plan?.id === plan) : undefined;
+  const open = (x: CalItem) => {
+    const to = x.open;
+    if (to.k === "bill") setBill(to);
+    else if (to.k === "plan") { if (desk?.data?.links) setPlan(to.id); else go?.({ tab: "plan", sub: "proj" }); }
+    else if (to.k === "owed") {
+      const charge = desk?.find({ d: to.o.date, a: to.o.amount, v: to.o.merchant, i: to.o.id });
+      if (charge) desk!.openCharge(charge); else go?.({ tab: "activity", seg: "all" });
+    } else go?.({ tab: "plan", sub: to.k === "pay" ? "inc" : "tax" });
+  };
   return <div className="card cal">
     <div className="cal-grid">
       {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span className="cal-head" key={i} aria-hidden="true">{d}</span>)}
@@ -37,14 +54,9 @@ export default function Calendar({ m, owed }: { m: MoneyFile; owed?: Owed[] }) {
     <div className="cal-key"><span>Next five weeks: {fmtK(c.out)} dated to go out</span><span><i />money in{c.in ? ` ${fmtK(c.in)}` : ""}</span></div>
     {on && <div className="cal-list">
       <div className="meta">{new Date(`${on}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
-      {picked.length ? picked.map((x, i) => <Row key={`${x.name}-${i}`} x={x} />) : <div className="meta">Nothing due.</div>}
+      {picked.length ? picked.map((x, i) => <Row key={`${x.name}-${i}`} x={x} open={open} />) : <div className="meta">Nothing due.</div>}
     </div>}
-    {c.sometime.map((s) => {
-      const out = s.items.filter((x) => !x.in).reduce((t, x) => t + x.amount, 0);
-      return <details className="cal-some" key={s.month}>
-        <summary><span>Sometime in {month(s.month)}<small className="meta block">no day set yet</small></span><span className="mo-num">{fmtK(out)} ›</span></summary>
-        <div className="cal-list">{s.items.map((x, i) => <Row key={`${x.name}-${i}`} x={x} />)}</div>
-      </details>;
-    })}
+    {bill && <BillSheet m={m} name={bill.name} cadence={bill.cadence} go={go} close={() => setBill(null)} />}
+    {row && desk && <Sheet title={row.name} onClose={() => setPlan(null)}><ProjectPage key={row.key} row={row} send={desk.send} can={desk.can} close={() => setPlan(null)} /></Sheet>}
   </div>;
 }

@@ -8,7 +8,7 @@ export type Next =
   | { k: "todo"; key: string; date: string; title: string; amount: number | null; row: DeferralRow }
   | { k: "tax"; key: string; date: string; title: string; amount: number }
   | { k: "bill"; key: string; date: string; title: string; amount: number; vendor: string }
-  | { k: "plan"; key: string; date: string; title: string; amount: number; late: boolean };
+  | { k: "plan"; key: string; date: string; title: string; amount: number; late: boolean; undated: boolean };
 
 /** How far ahead each kind is shown: a tax job needs more notice than a payment. */
 const AHEAD = { todo: 30, other: 14 };
@@ -19,11 +19,16 @@ const OFTEN = new Set(["weekly", "biweekly", "monthly"]);
 /** A plan line's name without its working notes: what is in brackets, and after the first colon or semicolon. */
 export const shortLabel = (label: string): string => label.replace(/\s*\([^)]*\)?/g, "").split(/[;:](?:\s|$)/)[0].trim() || label;
 
+/** The day a project payment is shown on. One dated only by its month is taken as the 15th; once that has passed it sits a week ahead,
+ *  until a day is set or it is dropped. */
+export function dueDay(date: string, today: string): string {
+  if (date.length !== 7) return date;
+  if (`${date}-15` >= today) return `${date}-15`;
+  return new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function nextUp(m: MoneyFile, today: string): Next[] {
-  // a payment dated only by its month is due any day in it: near from just before the 1st until the month is over
-  const soon = (date: string, days: number) => date.length === 7
-    ? daysLeft(`${date}-01`, today) <= days && date >= today.slice(0, 7)
-    : daysLeft(date, today) >= 0 && daysLeft(date, today) <= days;
+  const soon = (date: string, days: number) => daysLeft(date, today) >= 0 && daysLeft(date, today) <= days;
   const out: Next[] = [];
   for (const r of m.tax?.priorities?.rows ?? []) {
     // a row ticked today stays, so the tick can be taken back; a passed one is kept for a week so it is not missed in silence
@@ -37,12 +42,11 @@ export function nextUp(m: MoneyFile, today: string): Next[] {
   }
   const paidBy = m.tax?.priorities ? matchSteps(m).byLine : new Map<string, DeferralRow[]>();
   for (const p of m.project_plans ?? []) if (p.status === "active") p.lines.forEach((x, i) => {
-    if (x.in || x.remaining <= 0 || !(x.late || soon(x.date, AHEAD.other))) return;
+    const undated = x.date.length === 7, date = dueDay(x.date, today);
+    if (x.in || x.remaining <= 0 || !((x.late && !undated) || soon(date, AHEAD.other))) return;
     const todo = out.find((o) => o.k === "todo" && paidBy.get(lineKey(p, x))?.some((r) => r.id === o.row.id));
     if (todo) { if (x.date.length > 7 && x.date < todo.date) todo.date = x.date; return; }   // one row, with the tick, on the earlier date
-    out.push({ k: "plan", key: `plan-${p.id}-${i}`, date: x.date, title: `${p.name}: ${shortLabel(x.label)}`, amount: x.remaining, late: x.late });
+    out.push({ k: "plan", key: `plan-${p.id}-${i}`, date, title: `${p.name}: ${shortLabel(x.label)}`, amount: x.remaining, late: x.late && !undated, undated });
   });
-  // a month with no day sorts after the dated ones in it
-  const when = (x: Next) => (x.date.length === 7 ? `${x.date}-99` : x.date);
-  return out.sort((a, b) => when(a).localeCompare(when(b)));
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
