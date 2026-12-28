@@ -77,7 +77,7 @@ function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanStat
     <h2>Dated items</h2>
     <div className="card flush">
       {p.lines.map((x, i) => <div className="mo-row" key={i}>
-        <span><span className="t">{x.label}</span><span className="meta"> · {when(x)} · {x.in ? "not certain" : x.state}{range(x)}{x.late ? " · late" : ""}{!x.in && x.state !== "paid" && x.remaining < x.amount ? ` · ${fmtFull(x.amount - x.remaining)} already paid` : ""}{x.in && x.low != null && x.high != null ? ` · could be ${fmtFull(x.low)} to ${fmtFull(x.high)}` : ""}</span></span>
+        <span><span className="t">{x.label}</span><span className="meta"> · {when(x)} · {x.in ? "not certain" : x.done ? "done" : x.state}{range(x)}{x.late ? " · late" : ""}{!x.in && (x.paid ?? (x.state === "paid" ? 0 : x.amount - x.remaining)) > 0 ? ` · ${fmtFull(x.paid ?? x.amount - x.remaining)} paid` : ""}{x.in && x.low != null && x.high != null ? ` · could be ${fmtFull(x.low)} to ${fmtFull(x.high)}` : ""}</span></span>
         <span className="mo-num">{x.in ? "+" : "−"}{fmtFull(x.amount)}</span></div>)}
     </div>
     <p className="note">{p.updated_at ? `Updated ${shortDate(p.updated_at)}. ` : ""}</p>

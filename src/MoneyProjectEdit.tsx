@@ -6,6 +6,7 @@ import { moneyProjectName, moneyProjectPlan, type PlanLineEdit } from "./lib/inb
 import { rememberPlanStatus } from "./usePendingPlans.ts";
 import { editProblem, joinDate, lineEdits } from "./lib/moneyPlanEdit.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
+import { fmtFull } from "./lib/moneyFormat.ts";
 
 type Row = { n?: number; label: string; date: string; amount: string; low: string; high: string; state: string; in?: boolean };
 
@@ -19,6 +20,8 @@ export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPl
   const [rows, setRows] = useState<Row[]>(first);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  // a finished payment is left as it is here (its charge is set on the project page); it stays in `rows` so saving keeps it
+  const isDone = (n: number | undefined) => n != null && !!p.lines.find((x) => x.n === n)?.done;
   const save = async () => {
     const renamed = name.trim() !== p.name;
     if (!name.trim()) { setErr("The project needs a name."); return; }
@@ -41,7 +44,8 @@ export default function MoneyProjectEdit({ p, send, can, close }: { p: ProjectPl
       <select value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="idea">Idea (shown, not counted)</option><option value="active">Active (counted)</option><option value="done">Done</option><option value="dropped">Dropped</option>
       </select></label>
-    {rows.map((r, i) => <div className="card mp-edit" key={r.n ?? `new-${i}`}>
+    {rows.map((r, i) => isDone(r.n) ? <div className="card" key={r.n}><div className="t">{r.label}</div><div className="meta">Done · {fmtFull(p.lines.find((x) => x.n === r.n)?.paid ?? 0)} paid</div></div>
+      : <div className="card mp-edit" key={r.n ?? `new-${i}`}>
       {r.n == null
         ? <input aria-label="Payment name" placeholder="Payment name" value={r.label} maxLength={60} onChange={(e) => set(i, { label: e.target.value })} />
         : <div className="t">{r.label}{r.in ? " (money in)" : ""}</div>}

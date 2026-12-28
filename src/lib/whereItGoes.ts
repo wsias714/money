@@ -109,7 +109,7 @@ export function whereItGoes(m: MoneyFile, plan: PlanState, key = "now"): WhereIt
     const i = lineIndex(m, x), at = i == null ? null : i + 1, steps = byLine.get(lineKey(p, x)) ?? [];
     const item = (amount: number): GoItem => ({ key: lineKey(p, x), kind: x.keep ? "account" : "plan", label: steps.length ? steps.map((r) => r.account).join(" and ") : x.keep ? x.label : p.name,
       amount, at: at ?? 0, month: month(at ?? 0), steps, parts: x.keep ? [] : [{ label: x.label, month: month(at ?? 0), amount }] });
-    if (!x.in && x.remaining <= 0 && steps.length && pick.at === 0) paid.push(item(x.amount));
+    if (!x.in && x.remaining <= 0 && steps.length && pick.at === 0) paid.push(item(x.paid ?? x.amount));
     if (at == null || at < pick.at || at >= end || x.remaining <= 0) continue;
     if (x.in) expected += x.remaining; else all.push(item(x.remaining));
   }

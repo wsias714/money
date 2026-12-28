@@ -14,6 +14,11 @@ export interface Draft { base: number; state: PlanState; from?: PlanState }
 /** sig: the exact plan that was sent, to tell it from edits made since. */
 export interface SentMark { base: number; at: number; sig?: string }
 
+/** Plan fields the desk retired on 12-09. It refuses a plan carrying one every time, and a draft held since before then still does. */
+const RETIRED = ["tax_dcap", "tax_ncpt_defer"];
+const retired = (state: object): boolean => RETIRED.some((k) => k in state);
+const current = (state: PlanState): PlanState => Object.fromEntries(Object.entries(state).filter(([k]) => !RETIRED.includes(k))) as unknown as PlanState;
+
 /** Does the saved plan hold what was sent? Only the keys that were sent count: the desk sets the version and date and fills in defaults. */
 function holds(plan: PlanState, sig: string): boolean {
   let sent: Record<string, unknown>;
@@ -29,7 +34,9 @@ export function sendStatus(sent: SentMark | null, file: MoneyFile | null): "none
   if (!sent || !file) return "none";
   if (file.plan.version === sent.base + 1 && sent.sig && !holds(file.plan, sent.sig)) return "refused";
   if (file.plan.version > sent.base) return "applied";
-  return hadItsChance(file.built_at, sent.at) ? "refused" : "waiting";
+  if (!hadItsChance(file.built_at, sent.at)) return "waiting";
+  const was = parse(sent.sig);
+  return was && retired(was) ? "none" : "refused";      // refused only for a retired field: send it again without
 }
 
 export type SendStep =
@@ -58,7 +65,7 @@ export function nextSendStep(draft: Draft | null, mark: SentMark | null, file: M
   if (st === "refused" && !force) return { action: "refused" };
   const { draft: next, clash } = rebase(draft, file.plan, st === "refused" ? null : mark);
   if (clash.length && !force) return { action: "clash", what: clash };
-  return { action: "send", draft: next, clearMark: st === "applied" || st === "refused" };
+  return { action: "send", draft: { ...next, state: current(next.state) }, clearMark: st === "applied" || st === "refused" };
 }
 
 /** The sent edit has landed: the draft is done if it is exactly what was sent, otherwise newer edits are waiting to go. */

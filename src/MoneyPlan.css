@@ -71,6 +71,8 @@ button.mp-cal.tap:first-child { border-top: 0; }
 .mp-pay-row small { display: block; color: var(--muted); font-size: 9px; }
 .mp-three.mp-when { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
 .mp-when > label:first-child { grid-column: 1 / -1; }
+/* iPhone gives a month box a width of its own, which ran over the next field */
+.mp-edit input[type="month"] { min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
 .mp-when > button { grid-column: 1 / -1; justify-self: end; }
 .money-app .mp-edit select, .money-app .mp-field select { display: block; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 .tax-qhead, .tax-qrow { display: grid; grid-template-columns: .8fr 1fr 1fr 1.15fr; gap: .35rem; align-items: center; }
@@ -186,3 +188,8 @@ button.mp-open { display: block; background: none; border: 0; padding: 0; color:
 .bud-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
 .bud-key > span { white-space: nowrap; }
 .bud-key .bud-mark { margin-right: 4px; }
+/* what a tapped payment opens, inside its card */
+.pp-open { padding: 4px 14px 14px; font-size: 14px; display: grid; gap: 8px; }
+.pp-open.row { grid-template-columns: 1fr auto; align-items: center; }
+.pp-open .row { margin: 0; align-items: center; flex-wrap: wrap; }
+.pp-open .mo-row { padding-left: 0; padding-right: 0; }

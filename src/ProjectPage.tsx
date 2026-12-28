@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChargeLine } from "./SpendDrill.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
+import PlanPayments from "./PlanPayments.tsx";
 import { ProjectRing } from "./ProjectViews.tsx";
 import { useSent, type Sender } from "./Answer.tsx";
 import { moneyGroupDelete, moneyGroupRename, moneyProjectPlan } from "./lib/inbox.ts";
@@ -9,9 +10,7 @@ import { isPlanned, projectBudget, type ProjectRow } from "./lib/moneyProjects.t
 import { lineEdits } from "./lib/moneyPlanEdit.ts";
 import { rememberPlanStatus } from "./usePendingPlans.ts";
 import type { ProjectPlan } from "./lib/moneyTypes.ts";
-import { fmtFull, monthYear, shortDate } from "./lib/moneyFormat.ts";
-
-const when = (d: string) => (d.length > 7 ? shortDate(d) : monthYear(d));
+import { fmtFull } from "./lib/moneyFormat.ts";
 
 /** Rename or delete a group made on the phone that has no plan (a plan is renamed with its plan). Delete asks twice. */
 function GroupTools({ row, send, can, close }: { row: ProjectRow; send: Sender; can: boolean; close: () => void }) {
@@ -55,6 +54,10 @@ export default function ProjectPage({ row, send, can, close }: { row: ProjectRow
   // a finished plan reads as a tag: what was spent, no budget ring
   const plan = row.plan, b = plan?.status === "done" ? null : projectBudget(row);
   if (edit && plan) return <MoneyProjectEdit key={plan.token} p={plan} send={send} can={can} close={() => setEdit(false)} />;
+  const live = !!plan && plan.status !== "done";
+  // the payments above already name every tagged charge: don't list them twice
+  const named = live ? plan.lines.reduce((s, x) => s + (x.by?.length ?? 0), 0) + (plan.other?.length ?? 0) : 0;
+  const listed = live && row.n > 0 && named >= row.n;
   return <>
     {b ? <div className="card">
       <ProjectRing paid={b.paid} planned={b.planned} budget={b.budget} />
@@ -65,11 +68,11 @@ export default function ProjectPage({ row, send, can, close }: { row: ProjectRow
       {b.extra > 0 && <div className="mo-split"><span>Tagged, not counted in the plan</span><span className="mo-num">{fmtFull(b.extra)}</span></div>}
       {row.toCome > 0 && <div className="mo-split"><span>Expected back</span><span className="mo-num">{fmtFull(row.toCome)}</span></div>}
     </div> : <div className="card"><div className="mo-split"><span>Spent so far</span><b className="mo-num">{fmtFull(row.spent)}</b></div></div>}
-    {b?.next && <><h2>Next payment</h2><div className="card"><div className="mo-split"><span className="mo-who"><span className="t">{b.next.label}</span><span className={`meta${b.next.late ? " soon" : ""}`}>{when(b.next.date)}{b.next.late ? " · late" : ""}</span></span><b className="mo-num">{fmtFull(b.next.amount)}</b></div></div></>}
-    <h2>Charges<small>{row.n}</small></h2>
+    {live && <PlanPayments plan={plan} send={send} can={can} />}
+    {!listed && <><h2>{live ? "Tagged charges" : "Charges"}<small>{row.n}</small></h2>
     <div className="card flush">{row.charges.length ? row.charges.map((c, i) => <ChargeLine key={`${c.date}-${i}`} c={{ d: c.date, a: c.amount ?? 0, v: c.merchant }} />)
       : <div className="meta p">No charges tagged yet. Open a charge and tap this project.</div>}
-      {row.n > row.charges.length && <div className="meta p">Showing the newest {row.charges.length} of {row.n}.</div>}</div>
+      {row.n > row.charges.length && <div className="meta p">Showing the newest {row.charges.length} of {row.n}.</div>}</div></>}
     {plan ? plan.token && <><button className="btn" onClick={() => setEdit(true)}>Edit name and payments</button>
         {isPlanned(row) && <KeepAsTag plan={plan} send={send} can={can} />}</>
       : row.own && !row.key.startsWith("new:") && <GroupTools key={row.name} row={row} send={send} can={can} close={close} />}

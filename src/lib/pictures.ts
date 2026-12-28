@@ -36,7 +36,7 @@ export function timeline(plans: ProjectPlan[], today: string): { months: string[
       const show = x.late && x.remaining > 0 && month < now ? now : month;
       if (show < first || show > last) continue;
       const d = by.get(show) ?? { month: show, paid: 0, due: 0, late: false };
-      d.paid += Math.max(0, x.amount - x.remaining); d.due += Math.max(0, x.remaining); d.late ||= x.late && x.remaining > 0;
+      d.paid += x.paid ?? Math.max(0, x.amount - x.remaining); d.due += Math.max(0, x.remaining); d.late ||= x.late && x.remaining > 0;
       by.set(show, d);
     }
     return { id: p.id, name: p.name, dots: [...by.values()].sort((a, b) => a.month.localeCompare(b.month)) };

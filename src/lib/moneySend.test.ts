@@ -66,3 +66,13 @@ test("the desk's own tidying (key order, spaces, defaults, version and date) sti
   assert.equal(sendStatus({ base: 4, at: NOW, sig: JSON.stringify(sent) }, file(5, saved)), "applied");
   assert.equal(sendStatus({ base: 4, at: NOW, sig: JSON.stringify(sent) }, file(6, { target: 1 })), "applied");   // two versions on: ours may be the one between
 });
+
+test("a plan held since before the desk retired a field is sent again without it", () => {
+  const old = { ...state(25), tax_dcap: 0, tax_ncpt_defer: 1 };
+  const late = file(4, state(20), 60 * 60_000);
+  const mark = { base: 4, at: 0, sig: JSON.stringify(old) };
+  assert.equal(sendStatus(mark, late), "none");
+  const s = nextSendStep({ base: 4, state: old }, mark, late, false);
+  assert.equal(s.action, "send");
+  assert.equal(s.action === "send" && JSON.stringify(s.draft.state).includes("tax_dcap"), false);
+});

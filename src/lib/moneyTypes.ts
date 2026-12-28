@@ -13,7 +13,7 @@ export interface MonthRow { month: string; gross: number; wages: number; ncpt: n
 /** A vendor's spending: 12-month total and 3-month monthly average; `series` (overall list only) is the 12 full months, oldest first. Totals only, never the charges. */
 export interface VendorTotal { name: string; n12: number; n3: number; series?: number[] }
 /** One charge behind the totals: date, amount (positive = money out), cleaned vendor name, spending-line key ("needs" = not one of the ten lines). Newest first. */
-export interface Charge { s?: string; d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string; r?: number; rd?: string }   // r, rd: how much of it was refunded and when (a is what is left); a below 0 is a credit with no charge; i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
+export interface Charge { s?: string; d: string; a: number; v: string; k: string; i?: string; b?: string; c?: string; m?: string; r?: number; rd?: string; w?: string }   // w: who a Zelle payment went to; r, rd: how much of it was refunded and when (a is what is left); a below 0 is a credit with no charge; i: the row's opaque id, b: bucket, c: ledger category, m: what an Amazon order was (absent in an older file)
 export interface SpendLine {
   merchants?: VendorTotal[];   // this line's top vendors, largest first (absent in an older file)
   series?: number[];      // the 12 full months, oldest first (absent in an older file)
@@ -146,9 +146,13 @@ export interface PayGrowthYear { year: number; salary: number; bonus: number; lt
 // Project money plans (the desk's files, view only here). Bench works out `remaining` and `late`; the app only adds.
 export interface ProjectLine { n?: number; label: string; date: string; amount: number; in: boolean; state: "estimate" | "quoted" | "paid";
   low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean;
+  done?: boolean; paid?: number; by?: PlanCharge[];   // added 12-28: finished, what has been paid on it, and the charges that did
   keep?: boolean }   // 12-24: a transfer into an account of the household's own (IRA, a child's account): out of cash, not spent
+/** A bank charge counted on a plan. `auto`: the desk matched it by amount or name; otherwise it was said on the phone. */
+export interface PlanCharge { i: string; d: string; v: string; a: number; auto?: boolean }
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
   spend_key?: string;   // the group or project whose tagged charges count against this plan
+  other?: PlanCharge[]; extra?: number;   // tagged to the project but no planned payment; `extra` is what no contingency absorbed
   paid: number; received: number; unscheduled: number; updated_at: string; token?: string; sent?: boolean /* set here, never by the desk: a status sent from this phone and not in the file yet */; estimate?: { low?: number; likely?: number; high?: number }; lines: ProjectLine[] }
 
 export interface SheetRule { category: string; match?: string; from?: string; bank?: string; min?: string; max?: string; sign?: string }

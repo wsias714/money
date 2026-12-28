@@ -12,6 +12,7 @@ export type Payload =
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
   | { v: 1; id: string; kind: "money_bill"; created: string; txn: string; cadence: BillCadence | "" }   // "" takes the mark off
   | { v: 1; id: string; kind: "money_bill_stop"; created: string; name: string; amount: number; stopped: boolean }   // a bill said to be cancelled, or not
+  | { v: 1; id: string; kind: "money_plan_paid"; created: string; plan: string; line: number | null; label?: string; txn?: string; done: boolean }   // which charge paid which payment
   | { v: 1; id: string; kind: "money_owed"; created: string; txn: string; what: "refund" | "reimbursement" | "insurance" | "received" | ""; amount?: number; by?: string }
   | { v: 1; id: string; kind: "money_ok"; created: string; merchant: string; normal: boolean }
   | { v: 1; id: string; kind: "money_link"; created: string; txn: string; target: string; undo: boolean }
@@ -52,6 +53,10 @@ export const moneyBill = (txn: string, cadence: BillCadence | "", now = new Date
 /** Say a repeating bill is cancelled, so the desk stops expecting it, or that it is still on. */
 export const moneyBillStop = (name: string, amount: number, stopped: boolean, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_bill_stop", name: name.slice(0, 60), amount, stopped });
+
+/** Which charge paid which planned payment. With a line: the charge (if any) is its, `done` when that is all of it. With no line: the charge is no planned payment. */
+export const moneyPlanPaid = (plan: string, line: { n: number; label: string } | null, txn: string | undefined, done: boolean, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_plan_paid", plan, line: line?.n ?? null, ...(line ? { label: line.label } : {}), ...(txn ? { txn } : {}), done });
 
 /** Wait for money back on a charge (with amount and date), close it by hand ("received"), or stop waiting (""). */
 export const moneyOwed = (txn: string, what: "refund" | "reimbursement" | "insurance" | "received" | "", amount?: number, by?: string, now = new Date(), id = uuid()): Payload =>
