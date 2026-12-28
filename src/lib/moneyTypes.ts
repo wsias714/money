@@ -148,8 +148,8 @@ export interface ProjectLine { n?: number; label: string; date: string; amount: 
   low?: number; high?: number; earliest?: string; latest?: string; remaining: number; late: boolean;
   done?: boolean; paid?: number; by?: PlanCharge[];   // added 12-28: finished, what has been paid on it, and the charges that did
   keep?: boolean }   // 12-24: a transfer into an account of the household's own (IRA, a child's account): out of cash, not spent
-/** A bank charge counted on a plan. `auto`: the desk matched it by amount or name; otherwise it was said on the phone. */
-export interface PlanCharge { i: string; d: string; v: string; a: number; auto?: boolean }
+/** A bank charge counted on a plan. `auto`: the desk matched it by amount or name; `haiku`: the desk's daily pass marked it; otherwise it was said on the phone. */
+export interface PlanCharge { i: string; d: string; v: string; a: number; auto?: boolean; haiku?: boolean }
 export interface ProjectPlan { id: string; project: string; name: string; class: "home" | "travel" | "awt" | "other"; status: "idea" | "active" | "done" | "dropped";
   spend_key?: string;   // the group or project whose tagged charges count against this plan
   other?: PlanCharge[]; extra?: number;   // tagged to the project but no planned payment; `extra` is what no contingency absorbed

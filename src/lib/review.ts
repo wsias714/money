@@ -79,5 +79,7 @@ export function reviewWhy(items: Today[]): string {
     parts.push(x >= 1.5 ? `${x.toFixed(1)}x its usual ${usd(t.usual!)}` : `usually ${usd(t.usual!)}`);
   }
   if (items.some((x) => x.kind === "duplicate")) parts.push("same amount twice within 3 days");
+  const looks = items.find((x) => x.looks)?.looks;
+  if (looks) parts.push(`looks like ${looks}`);
   return parts.join(", ");
 }

@@ -15,6 +15,9 @@ type Act = (line: ProjectLine | null, txn: string | undefined, done: boolean) =>
 /** Who a charge paid, as the charge lists name it. */
 const who = (c: PlanCharge) => { const s = shopName(c.v); return s.via ? `${s.name} · via ${s.via}` : s.name; };
 
+/** How a charge came to be on a payment, when nobody said so on the phone. */
+const how = (c: PlanCharge) => (c.haiku ? " · matched by Haiku" : c.auto ? " · matched by the desk" : "");
+
 const Row = ({ title, meta, amount, open, onClick }: { title: string; meta: string; amount: number; open?: boolean; onClick?: () => void }) => {
   const body = <span className="mo-split"><span className="mo-who"><span className="t">{title}</span><span className="meta">{meta}</span></span><b className="mo-num">{fmtFull(amount)}{onClick ? (open ? " ⌄" : " ›") : ""}</b></span>;
   return onClick ? <button type="button" className="mo-row tap" aria-expanded={open} onClick={onClick}>{body}</button> : <div className="mo-row">{body}</div>;
@@ -60,7 +63,7 @@ export default function PlanPayments({ plan, send, can }: { plan: ProjectPlan; s
         <Row title={x.label} amount={x.remaining} open={open === id} onClick={tap(id)}
           meta={`${when(x.date)}${x.late ? " · late" : ""}${paid > 0 ? ` · ${fmtFull(paid)} paid so far` : ""}${x.remaining <= 0 && x.high ? ` · only if needed, up to ${fmtFull(x.high)}` : ""}`} />
         {waiting(key(id)) ? SENT : open === id && <>
-          {(x.by ?? []).map((c) => <div className="pp-open row" key={c.i}><span>{who(c)} · {shortDate(c.d)} · {fmtFull(c.a)}</span><button type="button" onClick={() => act(id)(null, c.i, false)}>Not this one</button></div>)}
+          {(x.by ?? []).map((c) => <div className="pp-open row" key={c.i}><span>{who(c)} · {shortDate(c.d)} · {fmtFull(c.a)}{how(c)}</span><button type="button" onClick={() => act(id)(null, c.i, false)}>Not this one</button></div>)}
           <Pick plan={plan} line={x} act={act(id)} /></>}
       </div>; })}
     </div></>}
@@ -70,7 +73,7 @@ export default function PlanPayments({ plan, send, can }: { plan: ProjectPlan; s
           meta={by.length ? by.map((c) => `${who(c)}, ${shortDate(c.d)}`).join(" · ") : "no charge attached"} />
         {waiting(key(id)) ? SENT : open === id && <div className="pp-open">
           {x.amount !== (x.paid ?? x.amount) && <div>Planned {fmtFull(x.amount)}.</div>}
-          {by.map((c) => <div className="row" key={c.i}><span>{who(c)} · {fmtFull(c.a)}{c.auto ? " · matched by the desk" : ""}</span><button type="button" onClick={() => act(id)(null, c.i, false)}>Not this one</button></div>)}
+          {by.map((c) => <div className="row" key={c.i}><span>{who(c)} · {fmtFull(c.a)}{how(c)}</span><button type="button" onClick={() => act(id)(null, c.i, false)}>Not this one</button></div>)}
           <div className="row"><button type="button" onClick={() => act(id)(x, undefined, false)}>Not finished yet</button></div>
         </div>}
       </div>; })}

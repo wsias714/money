@@ -4,7 +4,7 @@ import type { Owed } from "./owed.ts";
 
 export interface Money {
   available: boolean; data_through?: string; file_problem?: string;
-  today?: { kind: string; label: string; date: string; merchant: string; amount: number | null; bucket: string; category?: string; sub_category?: string; usual: number | null; first_seen: string; id?: string }[];
+  today?: { kind: string; label: string; date: string; merchant: string; amount: number | null; bucket: string; category?: string; sub_category?: string; usual: number | null; first_seen: string; id?: string; looks?: string /* the category the daily pass thinks fits, where it differs */ }[];
   /** Row ids Wade marked as a bill, with how often it repeats. */
   bill_flags?: Record<string, string>;
   /** Money owed back on a charge; absent until the desk can track it. */
