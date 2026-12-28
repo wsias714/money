@@ -108,26 +108,29 @@ function MonthSheet({ r, regular, m, open, onClose }: { r: MonthRow; regular: nu
   </Sheet>;
 }
 
-/** Which view and month were showing, for coming back to them. */
+type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
+/** Which view and month were showing, for a page opened over them from elsewhere. */
 const kept: { view: "month" | "year" | "bills"; at: number } = { view: "month", at: -1 };
+/** The same with the pages open on top and where each was scrolled, for coming Back from another tab. */
+export type SpendSpot = typeof kept & { stack: Drill[]; base: number; scrolls: number[] };
 
 /** Spending: where the top line goes, short vs long term, a horizon chart and category lines with their layers. */
-export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, bills, keep, from, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; bills?: boolean; keep?: boolean; from?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
+export function MoneySpending({ m, recent = [], focusCat, focusVendor, focusFlow, focusMonth, bills, spot, onSpot, from, go, data, send, can }: { m: MoneyFile; recent?: NonNullable<Money["recent"]>; focusCat?: string; focusVendor?: string; focusFlow?: "flow" | "invest" | "rate"; focusMonth?: string; bills?: boolean; spot?: SpendSpot; onSpot?: (s: SpendSpot) => void; from?: string; go?: (g: Go) => void; data?: Money; send?: Sender; can?: boolean }) {
   const [per, setPer] = useState<Per>("3m");
   const [unit, setUnit] = useState<Unit>("month");
   const [month, setMonth] = useState<MonthRow | null>(null);
   const [capital, setCapital] = useState(false);
   // Category and vendor pages replace the screen (a normal scrolling page) and stack: category > vendor > another category.
   // Each one is a browser-history step, so the phone's back swipe and the Back button both step out one level.
-  type Drill = { k: "cat" | "vendor" | "charge" | "flow" | "invest" | "rate"; name: string; month?: string; charge?: Charge };
-  const [stack, setStack] = useState<Drill[]>(focusFlow === "rate" ? [{ k: "rate", name: "Savings rate" }] : focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []);
-  const scrolls = useRef<number[]>([]);
-  const back = keep || !!(focusCat || focusVendor || focusFlow);   // Back, or a page opened over it: the view underneath stays
-  const [view, setView] = useState<"month" | "year" | "bills">(bills ? "bills" : back ? kept.view : "month"), [at, setAt] = useState(() => (back && kept.at >= 0 ? kept.at : Math.max(0, spendMonths(m).length - 1)));
+  const [stack, setStack] = useState<Drill[]>(spot?.stack ?? (focusFlow === "rate" ? [{ k: "rate", name: "Savings rate" }] : focusFlow === "invest" ? [{ k: "invest", name: "Investment income" }] : focusFlow ? [{ k: "flow", name: "Income and outflows", month: focusMonth }] : focusVendor ? [{ k: "vendor", name: focusVendor }] : focusCat ? [{ k: "cat", name: focusCat }] : []));
+  const scrolls = useRef<number[]>([...(spot?.scrolls ?? [])]);
+  const back = !!(focusCat || focusVendor || focusFlow);   // a page opened over it: the view underneath stays
+  const [view, setView] = useState<"month" | "year" | "bills">(spot?.view ?? (bills ? "bills" : back ? kept.view : "month")), [at, setAt] = useState(() => spot?.at ?? (back && kept.at >= 0 ? kept.at : Math.max(0, spendMonths(m).length - 1)));
   useEffect(() => { kept.view = view; kept.at = at; }, [view, at]);
   // Landed on a page from another tab: that tap's history step is the page's own, so one Back returns there.
-  const [base] = useState(from && (focusCat || focusVendor || focusFlow) ? 1 : 0);
-  useEffect(() => { if (!base && (focusCat || focusVendor || focusFlow)) window.history.pushState({ ...pageState(window.history.state), moDepth: 1 }, ""); }, [base, focusCat, focusVendor, focusFlow]);
+  const [base] = useState(spot?.base ?? (from && back ? 1 : 0));
+  useEffect(() => { if (!spot && !base && back) window.history.pushState({ ...pageState(window.history.state), moDepth: 1 }, ""); }, [spot, base, back, focusCat, focusVendor, focusFlow]);   // Back to it: its steps are already in history
+  useEffect(() => { onSpot?.({ view, at, stack, base, scrolls: scrolls.current }); }, [view, at, stack, base, onSpot]);
   useEffect(() => {
     // The depth rides in history.state, so a pop to a shallower entry closes exactly that many levels and a forward step (or a pop the page did not make) cannot drop one.
     const pop = (e: PopStateEvent) => setStack((s) => {

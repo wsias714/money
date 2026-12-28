@@ -28,12 +28,12 @@ import { shortDate } from "./lib/moneyFormat.ts";
 import { moneyWarnings } from "./lib/moneyWarnings.ts";
 import { MoneyOverview } from "./MoneyOverview.tsx";
 import { MoneyOverviewBody } from "./MoneyHome.tsx";
-import { MoneySpending } from "./MoneySpending.tsx";
+import { MoneySpending, type SpendSpot } from "./MoneySpending.tsx";
 import MoneyPlan from "./MoneyPlan.tsx";
 import { MoneyAssets } from "./MoneyAssets.tsx";
-import MoneyActivity, { type ActivityView } from "./MoneyActivity.tsx";
+import MoneyActivity, { type ActivitySpot, type ActivityView } from "./MoneyActivity.tsx";
 
-type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; bills?: boolean; keep?: boolean; n: number };   // keep: come back to it as it was
+type Focus = { sub?: Go["sub"]; cat?: string; vendor?: string; flow?: Go["flow"]; month?: string; view?: Go["view"]; seg?: ActivityView; bills?: boolean; act?: ActivitySpot; sp?: SpendSpot; n: number };   // act, sp: the screen as it was, for Back
 
 const savedSub = (): Tab => {
   try {
@@ -67,11 +67,12 @@ export function MoneyScreens({ d, data: snapshot, accepts, send, sendNote, sendD
   const pick = (s: Tab) => { setSub(s); setFocus(null); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
   // A tap that changes tab remembers where it came from; Back (the phone's, or the link) returns there, scrolled as it was.
   const trail = useRef<{ tab: Tab; y: number; focus: Focus | null }[]>([]);
-  const [depth, setDepth] = useState(0), restore = useRef(0), activitySeg = useRef<ActivityView | undefined>(undefined);
+  const [depth, setDepth] = useState(0), restore = useRef(0);
+  const actSpot = useRef<ActivitySpot | undefined>(undefined), spSpot = useRef<SpendSpot | undefined>(undefined);   // what each screen is showing now
   const go = (to: Go) => {
     const g = resolveGo(to);
     if (g.tab !== sub) {
-      trail.current.push({ tab: sub, y: window.scrollY, focus: sub === "activity" ? { seg: activitySeg.current, n: 0 } : focus });
+      trail.current.push({ tab: sub, y: window.scrollY, focus: sub === "activity" ? { act: actSpot.current, n: 0 } : sub === "spending" ? { ...focus, sp: spSpot.current, n: 0 } : focus });
       window.history.pushState({ moRet: trail.current.length }, "");
       setDepth(trail.current.length);
     }
@@ -83,7 +84,7 @@ export function MoneyScreens({ d, data: snapshot, accepts, send, sendNote, sendD
       if (to >= trail.current.length) return;
       const back = trail.current[to];
       trail.current.length = to; setDepth(to); restore.current = back.y;
-      pick(back.tab); setFocus({ ...(back.focus ?? {}), keep: true, n: Date.now() });
+      pick(back.tab); setFocus({ ...back.focus, n: Date.now() });
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -119,8 +120,8 @@ export function MoneyScreens({ d, data: snapshot, accepts, send, sendNote, sendD
       {error && <div className="status err">{error}</div>}
       <OutboxNote name={(id) => shopName(index.byId.get(id)?.v ?? "").name || "a charge"} project={(key) => data?.links?.targets.find((t) => t.key === key)?.label ?? "a project"}
         open={(id) => { const c = index.byId.get(id); if (c) setCharge(c); }} />
-      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} keep={focus?.keep} onSeg={(s) => { activitySeg.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
-        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} keep={focus?.keep} from={from} go={go} data={data} send={send} can={can} />}
+      {sub === "activity" ? <MoneyActivity key={`ac-${focus?.n ?? 0}`} initial={focus?.seg} spot={focus?.act} onSpot={(s) => { actSpot.current = s; }} data={data} send={send} can={can} file={file ?? undefined} sendNote={sendNote} /> : !file || !view ? <div className="empty">{error ? "" : "Loading Money…"}</div> : <>
+        {sub === "spending" && <MoneySpending key={`sp-${focus?.n ?? 0}`} m={view} recent={data?.recent ?? []} focusCat={focus?.cat} focusVendor={focus?.vendor} focusFlow={focus?.flow} focusMonth={focus?.month} bills={focus?.bills} spot={focus?.sp} onSpot={(s) => { spSpot.current = s; }} from={from} go={go} data={data} send={send} can={can} />}
         {sub === "assets" && <>
           <MoneyAssets key={`as-${focus?.n ?? 0}`} m={view} plan={plan ?? null} setPlan={d.setPlan} go={go} send={send} can={can} initial={focus?.view} />
           {(draft || status) && planSend}
