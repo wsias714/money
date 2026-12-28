@@ -1,0 +1,93 @@
+/* The five pictures: calendar, month bar, over-and-under dots, project bars, ring and timeline, pay split. */
+
+/* calendar */
+.cal { padding: 10px 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-head { font-size: 11px; color: var(--muted); text-align: center; }
+.cal-day { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; min-height: 44px; padding: 3px 0; border: 1px solid var(--line);
+  border-radius: 8px; background: transparent; color: var(--ink); font: inherit; line-height: 1.1; }
+.cal-day small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.cal-day b { font-size: 11px; font-weight: 650; min-height: 12px; }
+.cal-day.l1 { background: var(--cal1); border-color: var(--cal1); }
+.cal-day.l2 { background: var(--cal2); border-color: var(--cal2); }
+.cal-day.l3 { background: var(--cal3); border-color: var(--cal3); color: #fff; }
+.cal-day.l3 small { color: #fff; }
+.cal-day.past { opacity: .45; }
+.cal-day.today { border: 2px solid var(--ink); }
+.cal-day.on { box-shadow: 0 0 0 2px var(--accent); }
+.cal-day i { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--s3); }
+.cal-key { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: 8px 2px 0; font-size: 12px; color: var(--muted); }
+.cal-key i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--s3); margin-right: 4px; }
+.cal-list { border-top: 1px solid var(--line); margin-top: 8px; padding: 2px 4px 0; }
+.cal-list .mo-split { padding: 6px 0; }
+.cal-some { border-top: 1px solid var(--line); margin-top: 8px; padding: 0 4px; }
+.cal-some summary { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+.cal-in { color: var(--ok); }
+:root { --cal1: #e3edf9; --cal2: #a9c8ee; --cal3: #2a5fa8; }
+@media (prefers-color-scheme: dark) { :root { --cal1: #1f2f47; --cal2: #2c4a73; --cal3: #3f74c4; } }
+
+/* the month bar */
+.mr-say { display: block; font: 650 19px/1.25 var(--head); margin-bottom: 10px; }
+.mr-say em { font-style: normal; color: var(--ok); }
+.mr-say em.over { color: var(--warn); }
+.mr-track { position: relative; display: block; height: 14px; margin: 4px 0 0; border-radius: 7px; background: var(--grid); }
+.mr-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--ok); }
+.mr-fill.over { background: var(--s2); }
+.mr-mark { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); }
+.mr-ends { display: flex; justify-content: space-between; margin: 8px 0 6px; font-size: 12px; color: var(--muted); }
+
+/* over and under dots */
+.gd-row { display: block; width: 100%; padding: 8px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; min-height: 56px; }
+.gd-row:first-child { border-top: 0; }
+.gd-axis { position: relative; display: block; height: 14px; margin-top: 4px; }
+.gd-axis:before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--grid); }
+.gd-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--muted); }
+.gd-stem { position: absolute; top: 6px; height: 2px; background: currentColor; }
+.gd-dot { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: currentColor; }
+.gd-over { color: var(--s2); } .gd-under { color: var(--ok); } .gd-even { color: var(--muted); }
+.gd-head { display: flex; justify-content: space-between; padding: 8px 14px 0; font-size: 12px; color: var(--muted); }
+
+/* project bar: paid solid, still to pay an empty outline */
+.pj-bar { display: flex; height: 12px; margin: 6px 0; }
+.pj-bar i { display: block; box-sizing: border-box; }
+.pj-bar .paid { background: var(--s1); }
+.pj-bar .paid.over { background: var(--s2); }
+.pj-bar .due { border: 2px solid var(--s1); }
+.pj-bar .free { background: var(--grid); }
+.pj-bar i:first-child { border-radius: 6px 0 0 6px; }
+.pj-bar i:last-child { border-radius: 0 6px 6px 0; }
+.pj-bar i:only-child { border-radius: 6px; }
+
+/* ring on a project's page */
+.pj-ring { display: block; width: 168px; height: 168px; margin: 2px auto 8px; }
+.pj-ring circle { fill: none; stroke-width: 14; }
+.pj-ring .free { stroke: var(--grid); }
+.pj-ring .due { stroke: var(--s1); }
+.pj-ring .hollow { stroke: var(--card); stroke-width: 9; }   /* still to pay reads as an outline, not as done */
+.pj-ring .paid { stroke: var(--s1); }
+.pj-ring text { fill: var(--ink); text-anchor: middle; font: 700 24px var(--head); }
+.pj-ring text.sub { fill: var(--muted); font: 12px system-ui, -apple-system, sans-serif; }
+
+/* project timeline */
+.tl { padding: 8px 10px 10px; }
+.tl-row { display: block; width: 100%; padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.tl-row span { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl svg { display: block; width: 100%; height: auto; }
+.tl svg text { fill: var(--muted); font-size: 11px; }
+.tl svg .now { fill: var(--grid); }
+.tl svg .rail { stroke: var(--line); }
+.tl svg .paid { fill: var(--s1); }
+.tl svg .due { fill: var(--card); stroke: var(--s1); stroke-width: 2; }
+.tl svg .due.late { stroke: var(--bad); }
+
+/* pay split */
+.ps-strip { position: relative; display: flex; height: 34px; margin: 14px 0 4px; }
+.ps-strip i { display: block; }
+.ps-strip i:first-of-type { border-radius: 8px 0 0 8px; }
+.ps-strip i:last-of-type { border-radius: 0 8px 8px 0; }
+.ps-saved { background: var(--s3); }
+.ps-spent { background: var(--s1); }
+.ps-promised { background: var(--soft); }
+.ps-strip .ps-tick { position: absolute; top: -7px; bottom: -7px; width: 3px; margin-left: -1px; background: var(--ink); }
+.ps-key { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.ps-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }

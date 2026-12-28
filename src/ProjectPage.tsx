@@ -2,20 +2,13 @@
 import { useState } from "react";
 import { ChargeLine } from "./SpendDrill.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
+import { ProjectRing } from "./ProjectViews.tsx";
 import type { Sender } from "./Answer.tsx";
 import { moneyGroupDelete, moneyGroupRename } from "./lib/inbox.ts";
 import { projectBudget, type ProjectRow } from "./lib/moneyProjects.ts";
 import { fmtFull, monthYear, shortDate } from "./lib/moneyFormat.ts";
 
 const when = (d: string) => (d.length > 7 ? shortDate(d) : monthYear(d));
-
-/** Paid solid, still planned faint, on one scale with the budget. */
-export function BudgetBar({ paid, planned, budget }: { paid: number; planned: number; budget: number }) {
-  const max = Math.max(budget, paid + planned, 1), a = (Math.max(0, paid) / max) * 100, b = (Math.max(0, planned) / max) * 100;
-  return <svg className="pr-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label={`Paid ${fmtFull(paid)}, still planned ${fmtFull(planned)}, budget ${fmtFull(budget)}`}>
-    <rect className="bg" width="100" height="8" /><rect className={paid > budget ? "over" : "paid"} width={a} height="8" /><rect className="planned" x={a} width={b} height="8" />
-  </svg>;
-}
 
 /** Rename or delete a group made on the phone that has no plan (a plan is renamed with its plan). Delete asks twice. */
 function GroupTools({ row, send, can, close }: { row: ProjectRow; send: Sender; can: boolean; close: () => void }) {
@@ -40,11 +33,11 @@ export default function ProjectPage({ row, send, can, close }: { row: ProjectRow
   if (edit && plan) return <MoneyProjectEdit key={plan.token} p={plan} send={send} can={can} close={() => setEdit(false)} />;
   return <>
     {b ? <div className="card">
+      <ProjectRing paid={b.paid} planned={b.planned} budget={b.budget} />
       <div className="mo-split"><span>Budget</span><b className="mo-num">{fmtFull(b.budget)}</b></div>
-      <BudgetBar paid={b.paid} planned={b.planned} budget={b.budget} />
       <div className="mo-split"><span>Paid</span><span className="mo-num">{fmtFull(b.paid)}</span></div>
       {b.planned > 0 && <div className="mo-split"><span>Still planned</span><span className="mo-num">{fmtFull(b.planned)}</span></div>}
-      <div className="mo-split"><span>{b.left < 0 ? "Over budget" : "Left in the budget"}</span><b className={`mo-num${b.left < 0 ? " down" : ""}`}>{fmtFull(Math.abs(b.left))}</b></div>
+      {Math.abs(b.left) >= 1 && <div className="mo-split"><span>{b.left < 0 ? "Over budget" : "Not yet planned"}</span><b className={`mo-num${b.left < 0 ? " down" : ""}`}>{fmtFull(Math.abs(b.left))}</b></div>}
       {b.extra > 0 && <div className="mo-split"><span>Tagged, not counted in the plan</span><span className="mo-num">{fmtFull(b.extra)}</span></div>}
       {row.toCome > 0 && <div className="mo-split"><span>Expected back</span><span className="mo-num">{fmtFull(row.toCome)}</span></div>}
     </div> : <div className="card"><div className="mo-split"><span>Spent so far</span><b className="mo-num">{fmtFull(row.spent)}</b></div></div>}

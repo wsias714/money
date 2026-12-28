@@ -13,7 +13,6 @@ import { recentPlansWithin, weekly } from "./lib/moneyEngine.ts";
 import { donutSlices, fullMonths, recentDays, savingsWindow } from "./lib/homeView.ts";
 import type { Slice, Window } from "./lib/homeView.ts";
 import { monthView } from "./lib/spendView.ts";
-import { Bar } from "./MoneyOverview.tsx";
 import { fmtFull, fmtK, localDay, monthYear, shortDate } from "./lib/moneyFormat.ts";
 import { nextUp, type Next } from "./lib/nextUp.ts";
 import { shopName } from "./lib/shopName.ts";
@@ -22,7 +21,9 @@ import { StepTick } from "./WhereItGoes.tsx";
 import { isLate, owedList, type Owed } from "./lib/owed.ts";
 import { owedLine } from "./MoneyOwed.tsx";
 import type { Sender } from "./Answer.tsx";
-import { Why } from "./Fold.tsx";
+import { Fold, Why } from "./Fold.tsx";
+import Calendar from "./Calendar.tsx";
+import MonthRuler from "./MonthRuler.tsx";
 
 const TONE: Record<Insight["tone"], { cls: string; icon: string; word: string }> = {
   good: { cls: "ok", icon: "▲", word: "Good" },
@@ -231,13 +232,10 @@ function NextUp({ m, onGo, send, can }: { m: MoneyFile; onGo: (g: Go) => void; s
 function ThisMonth({ m, onGo }: { m: MoneyFile; onGo: (g: Go) => void }) {
   const v = monthView(m, m.plan.budgets);
   if (!v) return null;
-  const diff = v.spent - v.expected, on = Math.abs(diff) < v.target * 0.02, over = diff > 0 && !on;   // within 2% of the month is on pace
   const name = new Date(`${v.month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" });
-  return <button className="card mo-card-tap mo-first" onClick={() => onGo({ tab: "spending" })} aria-label={`${name} so far: spent ${fmtFull(v.spent)}, plan ${fmtFull(v.target)}. Open Spending`}>
-    <span className="meta">Spent in {name} so far, against the plan</span>
-    <span className="mo-split"><b className="mo-rate">{fmtK(v.spent)}</b><span className={`chip ${over ? "warn" : "ok"}`}>{on ? "On pace" : `${fmtK(Math.abs(diff))} ${over ? "over" : "under"} pace`}</span></span>
-    <Bar value={v.spent} max={Math.max(v.target, v.spent)} ticks={[v.expected]} tone={over ? "warn" : ""} label={`${fmtK(v.spent)} of ${fmtK(v.target)}`} />
-    <span className="meta">Plan {fmtK(v.target)}; by {shortDate(v.through)} it expected {fmtK(v.expected)} ›</span>
+  return <button className="card mo-card-tap mo-first" onClick={() => onGo({ tab: "spending" })} aria-label={`${name} so far: spent ${fmtFull(v.spent)} of ${fmtFull(v.target)}. Open Spending`}>
+    <span className="meta">{name}</span>
+    <MonthRuler v={v} />
   </button>;
 }
 
@@ -276,11 +274,13 @@ function OwedCard({ data }: { data?: Money }) {
 export function MoneyOverviewBody({ m, plan, data, reviewCount, onGo, send, can }: { m: MoneyFile; plan: PlanState | null | undefined; data?: Money; reviewCount: number; onGo: (g: Go) => void; send?: Sender; can?: boolean }) {
   const insights = weekly(m.insights, new Date(), 1);   // the week's one; a Watch goes up with what needs a look, the others stay below
   return <>
-    <NextUp m={m} onGo={onGo} send={send} can={can} />
     <ThisMonth m={m} onGo={onGo} />
+    <h2>Coming up<small>five weeks</small></h2>
+    <Calendar m={m} owed={data?.owed} />
+    <NextUp m={m} onGo={onGo} send={send} can={can} />
     <NeedsLook data={data} watch={insights.find((x) => x.tone === "watch")} onGo={onGo} />
     <OwedCard data={data} />
-    <Where m={m} />
+    <Fold title="Where it went" sub="by category, last 30 days or longer"><Where m={m} /></Fold>
     <SavingsCard m={m} target={plan?.target ?? m.plan.target} onGo={onGo} />
     <RecentCard m={m} data={data} reviewCount={reviewCount} onGo={onGo} />
     <MoneyIn m={m} onGo={onGo} />

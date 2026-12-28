@@ -28,7 +28,7 @@ test("a budget beats last year, and off plan names what runs over", () => {
 });
 
 test("the month in progress is held to its own share of the plan", () => {
-  assert.deepEqual(monthView(m), { month: "2030-02", through: "2030-02-14", spent: 500, target: 1100, expected: 550 });
+  assert.deepEqual(monthView(m), { month: "2030-02", through: "2030-02-14", spent: 500, target: 1100, expected: 550, movers: [] });
   assert.equal(monthView(m, { travel: 2400 })!.target, 1200);
   assert.equal(monthView({ spend: { lines: [] } } as unknown as MoneyFile), null);
 });

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Go } from "./Chrome.tsx";
 import { Fold } from "./Fold.tsx";
+import Calendar from "./Calendar.tsx";
 import type { MoneyFile } from "./lib/moneyTypes.ts";
 import { billsByDate, type DueRow, type Slot } from "./lib/billDates.ts";
 import { fmtFull, fmtK, localDay, shortDate } from "./lib/moneyFormat.ts";
@@ -23,6 +24,7 @@ export default function MoneyBills({ file, go }: { file: MoneyFile; go?: (g: Go)
   const month = new Date(`${today}T00:00:00`).toLocaleDateString("en-US", { month: "long" });
   const all = file.recurring ?? [], stopped = file.recurring_stopped ?? [];
   return <>
+    <Calendar m={file} />
     <div className="card"><b className="mo-rate">{fmtFull(leftThisMonth)}</b><span className="meta block">still to leave in {month}. All bills run about {fmtK(all.reduce((s, b) => s + b.per_month, 0))} a month.</span></div>
     {kinds.length > 1 && <div className="chips" role="group" aria-label="Filter by kind">
       {[null, ...kinds].map((k) => <button key={k ?? "all"} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? k[0].toUpperCase() + k.slice(1) : "All"}</button>)}

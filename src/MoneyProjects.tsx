@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sheet } from "./Chrome.tsx";
 import MoneyProjectEdit from "./MoneyProjectEdit.tsx";
+import { ProjectRing } from "./ProjectViews.tsx";
 import type { Sender } from "./Answer.tsx";
 import { activePlans, atCase, itemMonth, lineIndex, type Case } from "./lib/moneyEngine.ts";
 import { cashPath, lowest as lowestOf } from "./lib/whereItGoes.ts";
@@ -58,6 +59,7 @@ function Detail({ m, plan, p, close, send, can }: { m: MoneyFile; plan: PlanStat
     <div className="meta">{CLASS[p.class]} · {p.status}{p.sent ? " · sent, waiting for the desk" : ""}</div>
     {e && <div className="mo-tiles t3">{(["low", "likely", "high"] as const).map((k) => <div className="mo-tile" key={k}><span className="meta">{k === "low" ? "Low" : k === "high" ? "High" : "Likely"}</span><b>{fmtK(e[k] ?? 0)}</b></div>)}</div>}
     <div className="card">
+      <ProjectRing paid={p.paid} planned={toPay(p)} budget={p.estimate?.likely ?? p.paid + toPay(p)} />
       <div className="mp-line"><span>Paid</span><b>{fmtFull(p.paid)}</b></div>
       <div className="mp-line"><span>Quoted, to pay</span><b>{fmtFull(quoted)}</b></div>
       <div className="mp-line"><span>Still a guess</span><b>{fmtFull(guess)}</b></div>

@@ -42,5 +42,7 @@ export function nextUp(m: MoneyFile, today: string): Next[] {
     if (todo) { if (x.date.length > 7 && x.date < todo.date) todo.date = x.date; return; }   // one row, with the tick, on the earlier date
     out.push({ k: "plan", key: `plan-${p.id}-${i}`, date: x.date, title: `${p.name}: ${shortLabel(x.label)}`, amount: x.remaining, late: x.late });
   });
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  // a month with no day sorts after the dated ones in it
+  const when = (x: Next) => (x.date.length === 7 ? `${x.date}-99` : x.date);
+  return out.sort((a, b) => when(a).localeCompare(when(b)));
 }

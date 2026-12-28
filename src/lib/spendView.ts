@@ -63,7 +63,10 @@ export function monthView(m: MoneyFile, budgets: Record<string, number> = {}) {
   const view = yearView(m, budgets);
   if (!view) return null;
   const total = (k: "spent" | "target" | "expected") => view.categories.reduce((t, c) => t + c.month[k], 0);
-  return { month: view.through.slice(0, 7), through: view.through, spent: total("spent"), target: total("target"), expected: total("expected") };
+  // what moved the month: the categories furthest from where they usually are by this date
+  const movers = view.categories.map((c) => ({ name: c.name, diff: c.month.spent - c.month.expected })).filter((c) => Math.abs(c.diff) >= 100)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 3);
+  return { month: view.through.slice(0, 7), through: view.through, spent: total("spent"), target: total("target"), expected: total("expected"), movers };
 }
 
 /** Over the year's pace by 500 and a tenth, or the last 30 days at least 1.5 times a planned month and 500 over it. */
@@ -109,7 +112,8 @@ export function findMerchants(m: MoneyFile, text: string): Merchant[] {
   return [...found.values()].sort((a, b) => b.total - a.total);
 }
 
-export interface MonthCategory { name: string; spent: number; target: number | null; rows: WindowRow[] }
+/** `target` is the whole month's figure; `expected` is where it should be by now (the whole figure once the month is over). */
+export interface MonthCategory { name: string; spent: number; target: number | null; expected: number | null; rows: WindowRow[] }
 
 /** Every month the file holds, oldest first: last year's, then this year's up to the one in progress. */
 export const spendMonths = (m: MoneyFile): SpendWindow[] => {
@@ -126,11 +130,12 @@ export function monthCategories(m: MoneyFile, at: number, budgets: Record<string
   const inYear = at - d.prior.length;   // 0 is January of this year; below 0 is last year
   const names = new Set([...w.rows.map((r) => r.name), ...(inYear >= 0 ? d.prior[inYear]?.rows.map((r) => r.name) ?? [] : [])]);
   const open = at === all.length - 1;
-  const plan = open ? new Map(yearView(m, budgets)?.categories.map((c) => [c.name, c.month.target])) : null;   // the month in progress: the very figures Home shows
+  const plan = open ? new Map(yearView(m, budgets)?.categories.map((c) => [c.name, c.month])) : null;   // the month in progress: the very figures Home shows
   const categories: MonthCategory[] = [...names].map((name) => {
     const budget = budgets[keyOf.get(name) ?? ""];
     const before = inYear >= 0 && d.prior.length === 12 ? typicalMonths(d.prior.map((p) => amountIn(p, name)))[inYear] : null;
-    return { name, spent: amountIn(w, name), target: plan?.get(name) ?? (budget != null ? budget / 12 : before), rows: w.rows.find((r) => r.name === name)?.rows ?? [] };
+    const target = plan?.get(name)?.target ?? (budget != null ? budget / 12 : before);
+    return { name, spent: amountIn(w, name), target, expected: plan?.get(name)?.expected ?? target, rows: w.rows.find((r) => r.name === name)?.rows ?? [] };
   }).filter((c) => Math.abs(c.spent) >= 1 || (c.target ?? 0) >= 1).sort((a, b) => b.spent - a.spent);
   const sum = (f: (c: MonthCategory) => number) => categories.reduce((t, c) => t + f(c), 0);
   const targets = categories.some((c) => c.target != null);

@@ -10,6 +10,8 @@ import type { MoneyFile, SavingsReview, SrLine, SrRates } from "./lib/moneyTypes
 import type { Go } from "./Chrome.tsx";
 import { Fold, Why } from "./Fold.tsx";
 import { savingsWindow } from "./lib/homeView.ts";
+import { paySplit } from "./lib/pictures.ts";
+import "./pictures.css";
 import { Sheet } from "./Chrome.tsx";
 import { ChargeLine } from "./SpendDrill.tsx";
 import { fmtFull, fmtK } from "./lib/moneyFormat.ts";
@@ -62,6 +64,22 @@ function RateChart({ sr, sel, pick }: { sr: SavingsReview; sel: string | null; p
   </svg>;
 }
 
+/** An average month of the last three as one strip: saved, spent, promised, with a tick where the savings target is. */
+function Split({ m }: { m: MoneyFile }) {
+  const p = paySplit(m, m.plan.target);
+  if (!p) return null;
+  const whole = Math.max(p.total, p.saved + p.spent + p.promised), part = (v: number) => `${(Math.max(0, v) / whole) * 100}%`, gap = p.saved - p.target;
+  const parts: [string, string, number][] = [["ps-saved", "Saved", p.saved], ["ps-spent", p.byNeeds ? "Spent by choice" : "Spent", p.spent], ["ps-promised", p.byNeeds ? "Promised: taxes and needs" : "Taxes", p.promised]];
+  return <>
+    <div className="ps-strip" role="img" aria-label={`An average month: ${parts.map(([, n, v]) => `${n} ${fmtK(v)}`).join(", ")}; the ${m.plan.target}% target is ${fmtK(p.target)}`}>
+      {parts.map(([cls, n, v]) => <i key={n} className={cls} style={{ width: part(v) }} />)}
+      <span className="ps-tick" style={{ left: part(p.target) }} />
+    </div>
+    <span className="meta block">An average month. The tick is your {m.plan.target}% target: saved is {fmtK(Math.abs(gap))} {gap >= 0 ? "past it" : "short of it"}.</span>
+    {parts.map(([cls, n, v]) => <div className="ps-key" key={n}><span><i className={cls} />{n}</span><span className="mo-num">{fmtK(v)}</span></div>)}
+  </>;
+}
+
 export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go) => void; openFlow?: () => void }) {
   const sr = m.savings_review;
   const [basis, setBasis] = useState<Basis>("t12");
@@ -74,9 +92,9 @@ export function SavingsRatePage({ m, go, openFlow }: { m: MoneyFile; go?: (g: Go
   const k = sr.cash, s = savingsWindow(sr.monthly);
   return <>
     {s && <div className="card">
-      <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b></span>
+      <span className="mo-split"><b className="mo-rate">{Math.round(s.rate3 * 100)}%</b><span className="meta">{Math.round(s.rate12 * 100)}% over 12 months</span></span>
       <span className="meta block">Saved of total pay, last 3 full months.</span>
-      <span className="meta block">{Math.round(s.rate12 * 100)}% over 12 months · target {m.plan.target}%</span>
+      <Split m={m} />
     </div>}
     <h2 id="sr-months">Month by month<small>saved of total compensation · tap a month</small></h2>
     <div className="card flush">
